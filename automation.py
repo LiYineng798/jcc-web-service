@@ -1,8 +1,9 @@
 """Session-protected data for the restricted browser workspace."""
 import json
-from datetime import datetime
+import re
+from datetime import datetime, timezone
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from admin_dashboard_service import build_admin_copy_rank_payload, build_admin_overview_payload
 from audit import write_audit
@@ -38,7 +39,19 @@ def json_body():
 @automation_bp.errorhandler(AutomationError)
 def handle_error(error):
     get_db().rollback()
-    return jsonify(error=str(error)), error.status
+    if (request.endpoint in {'automation.live_upload_preview', 'automation.live_upload_start'}
+            and g.get('automation_account') and error.status in (403, 404, 409)):
+        job_id = (request.view_args or {}).get('job_id', '')
+        write_audit(g.automation_account['user_id'], 'deny_live_comp_upload', 'live_comp_upload_job',
+                    target_key=job_id if re.fullmatch(r'[0-9a-f]{32}', job_id) else None,
+                    after={'error_code': error.code or 'forbidden'})
+        get_db().commit()
+    response = jsonify(error=str(error), error_code=error.code or {401: 'session_invalid', 403: 'forbidden',
+                       404: 'not_found', 429: 'rate_limited'}.get(error.status, 'invalid_request'))
+    if error.status == 429:
+        now = datetime.now(timezone.utc)
+        response.headers['Retry-After'] = str((60 - now.minute) * 60 - now.second if request.method == 'POST' else 60 - now.second)
+    return response, error.status
 
 
 @automation_bp.after_request
@@ -92,12 +105,24 @@ def account(user_id):
 @automation_bp.get('/api/admin/assistant/me')
 def me():
     account = g.automation_account
-    return jsonify(patch_note_access=account['patch_note_access'], expires_at=account['expires_at'], can_touch=bool(account['can_touch']),
+    from automation_service import live_upload_choices
+    permitted = json.loads(account['live_comp_upload_seasons_json'])
+    choices = live_upload_choices() if account['live_comp_upload_access'] != 'none' else {}
+    return jsonify(user_id=account['user_id'], live_comp_upload_access=account['live_comp_upload_access'],
+                   live_comp_upload_seasons=[{'id': k, 'name': v} for k, v in choices.items() if k in permitted],
+                   live_comp_max_bytes=current_app.config['LIVE_COMPS_MAX_UPLOAD_BYTES'],
+                   patch_note_access=account['patch_note_access'], expires_at=account['expires_at'], can_touch=bool(account['can_touch']),
                    touch_seasons=json.loads(account['touch_seasons_json']),
                    can_import=bool(account['can_import']), can_avatar=True,
                    allowed_seasons=json.loads(account['allowed_seasons_json']),
                    can_upload_decks=bool(account['can_upload_decks']), deck_seasons=json.loads(account['deck_seasons_json']),
                    limits={'rows_per_import': 50, 'write_requests_per_hour': 10, 'read_requests_per_minute': 60})
+
+
+@automation_bp.get('/api/admin/automation-accounts/live-seasons')
+def account_live_seasons():
+    from automation_service import live_upload_choices
+    return jsonify(seasons=[{'id': k, 'name': v} for k, v in live_upload_choices().items()])
 
 
 @automation_bp.get('/api/admin/automation-accounts/deck-seasons')
@@ -229,6 +254,63 @@ def import_preview():
 @automation_bp.post('/api/admin/assistant/lineups/bulk-import')
 def import_commit():
     return jsonify(import_lineups(get_db(), g.automation_account, json_body()))
+
+
+@automation_bp.post('/api/admin/assistant/live-comps/uploads/preview')
+def live_upload_preview():
+    from werkzeug.exceptions import RequestEntityTooLarge
+    from automation_live_upload import authorize_upload, owned_job, receipt, validate_input
+    from live_comp_upload_service import create_preview_job
+    limit = current_app.config['LIVE_COMPS_MAX_UPLOAD_BYTES']
+    if request.content_length is None:
+        raise AutomationError('请提供 Content-Length', 411, 'length_required')
+    request.max_content_length = limit + 64 * 1024
+    request.max_form_parts = 2
+    if request.content_length > request.max_content_length:
+        raise AutomationError('文件过大', 413, 'file_too_large')
+    if request.mimetype != 'multipart/form-data':
+        raise AutomationError('请选择 JSON 文件', 415, 'unsupported_media_type')
+    try:
+        files, fields = request.files, request.form
+    except RequestEntityTooLarge:
+        raise AutomationError('文件或表单过大', 413, 'file_too_large')
+    if (set(files) != {'file'} or len(files.getlist('file')) != 1
+            or set(fields) != {'season_id'} or len(fields.getlist('season_id')) != 1):
+        raise AutomationError('请选择一个赛季和一个 JSON 文件')
+    season = fields['season_id']
+    account = authorize_upload(g.automation_account, season)
+    get_db().commit()
+    file = files['file']
+    raw = file.read(limit + 1)
+    if len(raw) > limit:
+        raise AutomationError('文件过大', 413, 'file_too_large')
+    try:
+        payload = json.loads(raw.decode('utf8'))
+        validate_input(payload, season)
+        job = create_preview_job(account['user_id'], season, file.filename, raw, payload, account=account)
+    except AutomationError:
+        raise
+    except (ValueError, TypeError, RecursionError, OverflowError) as exc:
+        raise AutomationError('无效的阵容 JSON：' + str(exc)[:100], 400, 'invalid_payload')
+    result = receipt(owned_job(account, job['job_id']))
+    return jsonify(result), 201, {'Location': result['status_url']}
+
+
+@automation_bp.post('/api/admin/assistant/live-comps/uploads/<job_id>/start')
+def live_upload_start(job_id):
+    from automation_live_upload import start
+    data = json_body()
+    publish = data.get('publish', False)
+    if set(data) - {'publish'} or type(publish) is not bool:
+        raise AutomationError('上线选项无效')
+    result = start(g.automation_account, job_id, publish)
+    return jsonify(result), 202, {'Location': result['status_url']}
+
+
+@automation_bp.get('/api/admin/assistant/live-comps/uploads/<job_id>')
+def live_upload_status(job_id):
+    from automation_live_upload import owned_job, receipt
+    return jsonify(receipt(owned_job(g.automation_account, job_id)))
 
 
 def zoned(value):

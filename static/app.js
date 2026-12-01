@@ -16,7 +16,7 @@ const state = {
   lineupSeasons: [],
   liveCompSeasons: [],
   selectedLineupSeasonId: null,
-  selectedLiveCompSeasonId: null,
+  selectedLiveCompSeasonId: new URLSearchParams(location.search).get('live_season'),
   imageMode: savedHomeImageMode(),
   requestControllers: {
     lineups: null,

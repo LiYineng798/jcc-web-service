@@ -214,7 +214,16 @@ def test_deck_reports_keep_collection_gaps_and_exclude_private_decks(users, app,
     assert bot.post('/api/admin/daily-reports/2026-11-14/generate', headers=auth_headers(bot)).status_code == 403
 
 
-def test_invalid_creation_and_read_rate_limit(client, app):
+def test_invalid_creation_and_read_rate_limit(client, app, monkeypatch):
+    from datetime import datetime, timezone
+    fixed = datetime.now(timezone.utc)
+
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed.astimezone(tz)
+
+    monkeypatch.setattr('automation_service.datetime', FrozenClock)
     admin = login_admin(client)
     for data in ({'password': 'short'}, {'expires_in_days': 91}, {'can_import': 'true'}, {'can_touch': True, 'touch_seasons': ['hidden']}, {'role': 'admin'}):
         assert client.post('/api/admin/automation-accounts', headers=admin, json={'username': 'bad', 'password': PASSWORD, **data}).status_code == 400

@@ -109,3 +109,10 @@
   .assistant-identity { flex: 1; }
   .assistant-account summary { max-width: 8em; }
 }
+
+.assistant-live-upload { max-width: 44rem; }
+.assistant-live-upload form { max-width: 32rem; }
+.assistant-live-upload #liveUploadPreview:not(:empty) { margin: 20px 0 12px; }
+.assistant-live-upload details { overflow-wrap: anywhere; }
+.assistant-live-upload :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.assistant-live-upload .assistant-message:empty { display: none; }

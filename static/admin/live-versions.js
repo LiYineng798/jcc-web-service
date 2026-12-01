@@ -107,6 +107,7 @@
       const head = el('div', 'live-version-preview-head'); const titleWrap = el('div');
       const title = el('h3', '', detail.filename); title.id = 'liveVersionPreviewTitle'; title.tabIndex = -1;
       titleWrap.append(badge(detail.status), title, el('p', 'admin-meta', `上传时间 ${detail.created_at} · ${detail.id === 'legacy' ? '原线上数据' : detail.id.slice(0, 8)}`));
+      if (detail.source === 'automation') titleWrap.append(el('p', 'admin-meta', `AI 账号 #${detail.created_by}`));
       const actions = el('div', 'card-actions');
       if (detail.status !== 'active') {
         actions.append(button(detail.status === 'history' ? '回滚到此版本' : '上线此版本', () => confirmAction('publish'), 'primary-button', busy));

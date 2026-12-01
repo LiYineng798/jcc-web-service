@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS automation_accounts (
     can_upload_decks INTEGER NOT NULL DEFAULT 0 CHECK (can_upload_decks IN (0, 1)),
     deck_seasons_json TEXT NOT NULL DEFAULT '[]',
     patch_note_access TEXT NOT NULL DEFAULT 'none' CHECK (patch_note_access IN ('none', 'draft', 'publish')),
+    live_comp_upload_access TEXT NOT NULL DEFAULT 'none' CHECK (live_comp_upload_access IN ('none','draft','publish')),
+    live_comp_upload_seasons_json TEXT NOT NULL DEFAULT '[]',
+    live_comp_grant_version INTEGER NOT NULL DEFAULT 1,
     session_version INTEGER NOT NULL DEFAULT 1,
     created_by INTEGER NOT NULL REFERENCES users(id),
     last_used_at TEXT,
@@ -22,6 +25,9 @@ def migrate_automation_sessions(db):
     columns = table_columns(db, 'automation_accounts')
     # Keep the upgrade path for installations that used the earlier token design.
     for name, definition in (
+        ('live_comp_upload_access', "TEXT NOT NULL DEFAULT 'none' CHECK (live_comp_upload_access IN ('none','draft','publish'))"),
+        ('live_comp_upload_seasons_json', "TEXT NOT NULL DEFAULT '[]'"),
+        ('live_comp_grant_version', 'INTEGER NOT NULL DEFAULT 1'),
         ('can_touch', 'INTEGER NOT NULL DEFAULT 0 CHECK (can_touch IN (0, 1))'),
         ('touch_seasons_json', "TEXT NOT NULL DEFAULT '[]'"),
         ("patch_note_access", "TEXT NOT NULL DEFAULT 'none' CHECK (patch_note_access IN ('none', 'draft', 'publish'))"),

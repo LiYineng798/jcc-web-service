@@ -34,6 +34,12 @@ server {
         proxy_cache off;
     }
 
+    location = /api/admin/assistant/live-comps/uploads/preview {
+        client_max_body_size 5184k;
+        proxy_pass http://127.0.0.1:5054;
+        proxy_cache off;
+    }
+
     location ^~ /api/admin/season-packages {
         client_max_body_size 257m;
         client_body_timeout 120s;

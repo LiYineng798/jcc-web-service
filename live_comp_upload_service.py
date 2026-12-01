@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import uuid
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from audit import write_audit_best_effort
+from audit import write_audit, write_audit_best_effort
 from db import get_db, now_text
 from live_comps_helpers import (
     TIER_ORDER,
@@ -138,7 +139,7 @@ def _normalize_for_preview(payload):
     return normalize_live_comps_payload(payload)
 
 
-def create_preview_job(admin_id, season_id, filename, raw_bytes, payload):
+def create_preview_job(admin_id, season_id, filename, raw_bytes, payload, *, account=None):
     season_id = canonical_season_id(season_id)
     if not season_id:
         raise ValueError('必须选择实时阵容赛季')
@@ -152,43 +153,62 @@ def create_preview_job(admin_id, season_id, filename, raw_bytes, payload):
         active = _current(season_id)
         active_revision = _revision(active) if active else None
     job_id = uuid.uuid4().hex
+    from automation_live_upload import authorize_upload
+    settings = {'preview': preview, 'active_revision': active_revision,
+                'previous_version': active['_release']['id'] if active else None}
+    if account:
+        account = authorize_upload(account, season_id)
+        settings['sha256'] = hashlib.sha256(raw_bytes).hexdigest()
     input_path = _job_input_path(job_id)
-    input_path.write_bytes(raw_bytes)
-    now = now_text()
     db = get_db()
-    db.execute(
-        '''
-        INSERT INTO live_comp_upload_jobs (
-            id, season_id, status, stage, filename, input_path,
-            total_bytes, uploaded_bytes, item_total, image_total,
-            result_json, created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''',
-        (
-            job_id,
-            season_id,
-            PREVIEW_STATUS,
-            'validated',
-            _safe_filename(filename),
-            str(input_path),
-            len(raw_bytes),
-            len(raw_bytes),
-            preview['total'],
-            preview['image_total'],
-            json.dumps({'preview': preview, 'active_revision': active_revision}, ensure_ascii=False),
-            admin_id,
-            now,
-            now,
-        ),
-    )
-    db.commit()
+    try:
+        input_path.write_bytes(raw_bytes)
+        now = now_text()
+        db.execute(
+            '''
+            INSERT INTO live_comp_upload_jobs (
+                id, season_id, status, stage, filename, input_path,
+                total_bytes, uploaded_bytes, item_total, image_total,
+                result_json, created_by, created_at, updated_at, source, automation_session_version, automation_grant_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                job_id,
+                season_id,
+                PREVIEW_STATUS,
+                'validated',
+                _safe_filename(filename),
+                str(input_path),
+                len(raw_bytes),
+                len(raw_bytes),
+                preview['total'],
+                preview['image_total'],
+                json.dumps(settings, ensure_ascii=False),
+                admin_id,
+                now,
+                now,
+                'automation' if account else 'admin',
+                account['session_version'] if account else None,
+                account['live_comp_grant_version'] if account else None,
+            ),
+        )
+        if account:
+            write_audit(admin_id, 'preview_live_comp_upload', 'live_comp_upload_job', target_key=job_id,
+                        after={'season_id': season_id, 'sha256': settings['sha256'], 'missing': len(preview['missing_code_ids'])})
+        db.commit()
+    except Exception:
+        db.rollback()
+        # Only remove the input if the commit is known not to have persisted.
+        if not db.execute('SELECT id FROM live_comp_upload_jobs WHERE id=?', (job_id,)).fetchone():
+            input_path.unlink(missing_ok=True)
+        raise
     return get_upload_job(job_id)
 
 
 def start_upload_job(admin_id, job_id, publish=False):
     db = get_db()
     row = db.execute('SELECT * FROM live_comp_upload_jobs WHERE id = ?', (str(job_id),)).fetchone()
-    if not row:
+    if not row or row['source'] != 'admin':
         return None, '上传任务不存在'
     if row['status'] != PREVIEW_STATUS:
         return None, '该上传任务已经开始或已结束'
@@ -312,6 +332,9 @@ def _claim_next_job():
 
 
 def _process_job(app, job):
+    if job.get('source') == 'automation':
+        from automation_live_upload import process_job
+        return process_job(app, job)
     job_id = job['id']
     try:
         input_path = Path(job['input_path'])
@@ -407,10 +430,16 @@ def start_live_comp_upload_worker(app):
     app._live_comp_upload_worker_stop = stop_event
 
     def loop():
+        import time
+        next_recovery = 0
         while not stop_event.is_set():
             job = None
             try:
                 with app.app_context():
+                    if time.monotonic() >= next_recovery:
+                        from automation_live_upload import recover_stale
+                        recover_stale()
+                        next_recovery = time.monotonic() + 30
                     job = _claim_next_job()
                     if job:
                         _process_job(app, job)

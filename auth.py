@@ -87,6 +87,7 @@ def require_csrf():
     if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
         user = current_user()
         allowed = {'auth.login', 'auth.logout', 'automation.import_preview', 'automation.import_commit', 'automation.touch',
+                   'automation.live_upload_preview', 'automation.live_upload_start',
                    'automation.avatar', 'automation.deck_upload', 'automation.patch_note_upload'}
         if user and user['role'] == 'automation' and request.endpoint not in allowed:
             return jsonify({'error': '此账号仅可在授权工作台内操作'}), 403
@@ -94,7 +95,7 @@ def require_csrf():
         'auth.login', 'auth.register', 'auth.logout', 'auth.password_reset_request', 'auth.password_reset_confirm', 'captcha.captcha_verify'
     }:
         if request.headers.get('X-CSRF-Token') != session.get('csrf_token'):
-            return jsonify({'error': 'CSRF 校验失败'}), 403
+            return jsonify({'error': 'CSRF 校验失败', 'error_code': 'csrf_failed'}), 403
     return None
 
 

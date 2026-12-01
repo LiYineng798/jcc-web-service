@@ -25,6 +25,7 @@ def apply_config(app, test_config=None):
         LIVE_COMPS_MANUAL_CODE_DIR=os.path.join(app.instance_path, 'live-comps-manual-codes'),
         SEASON_VISIBILITY_PATH=os.path.join(app.instance_path, 'season-visibility.json'),
         LIVE_COMPS_DEFAULT_SEASON_ID=os.environ.get('JCC_LIVE_COMPS_DEFAULT_SEASON_ID', 's17-star-god'),
+        AUTOMATION_LIVE_IMAGE_SOURCES=os.environ.get('JCC_AUTOMATION_LIVE_IMAGE_SOURCES', ''),
         LIVE_COMPS_PAGE_SIZE=6,
         LIVE_COMPS_MAX_UPLOAD_BYTES=5 * 1024 * 1024,
         LIVE_COMPS_UPLOAD_JOB_DIR=os.path.join(app.instance_path, 'live-comps-upload-jobs'),

@@ -3,7 +3,7 @@
 {% from "seo_head.html" import seo_head %}
 {% set tabs = [('overview', '运营概览', '概览'), ('reports', '每日报告', '日报'),
                ('lineups', '普通阵容', '阵容'), ('decks', '卡组上传', '卡组'),
-               ('touch', '榜单展示时间', '榜单'), ('patch-notes', '更新公告', '公告')] %}
+               ('live-upload', '实时阵容上传', '上传'), ('touch', '榜单展示时间', '榜单'), ('patch-notes', '更新公告', '公告')] %}
 <html lang="zh-CN">
 <head>
 {{ seo_head(seo, viewport_fit_cover=True) }}
@@ -79,5 +79,6 @@
 <script src="{{ static_v('admin/deck-metrics.js') }}" defer></script>
 <script src="{{ static_v('avatar-lab/app.js') }}" defer></script>
 <script src="{{ static_v('avatar-editor.js') }}" defer></script>
+<script src="{{ static_v('admin/assistant-live-upload.js') }}" defer></script>
 <script src="{{ static_v('admin/assistant.js') }}" defer></script>
 </body></html>

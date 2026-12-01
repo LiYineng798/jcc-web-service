@@ -18,7 +18,8 @@
   上传只新增公开卡组，作者固定为当前账号，不能编辑、删除或审核已有卡组。
   写入 `/api/admin/assistant/decks` 时重新锁定并校验账号、赛季授权和当前可见性，审计与新增处于同一事务。
 - 「更新公告上传」的 `patch_note_access` 分为 `none`（默认关闭）、`draft`（仅草稿）、`publish`（草稿和发布）。先应用 DB 迁移 `0032_automation_patch_notes.sql`。通过 `POST /api/admin/assistant/patch-notes` 提交[公告字段](patch-notes.md)，省略 status 时保存草稿。只允许新增，管理已有草稿和公告仍由管理员操作。写入时重新校验授权，沿用公告创建审计。
-- 用户管理、公告管理、审核、资料包、实时榜单内容发布、系统设置都不可用。即使直接请求管理员路径或普通用户写入路径也会拒绝。
+- 「实时阵容上传」授予账号草稿或直发等级，并勾选展示中或已归档的实时分类。工作台先解析 UTF-8 JSON（最多 5 MiB），再保存草稿或直接上线。缺码仅可存草稿；线上已变化时保留冲突草稿。账号只可查询自己的任务，版本与补码由管理员管理。
+- 用户管理、公告管理、审核、资料包、版本库管理、系统设置都不可用。即使直接请求管理员路径或普通用户写入路径也会拒绝。
 - 所有工作台写入要求登录会话和 CSRF；服务端每次校验角色、状态、有效期、操作及赛季范围。读取每分钟最多 60 次，写入每小时最多 10 次（包括导入预览）。
 
 ## 生命周期
@@ -37,3 +38,9 @@
 
 卡组上传权限及方案码字段使用 `0026_deck_codes_and_permissions.sql`（依赖 `0025_orange_decks.sql`）；
 SQLite 同步迁移。已有 AI 账号默认无卡组上传权限，撤销权限对下一次上传立即生效。
+
+实时阵容上传先部署 DB 迁移 `0033_automation_live_comp_uploads.sql`，再排空旧上传 worker 并更新全部 Web 进程，最后授予权限。降级前停止接收 AI 上传并结算队列。恢复需包含任务输入、图片、线上 JSON、旧补码与版本目录。
+
+脚本用 Session 和 CSRF 提交 `POST /api/admin/assistant/live-comps/uploads/preview`，表单字段为 `file`、`season_id`。在 30 分钟内 POST 到返回的 `status_url` 加 `/start`，JSON 为 `{"publish":true}` 或 `{"publish":false}`。GET 同一 `status_url` 轮询。终态读取 `outcome`，分别为 `published`、`draft`、`draft_conflict` 或 `failed`。同任务同动作可重试；缺码直发返回 409 和 `missing_codes`。
+
+默认只接受本站已有图片。按需设置 `JCC_AUTOMATION_LIVE_IMAGE_SOURCES`，值为逗号分隔的 HTTPS 主机及目录前缀，例如 `https://images.example.com/roster/`。允许标准 HTTPS 端口及普通路径，无重定向、查询参数或编码路径。每批最多 512 个远程地址、单图 2 MiB、下载总量 64 MiB。服务端验证公网地址、TLS 及图片格式，缓存后发布。

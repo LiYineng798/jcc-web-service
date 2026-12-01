@@ -16,12 +16,12 @@
   const statusLabels = { importable: '可导入', created: '已新增', invalid: '无效', duplicate_existing: '站内已存在', duplicate_in_upload: '本批重复' };
   async function api(path, options = {}) {
     const response = await fetch(path.startsWith('/api/') ? path : prefix + path, {
-      ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
+      ...options, headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), 'X-CSRF-Token': csrf }
     });
     const data = await response.json();
     if (!response.ok) {
       if (response.status === 401) { dirty = false; window.location.assign('/auth?next=/admin'); }
-      throw new Error(data.error || '加载失败，请重试');
+      throw Object.assign(new Error(data.error || '加载失败，请重试'), { code: data.error_code, status: response.status, retryAfter: Number(response.headers.get('Retry-After')) });
     }
     return data;
   }
@@ -78,6 +78,8 @@
       const names = choices.filter(s => enabled && ids.includes(s.id)).map(s => s.name);
       if (names.length) entries.push([label, names.join('、')]);
     }
+    if (account.live_comp_upload_seasons?.length) entries.push(['实时阵容上传',
+      (account.live_comp_upload_access === 'publish' ? '可直接上线 · ' : '仅草稿 · ') + account.live_comp_upload_seasons.map(s => s.name).join('、')]);
     if (account.patch_note_access !== 'none') {
       entries.push(['更新公告', account.patch_note_access === 'publish' ? '草稿和发布' : '仅草稿']);
     }
@@ -306,6 +308,8 @@
       showAccountDetails();
       document.querySelector('.assistant-account').open = false;
       const pages = { overview, reports, lineups };
+      if (account.live_comp_upload_seasons?.length) pages['live-upload'] = () =>
+        window.JccAssistantLiveUpload({ api, account, isCurrent: () => revision === current });
       if (account.can_upload_decks && deckSeasons.some(s => account.deck_seasons.includes(s.id))) pages.decks = decks;
       if (account.can_touch && seasons.some(s => account.touch_seasons.includes(s.id))) pages.touch = touch;
       if (['draft', 'publish'].includes(account.patch_note_access)) pages['patch-notes'] = patchNotes;

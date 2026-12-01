@@ -268,7 +268,9 @@ def save_live_comps_manifest(manifest):
     normalized = normalize_live_comps_manifest(manifest)
     path = manifest_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(normalized, ensure_ascii=False, indent=2), encoding='utf-8')
+    from live_comp_version_service import file_lock, _atomic_write
+    with file_lock(path.with_suffix('.lock')):
+        _atomic_write(path, normalized)
     return normalized
 
 
@@ -455,7 +457,8 @@ def live_comp_image_total(payload):
     )
 
 
-def cache_live_comps_payload_images(payload, progress_callback=None):
+def cache_live_comps_payload_images(payload, progress_callback=None, *, cache_image=None):
+    cache_image = cache_image or cache_live_comp_image
     payload = normalize_live_comps_payload(payload)
     total_images = live_comp_image_total(payload)
     image_done = 0
@@ -463,7 +466,7 @@ def cache_live_comps_payload_images(payload, progress_callback=None):
     item_total = sum(len(payload['tiers'].get(tier, [])) for tier in TIER_ORDER)
     for tier in TIER_ORDER:
         for item in payload['tiers'].get(tier, []):
-            item['mainAvatar'] = cache_live_comp_image(item.get('mainAvatar'))
+            item['mainAvatar'] = cache_image(item.get('mainAvatar'))
             image_done += 1
             if progress_callback:
                 progress_callback({
@@ -474,11 +477,11 @@ def cache_live_comps_payload_images(payload, progress_callback=None):
                     'item_total': item_total,
                     'current_item': item.get('title') or str(item.get('id') or ''),
                 })
-            item['heroImages'] = [cache_live_comp_image(src) for src in item.get('heroImages', [])]
+            item['heroImages'] = [cache_image(src) for src in item.get('heroImages', [])]
             image_done += len(item['heroImages'])
             details = item.get('formationDetails')
             if details and details.get('portraits'):
-                portraits = [cache_live_comp_image(url) for url in details['portraits']]
+                portraits = [cache_image(url) for url in details['portraits']]
                 item['formationDetails'] = {**details, 'portraits': portraits}
                 image_done += len(portraits)
             item_done += 1

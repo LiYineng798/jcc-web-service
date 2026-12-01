@@ -1,6 +1,7 @@
 (function (global) {
   const { el, button } = global.JccAdminCore;
   const patchAccessLabels = { none: '关闭', draft: '仅草稿', publish: '草稿和发布' };
+  const liveAccessLabels = { none: '关闭', draft: '仅草稿', publish: '可直接上线' };
   function open({ api, afterChange }) {
     const dialog = el('dialog', 'lm-dialog automation-dialog');
     dialog.setAttribute('aria-labelledby', 'automationTitle');
@@ -28,6 +29,8 @@
           card.append(el('strong', '', `${account.nickname} (@${account.username})`),
             el('p', 'admin-meta', `${account.status === 'active' ? '启用' : '已禁用'} · ${account.can_import ? '可导入指定赛季' : '普通阵容只读'}${account.can_touch ? ' · 可维护展示时间' : ''} · 可改本账号头像`),
             el('p', 'admin-meta', `到期：${new Date(account.expires_at).toLocaleString('zh-CN')} · 最近使用：${account.last_used_at ? new Date(account.last_used_at).toLocaleString('zh-CN') : '尚未使用'}`));
+          if (account.live_comp_upload_access !== 'none') card.append(el('p', 'admin-meta',
+            `实时阵容上传 · ${liveAccessLabels[account.live_comp_upload_access]} · ${account.live_comp_upload_seasons.join('、')}`));
           if (account.can_touch) card.append(el('p', 'admin-meta', `展示时间授权：${account.touch_seasons.join('、')}`));
           if (account.can_import) card.append(el('p', 'admin-meta', `授权赛季：${account.allowed_seasons.join('、')}`));
           if (account.can_upload_decks) card.append(el('p', 'admin-meta', `卡组上传授权：${account.deck_seasons.join('、')}`));
@@ -73,10 +76,10 @@
       body.replaceChildren(form);
     }
     async function edit(account = null) {
-      let seasons, deckSeasons;
+      let seasons, deckSeasons, liveSeasons;
       try {
-        const results = await Promise.all([api('/api/lineup-seasons'), api('/api/admin/automation-accounts/deck-seasons')]);
-        seasons = results[0].seasons || []; deckSeasons = results[1].seasons || [];
+        const results = await Promise.all([api('/api/lineup-seasons'), api('/api/admin/automation-accounts/deck-seasons'), api('/api/admin/automation-accounts/live-seasons')]);
+        seasons = results[0].seasons || []; deckSeasons = results[1].seasons || []; liveSeasons = results[2].seasons;
       } catch (err) { error(err); return; }
       if (!dialog.open) return;
       const form = el('form', 'automation-form');
@@ -138,7 +141,27 @@
       }
       patchAccess.value = account?.patch_note_access || 'none';
       patchField.append(patchLabel, patchAccess);
-      form.append(choices, touchLabel, touchChoices, deckLabel, deckChoices, patchField, el('p', 'admin-meta', '默认可查看运营汇总与公开普通阵容，并修改自己的头像。'),
+      const liveField = el('div', 'patch-editor-field');
+      const liveLabel = el('label', '', '实时阵容上传'); liveLabel.htmlFor = 'accountLiveUploadAccess';
+      const liveAccess = el('select'); liveAccess.name = 'live_comp_upload_access'; liveAccess.id = liveLabel.htmlFor;
+      for (const [value, label] of Object.entries(liveAccessLabels)) liveAccess.add(new Option(label, value));
+      liveAccess.value = account?.live_comp_upload_access || 'none';
+      liveField.append(liveLabel, liveAccess);
+      const liveChoices = el('fieldset', 'automation-seasons');
+      liveChoices.append(el('legend', '', '授权赛季'));
+      const selectedLive = account?.live_comp_upload_seasons || [];
+      for (const id of selectedLive) {
+        if (!liveSeasons.some(s => s.id === id)) liveSeasons.push({ id, name: id + '（已关闭）' });
+      }
+      for (const season of liveSeasons) {
+        const label = el('label', 'automation-check'), input = el('input');
+        input.type = 'checkbox'; input.name = 'live_comp_upload_seasons'; input.value = season.id;
+        input.checked = selectedLive.includes(season.id);
+        label.append(input, document.createTextNode(season.name)); liveChoices.append(label);
+      }
+      function syncLiveChoices() { liveChoices.hidden = liveChoices.disabled = liveAccess.value === 'none'; }
+      liveAccess.addEventListener('change', syncLiveChoices); syncLiveChoices();
+      form.append(choices, liveField, liveChoices, touchLabel, touchChoices, deckLabel, deckChoices, patchField, el('p', 'admin-meta', '默认可查看运营汇总与公开普通阵容，并修改自己的头像。'),
         message, submit, button('返回列表', load));
       let busy = false;
       form.addEventListener('submit', async event => {
@@ -148,6 +171,9 @@
         const touched = [...touchChoices.querySelectorAll('input:checked')].map(input => input.value);
         if (touch.checked && !touched.length) { message.textContent = '请选择允许维护展示时间的赛季。'; return; }
         const payload = { patch_note_access: patchAccess.value, can_import: enabled.checked, allowed_seasons: selected, can_touch: touch.checked, touch_seasons: touched };
+        payload.live_comp_upload_access = liveAccess.value;
+        payload.live_comp_upload_seasons = liveChoices.disabled ? [] : [...liveChoices.querySelectorAll(':checked')].map(input => input.value);
+        if (!liveChoices.disabled && !payload.live_comp_upload_seasons.length) { message.textContent = '请选择实时阵容上传赛季'; return; }
         const deckSelected = [...deckChoices.querySelectorAll('input:checked')].map(input => input.value);
         if (decks.checked && !deckSelected.length) { message.textContent = '请选择允许上传卡组的赛季。'; return; }
         Object.assign(payload, { can_upload_decks: decks.checked, deck_seasons: deckSelected });

@@ -44,8 +44,14 @@ def _paths(season_id):
 def version_lock(season_id):
     """Serialize threads and OS processes; OS locks release on process exit."""
     _, root = _paths(season_id)
-    root.mkdir(parents=True, exist_ok=True)
-    with _thread_lock, (root / '.lock').open('a+b') as handle:
+    with file_lock(root / '.lock'):
+        yield
+
+
+@contextmanager
+def file_lock(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _thread_lock, path.open('a+b') as handle:
         handle.seek(0, os.SEEK_END)
         if not handle.tell():
             handle.write(b'0')
@@ -130,6 +136,7 @@ def _summary(payload, active_id):
     missing = sum(not item['hasCode'] for item in items)
     return {
         'id': release['id'], 'filename': release['filename'],
+        'source': release.get('source'), 'created_by': release.get('created_by'),
         'created_at': release['created_at'], 'published_at': release.get('published_at'),
         'status': 'active' if release['id'] == active_id else ('history' if release.get('published_at') else 'draft'),
         'total': len(items), 'missing': missing, 'ready': len(items) - missing,
@@ -176,7 +183,7 @@ def _publish(season_id, payload):
 
 def save_version(season_id, payload, filename, admin_id=None, publish=False, version_id=None,
                  expected_active_revision=None, check_active=False, manual_codes=None,
-                 inherit_codes=False, backup_path=None):
+                 inherit_codes=False, backup_path=None, automation_job=None):
     """Images must already be cached. A staged upload never touches live data."""
     from live_comps_helpers import normalize_live_comps_payload, validate_live_comps_payload
     validate_live_comps_payload(payload)
@@ -186,7 +193,8 @@ def save_version(season_id, payload, filename, admin_id=None, publish=False, ver
         'created_at': now_text(), 'created_by': admin_id,
         'manual_codes': manual_codes or {'items': {}},
     }
-    with version_lock(season_id):
+    from automation_live_upload import commit_guard
+    with version_lock(season_id), commit_guard(automation_job, season_id):
         path = _snapshot_path(season_id, payload['_release']['id'])
         if path.exists():
             raise VersionError('该上传已生成版本，请刷新版本库', 409)
@@ -196,8 +204,11 @@ def save_version(season_id, payload, filename, admin_id=None, publish=False, ver
         codes = payload['_release']['manual_codes']
         missing_ids = {str(item['id']) for rows in payload['tiers'].values() for item in rows if not item.get('jccCode')}
         codes['items'] = {key: value for key, value in codes.get('items', {}).items() if key in missing_ids}
-        _atomic_write(path, payload)
         conflict = check_active and expected_active_revision != (_revision(current) if current else None)
+        if automation_job:
+            payload['_release']['source'] = 'automation'
+            payload['_release']['publication_conflict'] = bool(publish and conflict)
+        _atomic_write(path, payload)
         if publish and not conflict:
             if backup_path and _paths(season_id)[0].exists():
                 Path(backup_path).parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +221,9 @@ def save_version(season_id, payload, filename, admin_id=None, publish=False, ver
 def mutate_version(admin_id, season_id, version_id, action, data):
     from live_comps_helpers import TIER_ORDER
     code_item = None
+    from automation_live_upload import reconcile_season
     with version_lock(season_id):
+        reconcile_season(season_id)
         current = _current(season_id)
         payload = _get(season_id, version_id, current)
         active_id = current['_release']['id'] if current else None

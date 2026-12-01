@@ -21,7 +21,8 @@ def app():
     live_comps_season_dir = ROOT / 'test-live-comps-seasons'
     live_comps_manual_code_dir = ROOT / 'test-live-comps-manual-codes'
     season_visibility_path = ROOT / 'test-season-visibility.json'
-    for path in [db_path, live_comps_path, live_comps_backup_path, live_comps_manifest_path, season_visibility_path]:
+    for path in [db_path, live_comps_path, live_comps_backup_path, live_comps_manifest_path,
+                 live_comps_manifest_path.with_suffix('.lock'), season_visibility_path]:
         if path.exists():
             path.unlink()
     for directory in [live_comps_asset_dir, live_comps_season_dir, live_comps_manual_code_dir, live_comps_path.parent / (live_comps_path.stem + '.versions')]:
@@ -51,7 +52,8 @@ def app():
         'SEASON_VISIBILITY_PATH': str(season_visibility_path),
     })
     yield app
-    for path in [db_path, live_comps_path, live_comps_backup_path, live_comps_manifest_path, season_visibility_path]:
+    for path in [db_path, live_comps_path, live_comps_backup_path, live_comps_manifest_path,
+                 live_comps_manifest_path.with_suffix('.lock'), season_visibility_path]:
         if path.exists():
             path.unlink()
     for directory in [live_comps_asset_dir, live_comps_season_dir, live_comps_manual_code_dir, live_comps_path.parent / (live_comps_path.stem + '.versions')]:

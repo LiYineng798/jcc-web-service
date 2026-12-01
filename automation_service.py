@@ -64,7 +64,8 @@ def project_deck_report(db, data):
 
 
 class AutomationError(ValueError):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, code=None):
+        self.code = code
         super().__init__(message)
         self.status = status
 
@@ -94,12 +95,37 @@ def session_account(db, user_id):
     return dict(row) if row and row['expires_at'] > utc_now() else None
 
 
+def live_upload_choices():
+    from live_comps_helpers import empty_live_comps_manifest, manifest_path
+    path = manifest_path()
+    try:
+        data = json.loads(path.read_text(encoding='utf8')) if path.exists() else empty_live_comps_manifest()
+        return {s['id']: s.get('name') or s['id'] for s in data['seasons']
+                if s['status'] in {'active', 'archived'}}
+    except (OSError, TypeError, KeyError, ValueError):
+        return {}
+
+
+def live_grants(data, existing):
+    access = data.get('live_comp_upload_access', existing.get('live_comp_upload_access', 'none'))
+    seasons = data.get('live_comp_upload_seasons', existing.get('live_comp_upload_seasons', []))
+    if access not in ('none', 'draft', 'publish'):
+        raise AutomationError('实时阵容上传权限无效')
+    if not isinstance(seasons, list) or len(seasons) > 30 or not all(isinstance(s, str) for s in seasons):
+        raise AutomationError('请选择授权赛季')
+    seasons = sorted(set(seasons)) if access != 'none' else []
+    changed = (access, seasons) != (existing.get('live_comp_upload_access'), existing.get('live_comp_upload_seasons'))
+    if access != 'none' and (not seasons or (changed and set(seasons) - live_upload_choices().keys())):
+        raise AutomationError('请选择已开放的实时分类')
+    return {'live_comp_upload_access': access, 'live_comp_upload_seasons': seasons}
+
+
 def permissions(data, existing=None):
     existing = existing or {}
     access = data.get('patch_note_access', existing.get('patch_note_access', 'none'))
     if access not in ('none', 'draft', 'publish'):
         raise AutomationError('公告上传权限无效')
-    result = {'patch_note_access': access}
+    result = {'patch_note_access': access, **live_grants(data, existing)}
     from orange_deck_service import deck_season_choices
     for flag, scope in (('can_import', 'allowed_seasons'), ('can_touch', 'touch_seasons'), ('can_upload_decks', 'deck_seasons')):
         enabled = data.get(flag, bool(existing.get(flag, False)))
@@ -134,6 +160,8 @@ def password_hash(data):
 
 def serialize_account(row):
     return {key: row[key] for key in ('user_id', 'username', 'nickname', 'status', 'expires_at', 'created_at', 'last_used_at', 'patch_note_access')} | {
+        'live_comp_upload_access': row['live_comp_upload_access'],
+        'live_comp_upload_seasons': json.loads(row['live_comp_upload_seasons_json']),
         'can_import': bool(row['can_import']), 'allowed_seasons': json.loads(row['allowed_seasons_json']),
         'can_touch': bool(row['can_touch']), 'touch_seasons': json.loads(row['touch_seasons_json']),
         'can_upload_decks': bool(row['can_upload_decks']), 'deck_seasons': json.loads(row['deck_seasons_json'])}
@@ -145,7 +173,7 @@ def list_accounts(db):
 
 
 def create_account(db, admin_id, data):
-    if set(data) - {'username', 'nickname', 'password', 'can_import', 'allowed_seasons', 'can_touch', 'touch_seasons', 'can_upload_decks', 'deck_seasons', 'patch_note_access', 'expires_in_days'}:
+    if set(data) - {'username', 'nickname', 'password', 'can_import', 'allowed_seasons', 'can_touch', 'touch_seasons', 'can_upload_decks', 'deck_seasons', 'live_comp_upload_access', 'live_comp_upload_seasons', 'patch_note_access', 'expires_in_days'}:
         raise AutomationError('不支持的账号字段')
     username = str(data.get('username') or '').strip()
     nickname = str(data.get('nickname') or username).strip()
@@ -161,10 +189,11 @@ def create_account(db, admin_id, data):
     """, db_kind()), (username, f'{secrets.token_hex(16)}@automation.invalid', nickname, hashed, now, now))
     user_id = last_insert_id(cursor, db_kind())
     db.execute("""INSERT INTO automation_accounts
-        (user_id,expires_at,can_import,allowed_seasons_json,can_touch,touch_seasons_json,can_upload_decks,deck_seasons_json,patch_note_access,created_by)
-        VALUES (?,?,?,?,?,?,?,?,?,?)""", (user_id, expires, scopes['can_import'], json.dumps(scopes['allowed_seasons']),
+        (user_id,expires_at,can_import,allowed_seasons_json,can_touch,touch_seasons_json,can_upload_decks,deck_seasons_json,patch_note_access,live_comp_upload_access,live_comp_upload_seasons_json,created_by)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", (user_id, expires, scopes['can_import'], json.dumps(scopes['allowed_seasons']),
                                   scopes['can_touch'], json.dumps(scopes['touch_seasons']),
-                                  scopes['can_upload_decks'], json.dumps(scopes['deck_seasons']), scopes['patch_note_access'], admin_id))
+                                  scopes['can_upload_decks'], json.dumps(scopes['deck_seasons']), scopes['patch_note_access'],
+                                  scopes['live_comp_upload_access'], json.dumps(scopes['live_comp_upload_seasons']), admin_id))
     write_audit(admin_id, 'create_automation_account', 'user', user_id, after={**scopes, 'username': username, 'expires_at': expires})
     db.commit()
     return {'user_id': user_id, 'username': username, 'expires_at': expires}
@@ -179,14 +208,21 @@ def change_account(db, admin_id, user_id, data, action='update'):
         db.execute("UPDATE users SET status='disabled',updated_at=? WHERE id=?", (now_text(), user_id))
         db.execute('UPDATE automation_accounts SET deleted_at=?,session_version=session_version+1 WHERE user_id=?', (utc_now(), user_id))
     else:
-        if set(data) - {'status', 'password', 'expires_in_days', 'can_import', 'allowed_seasons', 'can_touch', 'touch_seasons', 'can_upload_decks', 'deck_seasons', 'patch_note_access'}:
+        if set(data) - {'status', 'password', 'expires_in_days', 'can_import', 'allowed_seasons', 'can_touch', 'touch_seasons', 'can_upload_decks', 'deck_seasons', 'live_comp_upload_access', 'live_comp_upload_seasons', 'patch_note_access'}:
             raise AutomationError('不支持的账号字段')
-        scopes = permissions(data, {'patch_note_access': row['patch_note_access'], 'can_import': row['can_import'], 'allowed_seasons': json.loads(row['allowed_seasons_json']),
+        previous_live = {'live_comp_upload_access': row['live_comp_upload_access'],
+                         'live_comp_upload_seasons': json.loads(row['live_comp_upload_seasons_json'])}
+        scopes = permissions(data, {**previous_live, 'patch_note_access': row['patch_note_access'], 'can_import': row['can_import'], 'allowed_seasons': json.loads(row['allowed_seasons_json']),
                                     'can_touch': row['can_touch'], 'touch_seasons': json.loads(row['touch_seasons_json']),
                                     'can_upload_decks': row['can_upload_decks'], 'deck_seasons': json.loads(row['deck_seasons_json'])})
         db.execute('UPDATE automation_accounts SET can_import=?,allowed_seasons_json=?,can_touch=?,touch_seasons_json=?,can_upload_decks=?,deck_seasons_json=?,patch_note_access=? WHERE user_id=?',
                    (scopes['can_import'], json.dumps(scopes['allowed_seasons']), scopes['can_touch'], json.dumps(scopes['touch_seasons']),
                     scopes['can_upload_decks'], json.dumps(scopes['deck_seasons']), scopes['patch_note_access'], user_id))
+        live_changed = any(scopes[key] != value for key, value in previous_live.items())
+        db.execute('''UPDATE automation_accounts SET live_comp_upload_access=?,live_comp_upload_seasons_json=?,
+                      live_comp_grant_version=live_comp_grant_version+? WHERE user_id=?''',
+                   (scopes['live_comp_upload_access'], json.dumps(scopes['live_comp_upload_seasons']),
+                    int(live_changed or 'password' in data), user_id))
         if 'expires_in_days' in data:
             db.execute('UPDATE automation_accounts SET expires_at=? WHERE user_id=?', (expiry(data), user_id))
         if 'password' in data:
@@ -197,6 +233,8 @@ def change_account(db, admin_id, user_id, data, action='update'):
             db.execute('UPDATE users SET status=?,updated_at=? WHERE id=?', (data['status'], now_text(), user_id))
             db.execute('UPDATE automation_accounts SET session_version=session_version+1 WHERE user_id=?', (user_id,))
     write_audit(admin_id, f'{action}_automation_account', 'user', user_id,
+                before={'live_comp_upload_access': row['live_comp_upload_access'],
+                        'live_comp_upload_seasons': json.loads(row['live_comp_upload_seasons_json'])},
                 after={k: v for k, v in data.items() if k != 'password'} | ({'password_reset': True} if 'password' in data else {}))
     db.commit()
     return {'ok': True}
@@ -213,7 +251,7 @@ def lock_account(db, account):
     fresh = session_account(db, account['user_id'])
     user = db.execute('SELECT role,status FROM users WHERE id=?', (account['user_id'],)).fetchone()
     if not fresh or user['role'] != 'automation' or user['status'] != 'active' or fresh['session_version'] != account['session_version']:
-        raise AutomationError('账号权限已变更，请重新登录', 401)
+        raise AutomationError('账号权限已变更，请重新登录', 401, 'session_invalid')
     return fresh
 
 

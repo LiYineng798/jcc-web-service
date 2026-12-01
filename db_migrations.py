@@ -306,6 +306,14 @@ def migrate_live_comp_upload_jobs_table(db):
         )
         '''
     )
+    columns = table_columns(db, 'live_comp_upload_jobs')
+    for name, definition in (
+        ('source', "TEXT NOT NULL DEFAULT 'admin' CHECK (source IN ('admin','automation'))"),
+        ('automation_session_version', 'INTEGER'),
+        ('automation_grant_version', 'INTEGER'),
+    ):
+        if name not in columns:
+            db.execute(f'ALTER TABLE live_comp_upload_jobs ADD COLUMN {name} {definition}')
     db.execute(
         '''
         CREATE INDEX IF NOT EXISTS idx_live_comp_upload_jobs_status_created_at
