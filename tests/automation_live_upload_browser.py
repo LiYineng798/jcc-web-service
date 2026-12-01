@@ -43,6 +43,7 @@ def exercise(browser, base, password):
     dialog.locator(f'[name=live_comp_upload_seasons][value="{SEASON}"]').check()
     dialog.get_by_role('button', name='创建账号', exact=True).click()
     expect(dialog.get_by_text('上传测试 (@upload_bot)')).to_be_visible()
+    expect(dialog.get_by_text(f'实时阵容上传 · 可直接上线 · {SEASON}', exact=True)).to_be_visible()
     bot = browser.new_page(base_url=base, viewport={'width': 390, 'height': 844}, color_scheme='dark')
     assert bot.request.post('/api/login', data={'account': 'upload_bot', 'password': password}).ok
     bot.goto('/admin#live-upload')
@@ -64,7 +65,16 @@ def exercise(browser, base, password):
             form.get_by_role('button', name='选择新文件').click()
             bot.set_viewport_size({'width': 1280, 'height': 800})
             bot.emulate_media(color_scheme='light')
-    form.get_by_role('link', name='查看线上榜单').click()
+    link = form.get_by_role('link', name='查看线上榜单')
+    expect(link).to_have_css('text-decoration-line', 'none')
+    # Flex items blockify inline-flex in the computed display value.
+    expect(link).to_have_css('display', re.compile(r'^(?:inline-)?flex$'))
+    expect(link).to_have_css('align-items', 'center')
+    expect(link).to_have_css('justify-content', 'center')
+    reset = form.get_by_role('button', name='选择新文件')
+    assert link.evaluate('el => el.offsetHeight') == reset.evaluate('el => el.offsetHeight') >= 40
+    assert link.evaluate('el => el.offsetTop') == reset.evaluate('el => el.offsetTop')
+    link.click()
     expect(bot.get_by_text('测试阵容', exact=True).first).to_be_visible()
     versions = '/api/admin/live-comps/versions/' + SEASON
     history = next(item for item in admin.request.get(versions).json()['items'] if item['status'] == 'history')

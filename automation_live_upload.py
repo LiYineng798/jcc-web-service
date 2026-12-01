@@ -16,6 +16,8 @@ from live_comp_upload_service import _normalize_for_preview
 from live_comps_helpers import TIER_ORDER, cache_live_comps_payload_images, manifest_path
 
 ACCESS_DENIED = '该操作或赛季未获得授权'
+ITEM_SCALARS = ('heroId', 'tftCode', 'strategyId', 'score', 'bgImage', 'avgRank', 'top4Rate', 'winRate')
+ITEM_FIELDS = 'id title tier jccCode mainAvatar heroImages formationDetails tags ' + ' '.join(ITEM_SCALARS)
 
 
 def authorize_upload(account, season, *, publish=False, job=None, locked=False):
@@ -46,9 +48,10 @@ def validate_input(payload, season):
     # Reject non-finite numbers and lone surrogates before public JSON or UTF-8 storage.
     json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf8')
     meta = payload.get('meta', {})
-    checked_fields(meta, 'source fetchedAt season_id supports_copy updatedAt')
+    checked_fields(meta, 'source fetchedAt season season_id season_name supports_copy updatedAt teamCount generated_at')
     if not all(scalar(v) for v in meta.values()):
         raise AutomationError('文件元数据无效')
+    # Collectors use meta.season for the official season number.
     if any(value != season for value in (payload.get('season', season), meta.get('season_id', season))):
         raise AutomationError('文件与所选赛季不符', 400, 'season_mismatch')
     tiers = payload.get('tiers')
@@ -58,7 +61,7 @@ def validate_input(payload, season):
     remote = set()
     for tier, rows in tiers.items():
         for item in rows:
-            checked_fields(item, 'id title tier jccCode tftCode mainAvatar heroImages formationDetails heroId score strategyId tags')
+            checked_fields(item, ITEM_FIELDS)
             if (item.get('tier') != tier or type(item.get('id')) not in (str, int) or len(str(item['id'])) > 120
                     or not isinstance(item.get('title'), str) or len(item['title']) > 200
                     or not isinstance(item.get('jccCode'), str) or not isinstance(item.get('heroImages'), list)
@@ -66,7 +69,7 @@ def validate_input(payload, season):
                 raise AutomationError('阵容编号、名称、段位、阵容码或头像无效')
             tags = item.get('tags', [])
             if (not isinstance(tags, list) or len(tags) > 50 or not all(scalar(t) for t in tags)
-                    or any(not scalar(item.get(k)) for k in ('heroId', 'tftCode', 'strategyId', 'score'))):
+                    or any(not scalar(item.get(k)) for k in ITEM_SCALARS)):
                 raise AutomationError('阵容字段无效')
             details = item.get('formationDetails')
             if details is None:

@@ -54,6 +54,39 @@ def work(app):
         _process_job(app, job)
 
 
+def test_collector_and_manual_metadata_survive_publication(app, client, workspace):
+    data = payload('collector-1', '#COLLECTED')
+    data['meta'].update(season='18', season_id=SEASON, season_name='测试分类', teamCount=1,
+                        generated_at='2026-09-01T08:00:00', updatedAt='2026-09-01')
+    # This provider URL is stored as metadata. Uploading needs only the local roster images.
+    stats = {'bgImage': 'https://collector.example/background.png', 'avgRank': None,
+             'top4Rate': 0.52, 'winRate': '12.5%'}
+    data['tiers']['S'][0].update(stats, heroId='hero-1', tftCode='provider-code')
+    job = submit(workspace, data, publish=True)
+    work(app)
+    assert workspace[0].get(f'{BASE}/{job}').json['outcome'] == 'published'
+    saved = info(client, job)['payload']
+    assert saved['meta'] == data['meta']
+    assert {key: saved['tiers']['S'][0][key] for key in stats} == stats
+
+    data['meta']['season_id'] = 's16-legends'
+    response = preview(workspace, data)
+    assert (response.status_code, response.json['error_code']) == (400, 'season_mismatch')
+
+
+@pytest.mark.parametrize('section,key', [
+    ('meta', 'season'), ('meta', 'teamCount'), ('meta', 'generated_at'), ('meta', 'season_name'),
+    ('item', 'bgImage'), ('item', 'avgRank'), ('item', 'top4Rate'), ('item', 'winRate'),
+])
+def test_collector_fields_require_scalar_values(section, key):
+    data = payload()
+    fields = data['meta'] if section == 'meta' else data['tiers']['S'][0]
+    fields[key] = {'unexpected': 1}
+    with pytest.raises(AutomationError) as caught:
+        uploads.validate_input(data, SEASON)
+    assert caught.value.status == 400
+
+
 def test_publish_backup_rollback_and_audit(app, client, workspace):
     bot, headers, admin, actor = workspace
     old = draft(app, publish=True)

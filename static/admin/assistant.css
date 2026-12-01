@@ -22,6 +22,14 @@
 .assistant-field textarea { min-height: 180px; resize: vertical; }
 .assistant-message { color: var(--admin-success); white-space: pre-wrap; }
 .assistant-error { color: var(--admin-danger); }
+.assistant-live-upload .small-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding-inline: 16px;
+  text-decoration: none;
+}
 .assistant-page .admin-mobile-nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 @media (max-width: 820px) {
   .assistant-panel { padding: 18px 14px; }
@@ -110,8 +118,7 @@
   .assistant-account summary { max-width: 8em; }
 }
 
-.assistant-live-upload { max-width: 44rem; }
-.assistant-live-upload form { max-width: 32rem; }
+.assistant-live-upload { max-width: 36rem; }
 .assistant-live-upload #liveUploadPreview:not(:empty) { margin: 20px 0 12px; }
 .assistant-live-upload details { overflow-wrap: anywhere; }
 .assistant-live-upload :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
