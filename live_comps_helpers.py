@@ -121,6 +121,26 @@ def empty_live_comps_manifest(default_season_id=None):
     return season_manifest(season_id)
 
 
+def source_fingerprints(payload):
+    """Hash normalized source references, preserving the public board's ordering."""
+    def digest(value):
+        raw = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+        return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+    normalized = normalize_live_comps_payload(payload)
+    meta = {k: v for k, v in normalized['meta'].items() if k not in ('fetchedAt', 'updatedAt', 'generated_at')}
+    derived = {'originalJccCode', 'resolvedJccCode', 'hasCode', 'codeSource', 'hasFormationDetails'}
+    ordered = {}
+    items = {}
+    for tier, rows in normalized['tiers'].items():
+        ordered[tier] = []
+        for item in rows:
+            item_hash = digest({k: v for k, v in item.items() if k not in derived})
+            items[str(item['id'])] = item_hash
+            ordered[tier].append(item_hash)
+    return {'source_content_hash': digest(['live-comps-v1', meta, ordered]), 'source_item_hashes': items}
+
+
 def manifest_path():
     return Path(current_app.config['LIVE_COMPS_SEASON_MANIFEST_PATH'])
 
@@ -674,7 +694,7 @@ def write_live_comps_payload(payload):
 
 def write_live_comps_payload_for_season(season_id, payload, progress_callback=None, backup_path=None):
     validate_live_comps_payload(payload)
-    payload = cache_live_comps_payload_images(payload, progress_callback=progress_callback)
+    cached = cache_live_comps_payload_images(payload, progress_callback=progress_callback)
     safe_season_id = canonical_season_id(season_id) or DEFAULT_LIVE_COMPS_SEASON_ID
     ensure_live_comps_season(safe_season_id)
     data_path = season_data_path(safe_season_id)
@@ -683,6 +703,6 @@ def write_live_comps_payload_for_season(season_id, payload, progress_callback=No
     backup_path.parent.mkdir(parents=True, exist_ok=True)
     from live_comp_version_service import save_version
     # CLI uploads retain their existing direct-publish contract.
-    save_version(safe_season_id, payload, '令牌上传.json', publish=True,
+    save_version(safe_season_id, cached, '令牌上传.json', publish=True, source_payload=payload,
                  manual_codes=load_manual_code_overlay(manual_code_dir(), safe_season_id),
                  inherit_codes=True, backup_path=backup_path)

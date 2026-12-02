@@ -49,7 +49,9 @@
 `<文件名去掉.json>.versions/`，例如 `instance/live-comps.versions/` 与
 `instance/live-comps-seasons/s16-legends.versions/`。跨进程文件锁串行化写入。
 
-备份/恢复必须一起保留线上 JSON、这些 `.versions` 目录、图片和上传任务输入；不能只备份数据库。
+每赛季保留当前线上版本、最近 20 个历史发布版本和最近 10 个草稿，覆盖所有来源。用非负整数环境变量 `JCC_LIVE_COMPS_HISTORY_LIMIT` 和 `JCC_LIVE_COMPS_DRAFT_LIMIT` 调整。运行中任务的快照受保护。保存版本或管理员上线、回退后执行淘汰，系统审计记录版本 ID。首次启用前可在 Flask shell 中预演：导入 `live_comp_version_service` 的 `version_lock` 和 `retention_candidates`，在 `with version_lock(season_id):` 下查看 `[p.stem for p in retention_candidates(season_id)]`。
+
+备份/恢复需一起保留线上 JSON、这些 `.versions` 目录、图片和未完成任务输入。超出保留窗口的版本从独立备份恢复。
 删除版本不删除共享图片或审计/上传任务历史。降级到不识别 `_release` 的旧 Web 前，需先导出
 线上版本补码到旧 overlay 格式，否则旧程序无法展示版本内补码。
 

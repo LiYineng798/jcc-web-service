@@ -17,8 +17,8 @@ from pathlib import Path
 
 from flask import current_app
 
-from audit import write_audit_best_effort
-from db import now_text
+from audit import write_audit, write_audit_best_effort
+from db import get_db, now_text
 from lineup_code import extract_lineup_code
 from seasons import canonical_season_id
 
@@ -176,44 +176,103 @@ def _publish(season_id, payload):
     if current:
         _atomic_write(_snapshot_path(season_id, current['_release']['id']), current)
     payload = deepcopy(payload)
-    payload['_release']['published_at'] = now_text()
+    payload['_release']['published_at'] = datetime.now().isoformat(sep=' ', timespec='microseconds')
     # No fallible file mutation after this publication point.
     _atomic_write(_paths(season_id)[0], payload)
 
 
+def retention_candidates(season_id):
+    """Caller holds version_lock. Return only identifiable inactive snapshots."""
+    limits = {'history': current_app.config['LIVE_COMPS_HISTORY_LIMIT'],
+              'draft': current_app.config['LIVE_COMPS_DRAFT_LIMIT']}
+    if any(type(limit) is not int or limit < 0 for limit in limits.values()):
+        raise ValueError('版本保留数量必须是非负整数')
+    snapshots = list(_paths(season_id)[1].glob('*.json'))
+    if len(snapshots) <= min(limits.values()):
+        return []
+    active = _current(season_id)
+    active_id = active['_release']['id'] if active else None
+    groups = {'history': [], 'draft': []}
+    for path in snapshots:
+        if path.stem == active_id or not re.fullmatch(r'[a-f0-9]{32}|legacy', path.stem) or path.is_symlink():
+            continue
+        try:
+            release = _read(path)['_release']
+            if release['id'] != path.stem:
+                raise ValueError('快照 ID 不匹配')
+            published = release.get('published_at')
+            stamp = release['created_at'] if not published or published == '原线上版本' else published
+            groups['history' if published else 'draft'].append((datetime.fromisoformat(stamp), path))
+        except (ValueError, TypeError, KeyError, OSError):
+            current_app.logger.warning('Skipping unreadable release %s', path.stem, exc_info=True)
+    candidates = [path for kind, rows in groups.items() for _, path in sorted(rows, reverse=True)[limits[kind]:]]
+    if not candidates:
+        return []
+    running = get_db().execute("SELECT id FROM live_comp_upload_jobs WHERE season_id=? AND status='running'",
+                               (season_id,)).fetchall()
+    protected = {row['id'] for row in running}
+    return [path for path in candidates if path.stem not in protected]
+
+
+def _prune_versions(season_id):
+    # Journal intent before unlinking. A maintenance failure cannot undo publication.
+    try:
+        candidates = retention_candidates(season_id)
+        if not candidates:
+            return
+        write_audit(None, 'plan_live_comp_retention', 'live_comp_version', target_key=season_id,
+                    after={'versions': [path.stem for path in candidates]})
+        get_db().commit()
+        removed = []
+        for path in candidates:
+            try:
+                path.unlink()
+                removed.append(path.stem)
+            except OSError:
+                current_app.logger.exception('Could not prune release %s', path.stem)
+        write_audit_best_effort(None, 'prune_live_comp_versions', 'live_comp_version', target_key=season_id,
+                                after={'versions': removed})
+    except Exception:
+        get_db().rollback()
+        current_app.logger.exception('Release retention deferred for %s', season_id)
+
+
 def save_version(season_id, payload, filename, admin_id=None, publish=False, version_id=None,
                  expected_active_revision=None, check_active=False, manual_codes=None,
-                 inherit_codes=False, backup_path=None, automation_job=None):
+                 inherit_codes=False, backup_path=None, automation_job=None, source_payload=None):
     """Images must already be cached. A staged upload never touches live data."""
-    from live_comps_helpers import normalize_live_comps_payload, validate_live_comps_payload
+    from live_comps_helpers import normalize_live_comps_payload, source_fingerprints, validate_live_comps_payload
     validate_live_comps_payload(payload)
     payload = normalize_live_comps_payload(payload)
     payload['_release'] = {
         'id': version_id or uuid.uuid4().hex, 'filename': Path(filename).name[:180],
-        'created_at': now_text(), 'created_by': admin_id,
+        'created_at': datetime.now().isoformat(sep=' ', timespec='microseconds'), 'created_by': admin_id,
         'manual_codes': manual_codes or {'items': {}},
+        **source_fingerprints(source_payload if source_payload is not None else payload),
     }
     from automation_live_upload import commit_guard
-    with version_lock(season_id), commit_guard(automation_job, season_id):
-        path = _snapshot_path(season_id, payload['_release']['id'])
-        if path.exists():
-            raise VersionError('该上传已生成版本，请刷新版本库', 409)
-        current = _current(season_id)
-        if inherit_codes and current:
-            payload['_release']['manual_codes'] = deepcopy(current['_release'].get('manual_codes', {'items': {}}))
-        codes = payload['_release']['manual_codes']
-        missing_ids = {str(item['id']) for rows in payload['tiers'].values() for item in rows if not item.get('jccCode')}
-        codes['items'] = {key: value for key, value in codes.get('items', {}).items() if key in missing_ids}
-        conflict = check_active and expected_active_revision != (_revision(current) if current else None)
-        if automation_job:
-            payload['_release']['source'] = 'automation'
-            payload['_release']['publication_conflict'] = bool(publish and conflict)
-        _atomic_write(path, payload)
-        if publish and not conflict:
-            if backup_path and _paths(season_id)[0].exists():
-                Path(backup_path).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(_paths(season_id)[0], backup_path)
-            _publish(season_id, payload)
+    with version_lock(season_id):
+        with commit_guard(automation_job, season_id):
+            path = _snapshot_path(season_id, payload['_release']['id'])
+            if path.exists():
+                raise VersionError('该上传已生成版本，请刷新版本库', 409)
+            current = _current(season_id)
+            if inherit_codes and current:
+                payload['_release']['manual_codes'] = deepcopy(current['_release'].get('manual_codes', {'items': {}}))
+            codes = payload['_release']['manual_codes']
+            missing_ids = {str(item['id']) for rows in payload['tiers'].values() for item in rows if not item.get('jccCode')}
+            codes['items'] = {key: value for key, value in codes.get('items', {}).items() if key in missing_ids}
+            conflict = check_active and expected_active_revision != (_revision(current) if current else None)
+            if automation_job:
+                payload['_release']['source'] = 'automation'
+                payload['_release']['publication_conflict'] = bool(publish and conflict)
+            _atomic_write(path, payload)
+            if publish and not conflict:
+                if backup_path and _paths(season_id)[0].exists():
+                    Path(backup_path).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(_paths(season_id)[0], backup_path)
+                _publish(season_id, payload)
+        _prune_versions(season_id)
     return {'version_id': payload['_release']['id'], 'published': publish and not conflict,
             'publication_conflict': bool(publish and conflict)}
 
@@ -237,6 +296,7 @@ def mutate_version(admin_id, season_id, version_id, action, data):
             if _summary(payload, active_id)['missing'] and data.get('allow_missing') is not True:
                 raise VersionError('此版本仍有缺码阵容，请确认后上线', 409)
             _publish(season_id, payload)
+            _prune_versions(season_id)
         elif action == 'delete':
             if active_id == version_id:
                 raise VersionError('不能删除当前线上版本，请先切换到其他版本', 409)

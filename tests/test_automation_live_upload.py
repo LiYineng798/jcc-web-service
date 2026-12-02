@@ -114,8 +114,6 @@ def test_missing_codes_draft_ownership_and_scope(app, client, workspace):
     job = response.json['job_id']
     assert response.json['missing_ids'] == ['missing']
     assert bot.post(f'{BASE}/{job}/start', json={}).status_code == 403
-    denied = bot.post(f'{BASE}/{job}/start', headers=headers, json={'publish': True})
-    assert (denied.status_code, denied.json['error_code']) == (409, 'missing_codes')
     assert client.post(f'/api/admin/live-comps/uploads/{job}/start', headers=admin, json={}).status_code == 404
     create_account(client, admin, username='second_bot', live_comp_upload_access='draft', live_comp_upload_seasons=[SEASON])
     second = app.test_client()
@@ -125,6 +123,92 @@ def test_missing_codes_draft_ownership_and_scope(app, client, workspace):
     work(app)
     assert bot.get(f'{BASE}/{job}').json['outcome'] == 'draft'
     assert info(client, job)['missing'] == 1 and public_code(client) is None
+
+
+def test_source_replay_preserves_manual_code_and_counts_only_changed_items(app, client, workspace, monkeypatch):
+    bot, _, admin, _ = workspace
+    data = payload('first', '')
+    data['tiers']['S'].extend(payload('second', '#SECOND')['tiers']['S'])
+    remote = 'https://images.example/units/hero.png'
+    app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://images.example/units/'
+    for item in data['tiers']['S']:
+        item['heroImages'] = [remote]
+    png = (Path(app.config['LIVE_COMPS_ASSET_DIR']) / 'hero.png').read_bytes()
+    monkeypatch.setattr('automation_live_images.download_image', lambda *args: png)
+    version = submit(workspace, data, True)
+    work(app)
+    assert bot.get(f'{BASE}/{version}').json['outcome'] == 'published'
+    assert action(client, admin, version, 'code', item_id='first', code='#MANUAL').status_code == 200
+    jobs = Path(app.config['LIVE_COMPS_UPLOAD_JOB_DIR'])
+    assert not list(jobs.iterdir())
+    data['meta'].update(fetchedAt='today', updatedAt='today', generated_at='today')
+    with monkeypatch.context() as patch:
+        patch.setattr('automation_live_images.download_image', lambda *args: pytest.fail('preview fetched an image'))
+        same = preview(workspace, data)
+    assert same.status_code == 200 and 'Location' not in same.headers
+    assert same.json == {'unchanged': True, 'job_id': None, 'season_id': SEASON, 'filename': 'latest.json',
+                         'total_bytes': len(json.dumps(data).encode()), 'total': 2,
+                         'added': 0, 'changed': 0, 'removed': 0, 'missing_ids': ['first']}
+    assert public_code(client) == '#MANUAL' and not list(jobs.iterdir())
+    with app.app_context():
+        db = get_db()
+        assert db.execute('SELECT count(*) FROM live_comp_upload_jobs').fetchone()[0] == 1
+        audits = db.execute("SELECT after_json FROM audit_logs WHERE action='complete_live_comp_upload'").fetchall()
+        assert len(audits) == 1 and json.loads(audits[0][0])['missing'] == 1
+        assert db.execute("SELECT attempts FROM rate_limits WHERE scope='automation-write'").fetchone()[0] == 3
+
+    data['tiers']['S'].reverse()
+    reordered = preview(workspace, data)
+    assert reordered.status_code == 201 and reordered.json['changed'] == 0
+    data['tiers']['S'].reverse()
+    data['tiers']['S'][1]['score'] = 97
+    changed = preview(workspace, data)
+    assert changed.status_code == 201 and changed.json['changed'] == 1
+    assert bot.post(changed.json['status_url'] + '/start', headers=workspace[1], json={'publish': True}).status_code == 202
+    work(app)
+    assert public_code(client) == '' and info(client, version)['missing'] == 0
+    assert action(client, admin, version, 'publish').status_code == 200
+    del data['tiers']['S'][1]['score']
+    assert preview(workspace, data).json['unchanged'] and public_code(client) == '#MANUAL'
+    cached = info(client, version)['payload']['tiers']['S'][0]['heroImages'][0]
+    (Path(app.config['LIVE_COMPS_ASSET_DIR']) / cached.rsplit('/', 1)[1]).unlink()
+    assert preview(workspace, data).status_code == 201
+
+
+def test_legacy_source_requires_comparable_references(app, workspace):
+    from live_comps_helpers import season_data_path
+    original = payload()
+    with app.app_context():
+        season_data_path(SEASON).write_text(json.dumps(original), encoding='utf8')
+    assert preview(workspace, original).status_code == 200
+    app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://images.example/'
+    original['tiers']['S'][0]['mainAvatar'] = 'https://images.example/avatar.png'
+    changed = preview(workspace, original)
+    assert changed.status_code == 201 and changed.json['changed'] == 1
+
+
+def test_terminal_cleanup_retries_only_owned_files(app, workspace, monkeypatch, tmp_path):
+    finished = submit(workspace, payload(), False)
+    with monkeypatch.context() as patch:
+        patch.setattr(uploads, 'cleanup_input', lambda job: None)
+        work(app)
+    pending = preview(workspace, payload()).json['job_id']
+    root = Path(app.config['LIVE_COMPS_UPLOAD_JOB_DIR'])
+    in_file = root / finished / 'input.json'
+    outside = tmp_path / 'input.json'
+    outside.write_text('keep')
+    with app.app_context():
+        db = get_db()
+        db.execute('UPDATE live_comp_upload_jobs SET input_path=? WHERE id=?', (str(outside), finished))
+        db.commit()
+        uploads.recover_stale()
+        assert in_file.is_file() and outside.is_file()
+        db.execute('UPDATE live_comp_upload_jobs SET input_path=? WHERE id=?', (str(in_file), finished))
+        db.commit()
+        uploads.recover_stale()
+        uploads.recover_stale()
+    assert not in_file.parent.exists() and outside.is_file()
+    assert (root / pending / 'input.json').is_file()
 
 
 def test_revoke_during_image_cache_and_regrant(app, client, workspace, monkeypatch):
@@ -193,6 +277,28 @@ def test_image_policy_and_cached_download(app, workspace, monkeypatch):
         cache = ImageCache()
         local = cache(url)
         assert cache(url) == local and len(calls) == 1 and image_target(local) is None
+
+
+def test_retention_protects_committing_snapshot_until_receipt_settles(app, workspace, monkeypatch):
+    from live_comp_version_service import retention_candidates, version_lock
+    app.config['LIVE_COMPS_DRAFT_LIMIT'] = 0
+    job = submit(workspace, payload(), False)
+    def interrupt(*args):
+        raise SystemExit
+    with monkeypatch.context() as patch:
+        patch.setattr(uploads, 'finish', interrupt)
+        with pytest.raises(SystemExit):
+            work(app)
+    with app.app_context(), version_lock(SEASON):
+        row = get_db().execute('SELECT * FROM live_comp_upload_jobs WHERE id=?', (job,)).fetchone()
+        assert row['stage'] == 'committing' and uploads.disk_outcome(row) == 'draft'
+        assert retention_candidates(SEASON) == []
+        uploads.reconcile_season(SEASON)
+        assert [p.stem for p in retention_candidates(SEASON)] == [job]
+    draft(app, publish=True)
+    assert workspace[0].get(f'{BASE}/{job}').json['outcome'] == 'draft'
+    with app.app_context():
+        assert uploads.disk_outcome(row) is None
 
 
 def test_input_boundaries(app, workspace):

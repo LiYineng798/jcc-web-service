@@ -98,6 +98,13 @@ window.JccAssistantLiveUpload = function ({ api, account, isCurrent }) {
   });
 
   function render(next) {
+    if (next.unchanged) {
+      resetPreview();
+      setLocked(false);
+      message('与当前线上一致，无需上传', 'done');
+      actions.append(button('选择新文件', () => file.click()));
+      return false;
+    }
     job = next;
     sessionStorage.setItem(key, next.job_id);
     seasonId = next.season_id;
@@ -120,7 +127,7 @@ window.JccAssistantLiveUpload = function ({ api, account, isCurrent }) {
     if (!progress.hidden) { progress.max = next.image_total; progress.value = next.image_done; }
     if (next.status === 'preview') {
       message('已解析');
-      const direct = account.live_comp_upload_access === 'publish' && !next.missing_ids.length;
+      const direct = account.live_comp_upload_access === 'publish';
       actions.append(button('保存草稿', () => start(false), direct ? 'small-button' : 'small-button is-active'));
       if (direct) actions.append(button('直接上线', () => start(true), 'small-button is-active'));
     } else if (working) {
@@ -167,11 +174,12 @@ window.JccAssistantLiveUpload = function ({ api, account, isCurrent }) {
   }
   const previous = sessionStorage.getItem(key);
   if (previous) {
+    const token = generation;
     setLocked(true);
     api(base + '/' + previous).then(next => {
-      if (isCurrent() && render(next)) poll(previous, generation);
+      if (current(token) && render(next)) poll(previous, token);
     }).catch(err => {
-      if (isCurrent()) { setLocked(false); resetPreview(); message(err.message, 'error'); }
+      if (current(token)) { setLocked(false); resetPreview(); message(err.message, 'error'); }
     });
   }
   return [box];

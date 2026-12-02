@@ -148,16 +148,24 @@ def create_preview_job(admin_id, season_id, filename, raw_bytes, payload, *, acc
         raise ValueError('赛季不存在，请先创建赛季')
     normalized = _normalize_for_preview(payload)
     from live_comp_version_service import version_lock, _current, _revision
+    from automation_live_upload import authorize_upload, compare_source
     with version_lock(season_id):
-        preview = build_upload_preview(season_id, normalized)
         active = _current(season_id)
+        if account:
+            preview, unchanged = compare_source(normalized, active)
+            account = authorize_upload(account, season_id)
+            if unchanged:
+                return {'unchanged': True, 'job_id': None, 'season_id': season_id,
+                        'filename': _safe_filename(filename), 'total_bytes': len(raw_bytes),
+                        'total': preview['total'], 'added': 0, 'changed': 0, 'removed': 0,
+                        'missing_ids': preview['missing_code_ids']}
+        else:
+            preview = build_upload_preview(season_id, normalized)
         active_revision = _revision(active) if active else None
     job_id = uuid.uuid4().hex
-    from automation_live_upload import authorize_upload
     settings = {'preview': preview, 'active_revision': active_revision,
                 'previous_version': active['_release']['id'] if active else None}
     if account:
-        account = authorize_upload(account, season_id)
         settings['sha256'] = hashlib.sha256(raw_bytes).hexdigest()
     input_path = _job_input_path(job_id)
     db = get_db()
@@ -371,7 +379,8 @@ def _process_job(app, job):
         settings = json.loads(job['result_json'] or '{}')
         result = save_version(job['season_id'], cached, job['filename'], job.get('created_by'),
                               publish=settings.get('publish', False), version_id=job_id,
-                              expected_active_revision=settings.get('active_revision'), check_active=True)
+                              expected_active_revision=settings.get('active_revision'), check_active=True,
+                              source_payload=normalized)
         message = ('实时阵容数据已发布' if result['published'] else
                    '线上版本已变化，本次已保存为预上线版本，请重新预览后上线' if result['publication_conflict'] else
                    '预上线版本已就绪，可预览、补码后手动上线')

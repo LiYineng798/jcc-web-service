@@ -2,8 +2,10 @@
 import hashlib
 import json
 import math
+import re
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from itertools import islice
 from pathlib import Path
 
 from flask import current_app
@@ -13,7 +15,8 @@ from automation_live_images import ImageCache, URL_LIMIT, image_target
 from automation_service import AutomationError, live_upload_choices, lock_account
 from db import get_db, now_text
 from live_comp_upload_service import _normalize_for_preview
-from live_comps_helpers import TIER_ORDER, cache_live_comps_payload_images, manifest_path
+from live_comps_helpers import (TIER_ORDER, cache_live_comps_payload_images, live_comp_image_total,
+                                manifest_path, source_fingerprints)
 
 ACCESS_DENIED = '该操作或赛季未获得授权'
 ITEM_SCALARS = ('heroId', 'tftCode', 'strategyId', 'score', 'bgImage', 'avgRank', 'top4Rate', 'winRate')
@@ -100,6 +103,31 @@ def cutoff(minutes):
     return (datetime.now() - timedelta(minutes=minutes)).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def compare_source(payload, active):
+    incoming = source_fingerprints(payload)
+    previous = active['_release'] if active else {}
+    if active and 'source_content_hash' not in previous:
+        # Legacy snapshots can only prove equality for their stored references.
+        previous = source_fingerprints(active)
+    old = previous.get('source_item_hashes', {})
+    new = incoming['source_item_hashes']
+    items = [item for rows in payload['tiers'].values() for item in rows]
+    preview = {'total': len(items), 'image_total': live_comp_image_total(payload),
+               'added_ids': sorted(new.keys() - old.keys()), 'removed_ids': sorted(old.keys() - new.keys()),
+               'changed_ids': sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),
+               'missing_code_ids': sorted(str(item['id']) for item in items if not item['jccCode'])}
+    unchanged = previous.get('source_content_hash') == incoming['source_content_hash']
+    if unchanged:
+        # A lost cached image should be repairable by uploading its remote source again.
+        refs = {url for rows in active['tiers'].values() for item in rows for url in
+                (item['mainAvatar'], *item['heroImages'], *(item.get('formationDetails') or {}).get('portraits', []))}
+        try:
+            unchanged = all(image_target(url) is None for url in refs)
+        except AutomationError:
+            unchanged = False
+    return preview, unchanged
+
+
 def owned_job(account, job_id, *, start_publish=None):
     account = lock_account(get_db(), account)
     row = get_db().execute("""SELECT * FROM live_comp_upload_jobs WHERE id=? AND created_by=?
@@ -135,8 +163,6 @@ def start(account, job_id, publish):
         raise AutomationError('任务已经提交', 409, 'already_started')
     if row['created_at'] <= cutoff(30):
         raise AutomationError('解析已过期，请重新选择文件', 409, 'preview_expired')
-    if publish and data['preview']['missing_code_ids']:
-        raise AutomationError('缺码阵容仅可保存草稿', 409, 'missing_codes')
     if db.execute("""SELECT id FROM live_comp_upload_jobs WHERE created_by=? AND source='automation'
                      AND status IN ('queued','running')""", (account['user_id'],)).fetchone():
         raise AutomationError('已有上传正在处理', 409, 'upload_busy')
@@ -170,6 +196,44 @@ def finish(job, outcome, error_code=None):
                         'previous_version': data.get('previous_version'), 'previous_revision': data['active_revision'], 'publish': data['publish'], 'outcome': outcome,
                         'missing': len(data['preview']['missing_code_ids']), 'error_code': error_code, 'sha256': data['sha256']})
     db.commit()
+    if cursor.rowcount:
+        cleanup_input(job)
+
+
+def input_path(job):
+    root = Path(current_app.config['LIVE_COMPS_UPLOAD_JOB_DIR']).resolve()
+    expected = root / job['id'] / 'input.json'
+    stored = Path(job['input_path'])
+    if (not re.fullmatch(r'[a-f0-9]{32}', job['id']) or stored.absolute() != expected
+            or expected.resolve() != expected or expected.is_symlink() or expected.parent.is_symlink()):
+        raise AutomationError('任务输入位置无效', 409, 'invalid_input_path')
+    return expected
+
+
+def cleanup_input(job):
+    try:
+        path = input_path(job)
+        path.unlink(missing_ok=True)
+        path.parent.rmdir()  # Never recursively delete a job directory.
+    except FileNotFoundError:
+        pass
+    except (AutomationError, OSError, RuntimeError):
+        current_app.logger.warning('Could not clean upload input for %s', job['id'], exc_info=True)
+
+
+def cleanup_terminal_inputs():
+    """Retry leftovers after a crash between terminal commit and file removal."""
+    root = Path(current_app.config['LIVE_COMPS_UPLOAD_JOB_DIR'])
+    if not root.is_dir():
+        return
+    ids = (entry.name for entry in root.iterdir() if re.fullmatch(r'[a-f0-9]{32}', entry.name))
+    while batch := list(islice(ids, 100)):
+        placeholders = ','.join('?' for _ in batch)
+        rows = get_db().execute(f"""SELECT id,input_path FROM live_comp_upload_jobs
+            WHERE source='automation' AND status IN ('completed','failed') AND id IN ({placeholders})""",
+                                batch).fetchall()
+        for row in rows:
+            cleanup_input(row)
 
 
 def disk_outcome(job):
@@ -227,17 +291,12 @@ def process_job(app, job):
         account = {'user_id': job['created_by'], 'session_version': job['automation_session_version']}
         authorize_upload(account, job['season_id'], publish=settings['publish'], job=job)
         db.commit()
-        path = Path(job['input_path']).resolve()
-        root = Path(current_app.config['LIVE_COMPS_UPLOAD_JOB_DIR']).resolve()
-        if path != root / job['id'] / 'input.json' or path.parent.parent != root:
-            raise AutomationError('任务输入位置无效', 409, 'invalid_input_path')
+        path = input_path(job)
         with path.open('rb') as file:
             raw = file.read(current_app.config['LIVE_COMPS_MAX_UPLOAD_BYTES'] + 1)
         if hashlib.sha256(raw).hexdigest() != settings['sha256']:
             raise AutomationError('上传文件已变化', 409, 'input_changed')
         normalized = validate_input(json.loads(raw.decode('utf8')), job['season_id'])
-        if settings['publish'] and any(not i['jccCode'] for rows in normalized['tiers'].values() for i in rows):
-            raise AutomationError('缺码阵容仅可保存草稿', 409, 'missing_codes')
 
         def progress(update):
             cursor = db.execute("""UPDATE live_comp_upload_jobs SET stage='downloading_images',image_done=?,updated_at=?
@@ -252,7 +311,7 @@ def process_job(app, job):
         db.commit()
         save_version(job['season_id'], cached, job['filename'], job['created_by'], version_id=job['id'],
                      publish=settings['publish'], expected_active_revision=settings['active_revision'], check_active=True,
-                     automation_job=job)
+                     automation_job=job, source_payload=normalized)
     except Exception as error:
         db.rollback()
         if not isinstance(error, AutomationError):
@@ -267,8 +326,6 @@ def recover_stale():
     from live_comp_version_service import version_lock
     db = get_db()
     # Expire unused previews with the same conditional transition as start().
-    # Only unlink the generated input underneath this installation's own job root.
-    root = Path(current_app.config['LIVE_COMPS_UPLOAD_JOB_DIR']).resolve()
     expired = db.execute("""SELECT id,input_path,created_by,season_id FROM live_comp_upload_jobs WHERE source='automation'
                             AND status='preview' AND created_at<=? LIMIT 50""", (cutoff(30),)).fetchall()
     for preview in expired:
@@ -278,9 +335,8 @@ def recover_stale():
             write_audit(preview['created_by'], 'expire_live_comp_upload', 'live_comp_upload_job', target_key=preview['id'],
                         after={'season_id': preview['season_id'], 'error_code': 'preview_expired'})
         db.commit()
-        path = Path(preview['input_path']).resolve()
-        if cursor.rowcount and path.parent.parent == root and path.parent.name == preview['id'] and path.name == 'input.json':
-            path.unlink(missing_ok=True)
+        if cursor.rowcount:
+            cleanup_input(preview)
     rows = db.execute("""SELECT * FROM live_comp_upload_jobs WHERE source='automation' AND status='running'
                          AND updated_at<? LIMIT 10""", (cutoff(5),)).fetchall()
     for job in rows:
@@ -290,3 +346,4 @@ def recover_stale():
             if fresh:
                 outcome = disk_outcome(fresh)
                 finish(fresh, outcome or 'failed', None if outcome else 'worker_interrupted')
+    cleanup_terminal_inputs()

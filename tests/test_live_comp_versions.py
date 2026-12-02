@@ -109,6 +109,28 @@ def test_permissions_season_isolation_and_private_cache(client, app):
     assert action(client, headers, version, 'code', item_id='missing', code='#CODE').status_code == 404
 
 
+def test_retention_across_upload_and_admin_rollback(client, app):
+    from db import get_db
+    app.config.update(LIVE_COMPS_HISTORY_LIMIT=1, LIVE_COMPS_DRAFT_LIMIT=1)
+    headers = login_admin(client)
+    old = draft(app, code='#OLD', publish=True)
+    middle = draft(app, code='#MIDDLE', publish=True)
+    active = draft(app, code='#LIVE', publish=True)
+    expired_draft = draft(app)
+    candidate = draft(app, code='#DRAFT')
+    assert client.get(f'{BASE}/{old}').status_code == client.get(f'{BASE}/{expired_draft}').status_code == 404
+    assert action(client, headers, middle, 'publish').status_code == 200
+    assert info(client, active)['status'] == 'history'
+    assert action(client, headers, candidate, 'publish').status_code == 200
+    assert client.get(f'{BASE}/{active}').status_code == 404
+    assert info(client, middle)['status'] == 'history' and public_code(client) == '#DRAFT'
+    with app.app_context():
+        logs = get_db().execute("SELECT actor_user_id,after_json FROM audit_logs WHERE action='prune_live_comp_versions' "
+                                "AND target_key=?", (SEASON,)).fetchall()
+        assert all(row['actor_user_id'] is None for row in logs)
+        assert {v for row in logs for v in json.loads(row['after_json'])['versions']} == {old, expired_draft, active}
+
+
 def test_failed_atomic_publication_keeps_previous_live_data(client, app, monkeypatch):
     headers = login_admin(client)
     draft(app, 'original.json', '#ORIGINAL', publish=True)

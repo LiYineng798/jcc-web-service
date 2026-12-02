@@ -153,7 +153,7 @@ def exercise(browser, base, password):
         if os.environ.get('JCC_UPLOAD_UI_SCREENSHOTS'):
             form.screenshot(path=ROOT / 'instance' / ('upload-desktop.png' if code else 'upload-mobile.png'))
         if not code:
-            expect(form.get_by_role('button', name='直接上线')).to_have_count(0)
+            expect(form.get_by_role('button', name='直接上线')).to_be_enabled()
             form.get_by_text('缺码 1 套').click()
             expect(form.locator('details li')).to_have_text('unit')
         form.get_by_role('button', name=action, exact=True).click()
@@ -176,6 +176,13 @@ def exercise(browser, base, password):
     assert link.evaluate('el => el.offsetTop') == reset.evaluate('el => el.offsetTop')
     link.click()
     expect(bot.get_by_text('测试阵容', exact=True).first).to_be_visible()
+    bot.goto('/admin#live-upload')
+    form.get_by_label('阵容 JSON').set_input_files(upload)
+    expect(form.get_by_role('status')).to_have_text('与当前线上一致，无需上传')
+    expect(form.locator('.upload-actions button')).to_have_text('选择新文件')
+    assert not bot.evaluate("Object.keys(sessionStorage).some(key => key.startsWith('jcc-live-upload-'))")
+    bot.reload()
+    expect(form.get_by_text('选择或拖入 JSON')).to_be_visible()
     versions = '/api/admin/live-comps/versions/' + SEASON
     history = next(item for item in admin.request.get(versions).json()['items'] if item['status'] == 'history')
     preview = admin.request.get(versions + '/' + history['id']).json()

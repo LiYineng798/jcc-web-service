@@ -292,6 +292,8 @@ def live_upload_preview():
         raise
     except (ValueError, TypeError, RecursionError, OverflowError) as exc:
         raise AutomationError('无效的阵容 JSON：' + str(exc)[:100], 400, 'invalid_payload')
+    if job.get('unchanged'):
+        return jsonify(job), 200
     result = receipt(owned_job(account, job['job_id']))
     return jsonify(result), 201, {'Location': result['status_url']}
 
