@@ -45,6 +45,38 @@
 <button class="admin-mobile-nav-item" hidden data-assistant-tab="{{ key }}" type="button">{{ short }}</button>
 {% endfor %}
 </nav>
+<template id="assistantLiveUpload">
+  <section class="assistant-panel assistant-live-upload" aria-labelledby="liveUploadTitle">
+    <header class="upload-heading">
+      <h2 id="liveUploadTitle">实时阵容上传</h2>
+      <div class="upload-season"></div>
+    </header>
+    <label class="upload-dropzone">
+      <input class="upload-native" type="file" name="file" accept=".json,application/json" aria-label="阵容 JSON" aria-describedby="liveUploadFileInfo">
+      <span class="upload-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 17v-6m-3 3 3-3 3 3"/>
+        </svg>
+      </span>
+      <span class="upload-file" id="liveUploadFileInfo"><strong>选择或拖入 JSON</strong><span class="upload-size"></span></span>
+      <span class="upload-replace" hidden>更换文件</span>
+    </label>
+    <section id="liveUploadPreview" aria-labelledby="liveResultTitle" hidden>
+      <header class="upload-result-heading">
+        <h3 id="liveResultTitle">解析结果</h3>
+        <span class="upload-status" role="status" aria-atomic="true"></span>
+      </header>
+      <progress aria-label="图片准备进度" hidden></progress>
+      <dl class="upload-diff" hidden>
+        {% for key, label in [('total', '总计'), ('added', '新增'), ('changed', '变更'), ('removed', '移除')] %}
+        <div><dt>{{ label }}</dt><dd data-count="{{ key }}"></dd></div>
+        {% endfor %}
+      </dl>
+      <details class="upload-missing" hidden><summary></summary><ul></ul></details>
+      <div class="upload-actions"></div>
+    </section>
+  </section>
+</template>
 <template id="patchNoteComposer">
   <section class="assistant-panel assistant-composer">
     <h2>新建更新公告</h2>

@@ -118,7 +118,8 @@ def receipt(row):
             'status': row['status'], 'stage': row['stage'], 'outcome': data.get('outcome'),
             'error_code': 'preview_expired' if row['stage'] == 'expired' else data.get('error_code'),
             'image_done': row['image_done'], 'image_total': row['image_total'],
-            'total': preview['total'], 'added': len(preview['added_ids']), 'changed': len(preview['changed_ids']),
+            'total_bytes': row['total_bytes'], 'total': preview['total'],
+            'added': len(preview['added_ids']), 'changed': len(preview['changed_ids']),
             'removed': len(preview['removed_ids']), 'missing_ids': preview['missing_code_ids']}
 
 
