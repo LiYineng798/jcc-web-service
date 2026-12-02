@@ -150,6 +150,8 @@ class ImageCache:
             try:
                 with file:
                     file.write(data)
+                # Nginx serves this public asset under a separate user.
+                os.chmod(temp, 0o644)
                 os.replace(temp, target)
             finally:
                 temp.unlink(missing_ok=True)

@@ -1,13 +1,40 @@
 """Transport contract tests run entirely offline."""
 import io
+import os
+import stat
 import time
 from contextlib import nullcontext
 from unittest.mock import Mock
 
 import pytest
+from PIL import Image
 
 import automation_live_images as images
 from automation_service import AutomationError
+
+
+def test_cached_image_is_readable_before_publication(app, tmp_path, monkeypatch):
+    encoded = io.BytesIO()
+    Image.new('RGB', (1, 1)).save(encoded, format='JPEG')
+    data = encoded.getvalue()
+    monkeypatch.setattr(images, 'download_image', lambda *args: data)
+    chmod = Mock(wraps=os.chmod)
+    replace = os.replace
+
+    def publish(temp, target):
+        chmod.assert_called_once_with(temp, 0o644)
+        assert temp.read_bytes() == data
+        replace(temp, target)
+
+    monkeypatch.setattr(images.os, 'chmod', chmod)
+    monkeypatch.setattr(images.os, 'replace', publish)
+    with app.app_context():
+        app.config.update(AUTOMATION_LIVE_IMAGE_SOURCES='https://images.example/art', LIVE_COMPS_ASSET_DIR=tmp_path)
+        url = images.ImageCache()('https://images.example/art/hero.jpg')
+    cached = tmp_path / url.rsplit('/', 1)[1]
+    assert cached.read_bytes() == data
+    if os.name == 'posix':
+        assert stat.S_IMODE(cached.stat().st_mode) == 0o644
 
 
 @pytest.mark.parametrize(('status', 'body', 'length', 'allowed'), [
