@@ -2,6 +2,27 @@
 {% from "seo_head.html" import seo_head %}
 {% from "theme_toggle.html" import theme_toggle %}
 {% from "toolbox.html" import toolbox_menu %}
+{% macro image(name, file, size) -%}
+  <img src="{{ static_v('s19-odds/' ~ file) }}" width="{{ size }}" height="{{ size }}" alt=""
+       {% if file.endswith('.svg') %}class="trait-glyph"{% elif file.startswith('art/') and name != '萨勒芬妮' %}class="augment-glyph"{% endif %}
+       {% if details.get(name, {}).get('cost') %}data-cost="{{ details[name].cost }}"{% endif %}>
+{%- endmacro %}
+{% macro topic_icon(entry) -%}
+  {% if entry.name in art %}{{ image(entry.name, art[entry.name], 24) }}
+  {% else %}
+    {% set shapes = {
+      'beat': 'M2 12h4l3-8 5 16 3-8h5',
+      'portals': 'M3 21V8l4 2V4l5 3 5-3v6l4-2v13H3ZM10 21v-5a2 2 0 0 1 4 0v5',
+      'shop': 'M4 11v10h16V11M2 9l2-6h16l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
+      'augments': 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4 5-4 5-4-5z',
+      'orbs': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM7 12a5 5 0 0 1 5-5',
+      'basics': 'M4 20V9m8 11V4m8 16v-7'
+    } %}
+    <svg class="topic-symbol" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="{{ shapes[entry.id] }}"/>
+    </svg>
+  {% endif %}
+{%- endmacro %}
 <html lang="zh-CN">
 <head>
   {{ seo_head(seo) }}
@@ -21,30 +42,41 @@
   </nav>
   <div class="odds-layout">
     <details class="directory" open>
-      <summary aria-label="切换主题，当前为{{ topic.name }}">{{ topic.name }}</summary>
+      <summary aria-label="切换主题，当前为{{ topic.name }}">
+        {% if topic.name in details %}
+        <button type="button" class="topic-info" data-detail="{{ topic.name }}" aria-label="{{ topic.name }}详情">{{ topic_icon(topic) }}</button>
+        {% else %}{{ topic_icon(topic) }}{% endif %}
+        {{ topic.name }}
+      </summary>
       <nav aria-label="概率表目录">
         {% for entry in topics %}
           {% if loop.changed(entry.group) %}<h3>{{ entry.group }}</h3>{% endif %}
           <a href="{{ url_for('s19_odds_page', topic=entry.id, preview=1 if preview else none) }}"
-             {% if entry.id == topic.id %}aria-current="page"{% endif %}>{{ entry.name }}</a>
+             {% if entry.name in details %}data-detail="{{ entry.name }}"{% endif %}
+             {% if entry.id == topic.id %}aria-current="page"{% endif %}>{{ topic_icon(entry) }}{{ entry.name }}</a>
         {% endfor %}
       </nav>
     </details>
     <main data-topic="{{ topic.id }}">
       <header class="odds-heading">
-        <h2>{{ topic.name }}</h2>
+        <div class="topic-heading">
+          {% if topic.name in details %}
+          <button type="button" class="topic-info" data-detail="{{ topic.name }}" aria-label="{{ topic.name }}详情">{{ topic_icon(topic) }}</button>
+          {% endif %}
+          <h2>{{ topic.name }}</h2>
+        </div>
         <div class="filters" hidden>
           {% if topic.tables|length > 1 %}
-          <select aria-label="筛选分组">
+          <div class="choice"><select aria-label="筛选分组">
             <option value="">全部</option>
             {% for table in topic.tables if table.title %}<option>{{ table.title }}</option>{% endfor %}
-          </select>
+          </select></div>
           {% elif topic.id in ['true-damage', 'hyperpop', 'ladder'] %}
           {% set table = topic.tables[0] %}
-          <select aria-label="{{ table.columns[0] }}" data-threshold>
+          <div class="choice"><select aria-label="{{ table.columns[0] }}" data-threshold>
             <option value="">全部{{ table.columns[0] }}</option>
             {% for row in table.rows %}{% if loop.changed(row[0]) %}<option>{{ row[0] }}</option>{% endif %}{% endfor %}
-          </select>
+          </select></div>
           {% endif %}
           {% if topic.searchable %}
           <input type="search" aria-label="搜索当前表" placeholder="{{ '搜索弈子' if topic.id == 'ensemble' else '搜索当前表' }}">
@@ -82,10 +114,20 @@
                   {% else %}
                     <div class="rewards">
                     {% for name, count in value %}
-                      <span class="reward">
-                        {% if icons.get(name) %}<img src="{{ static_v('s19-odds/' ~ icons[name]) }}" width="30" height="30" alt="" loading="lazy">{% endif %}
-                        {{ name }}{% if count > 1 %}<b>×{{ count }}</b>{% endif %}
-                      </span>
+                      {% set tag = 'button' if name in details else 'span' %}
+                      <{{ tag }} class="reward"{% if tag == 'button' %} type="button" data-detail="{{ name }}"{% endif %}>
+                        {% if name in stars %}
+                          <span class="starred">
+                            {{ image(name, icons[name], 30) }}
+                            <span aria-hidden="true" class="stars">{{ '★' * stars[name] }}</span>
+                          </span>
+                          <span><span class="sr-star">{{ stars[name] }}星</span>{{ name[2:] }}</span>
+                        {% else %}
+                          {% if icons.get(name) %}{{ image(name, icons[name], 30) }}{% endif %}
+                          {{ name }}
+                        {% endif %}
+                        {% if count > 1 %}<b>×{{ count }}</b>{% endif %}
+                      </{{ tag }}>
                     {% endfor %}
                     </div>
                   {% endif %}
@@ -99,7 +141,19 @@
       </section>
       {% endfor %}
       <p class="empty" role="status" hidden>没有匹配的结果</p>
-      <footer>DataTFT / LittleBuddy · 2026-12-08</footer>
+      {% for name in topic.cards %}
+      {% set card = details[name] %}
+      <template data-card="{{ name }}">
+        <header>{{ image(name, art.get(name) or icons[name], 40) }}
+          <div><strong>{{ name }}</strong><small>{{ card.meta }}</small></div>
+        </header>
+        {% if card.body %}<p>{{ card.body }}</p>{% endif %}
+        {% if card.skill %}<h4>{{ card.skill }} <small>{{ card.mana }}</small></h4>{% endif %}
+        {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
+        {% if card.unlock %}<p>解锁 · {{ card.unlock }}</p>{% endif %}
+      </template>
+      {% endfor %}
+      <aside id="odds-detail" role="tooltip" hidden></aside>
     </main>
   </div>
 </div>

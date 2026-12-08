@@ -85,13 +85,13 @@ def response_bytes(entry):
     return base64.b64decode(text, validate=True) if content.get('encoding') == 'base64' else text.encode('utf-8')
 
 
-def decode_har(path):
+def decode_har(path, *, asset_host='www.datatft.com'):
     raw = Path(path).read_bytes()
     entries = json.loads(raw.decode('utf-8-sig'))['log']['entries']
     scripts = []
     for entry in entries:
         url = urlsplit(entry['request']['url'])
-        if url.hostname == 'www.datatft.com' and url.path.startswith('/assets/') and url.path.endswith('.js'):
+        if url.hostname == asset_host and url.path.startswith('/assets/') and url.path.endswith('.js'):
             scripts.append((entry['request']['url'], response_bytes(entry).decode('utf-8')))
     key = next((m[1] for _, text in scripts if (m := re.search(r'currentData:null,key:"([A-Za-z0-9+/=]+)"', text))), None)
     payloads = [(url, m[1]) for url, text in scripts if '/data-cn-' in url

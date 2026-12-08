@@ -203,7 +203,8 @@ def register_page_routes(app):
         path = request.path if topic is topics[0] else f'{request.path}?topic={key}'
         return _apply_preview_headers(tracked_template_response(
             's19_odds.html', 's19_odds', topics=topics, topic=topic,
-            icons=catalog['icons'], preview=is_preview,
+            icons=catalog['icons'], art=catalog['art'], details=catalog['details'],
+            stars=catalog['stars'], preview=is_preview,
             seo=make_seo(title=f"{topic['name']} · S19 概率表 - 金铲铲阵容库",
                          description='查询 S19 羁绊与弈子奖励、城邦、商店卡池、法球和强化符文概率。',
                          path=path, noindex=noindex),

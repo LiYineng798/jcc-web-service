@@ -17,3 +17,9 @@
 
 运行 `python -m pytest -q tests/test_s19_odds.py tests/test_toolbox_lifecycle.py` 检查数据、页面和工具箱权限。
 安装 Playwright 后，将 `STRATEGY_PREVIEW_URL` 指向本地预览地址，运行 `python tests/check_s19_odds.py` 检查桌面和手机布局、键盘操作、筛选、主题和图片。
+
+## 图标与悬停详情
+
+在仓库中执行 `python scripts/season_library/import_s19_odds_details.py <HAR目录>` 可重建 `details.json` 与 `art/`。需要 Node.js 和 Pillow。使用同一版抓包，第一份须含中文资料包，其余提供强化图标。萨勒芬妮头像取自仓库的 S19 基准。羁绊只保留 SVG 路径，技能和效果转换为纯文本。
+
+奖励名中的星级用于绘制图标上方的金星，同时保留可搜索、可朗读的文字。星级与份数分别显示。详情卡仅为有对应资料的对象生成，桌面支持悬停或键盘聚焦，手机可点按图标或奖励。

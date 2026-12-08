@@ -44,3 +44,105 @@
   filters.addEventListener('input', filter);
   window.addEventListener('pageshow', filter);
 })();
+
+// One shared card stays outside the scrolling tables and directory.
+(() => {
+  const tip = document.getElementById('odds-detail');
+  const cards = new Map([...document.querySelectorAll('template[data-card]')]
+    .map(template => [template.dataset.card, template.content]));
+  let active, timer, pinned;
+
+  function close() {
+    clearTimeout(timer);
+    active?.removeAttribute('aria-describedby');
+    active = pinned = null;
+    tip.hidden = true;
+  }
+
+  function show(target) {
+    clearTimeout(timer);
+    if (target === active) return;
+    close();
+    active = target;
+    tip.replaceChildren(cards.get(target.dataset.detail).cloneNode(true));
+    tip.hidden = false;
+    tip.scrollTop = 0;
+    target.setAttribute('aria-describedby', tip.id);
+    position(target);
+  }
+
+  function position(target) {
+    const rect = target.getBoundingClientRect();
+    const {width, height} = tip.getBoundingClientRect();
+    const gap = 10;
+    const clamp = (n, max) => Math.max(12, Math.min(n, max - 12));
+    let left = rect.right + gap;
+    let top = rect.top;
+    if (target.matches('.reward') && (rect.top >= height + gap + 12 ||
+        innerHeight - rect.bottom >= height + gap + 12)) {
+      // Leave adjacent champions in the same row available for comparison.
+      left = (rect.left + rect.right - width) / 2;
+      top = rect.top >= height + gap + 12 ? rect.top - height - gap : rect.bottom + gap;
+    } else if (left + width > innerWidth - 12) {
+      if (rect.left >= width + gap + 12) {
+        left = rect.left - width - gap;
+      } else {
+        left = (rect.left + rect.right - width) / 2;
+        top = rect.bottom + gap;
+        if (top + height > innerHeight - 12 && rect.top > innerHeight - rect.bottom) {
+          top = rect.top - height - gap;
+        }
+      }
+    }
+    tip.style.left = clamp(left, innerWidth - width) + 'px';
+    tip.style.top = clamp(top, innerHeight - height) + 'px';
+  }
+
+  document.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch' || pinned) return;
+    const target = event.target.closest('[data-detail]');
+    clearTimeout(timer);
+    if (target) timer = setTimeout(() => show(target), 180);
+    else if (!tip.contains(event.target)) timer = setTimeout(close, 120);
+  });
+  document.addEventListener('pointerout', event => {
+    if (!pinned && !event.relatedTarget) close();
+  });
+  document.addEventListener('focusin', event => {
+    const target = event.target.closest('[data-detail]');
+    if (target) show(target);
+    else if (!tip.contains(event.target)) close();
+  });
+  document.addEventListener('focusout', event => {
+    if (active === event.target && !tip.contains(event.relatedTarget)) close();
+  });
+  // Mobile WebKit can omit click on non-interactive text outside the card.
+  document.addEventListener('pointerdown', event => {
+    if (!tip.contains(event.target) && !active?.contains(event.target)) close();
+  });
+  document.addEventListener('click', event => {
+    if (tip.contains(event.target)) return;
+    const target = event.target.closest('button[data-detail]');
+    if (!target) return close();
+    event.preventDefault();
+    if (pinned === target) return close();
+    show(target);
+    pinned = target;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+  });
+  document.addEventListener('scroll', event => {
+    if (event.target === tip) return;
+    // Tab can scroll a newly focused row into view after focusin has fired.
+    if (active?.matches(':focus-visible')) {
+      const rect = active.getBoundingClientRect();
+      const bounds = directory.contains(active) ? directory.getBoundingClientRect()
+        : {top: 0, bottom: innerHeight};
+      if (rect.bottom > bounds.top && rect.top < bounds.bottom) return position(active);
+    }
+    close();
+  }, true);
+  window.addEventListener('resize', close);
+  window.addEventListener('pagehide', close);
+})();

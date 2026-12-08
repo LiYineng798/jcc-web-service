@@ -26,6 +26,42 @@ def check(page, mobile):
     expect(rows.first).to_contain_text('塔里克')
     expect(rows.first).to_contain_text('卡蜜尔')
     assert rows.count() < 40
+    hero = rows.first.locator('[data-detail="塔里克"]')
+    expect(hero.locator('img')).to_have_attribute('data-cost', '1')
+    tip = page.get_by_role('tooltip')
+    if mobile:
+        hero.tap()
+    else:
+        hero.hover()
+    expect(tip).to_contain_text('美妙回响')
+    expect(tip).to_contain_text('海之歌')
+    bounds = tip.bounding_box()
+    assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= page.viewport_size['width']
+    if mobile:
+        page.locator('h1').tap()
+    else:
+        page.keyboard.press('Escape')
+    expect(tip).to_be_hidden()
+    page.get_by_role('searchbox').focus()
+    page.keyboard.press('Tab')
+    expect(hero).to_be_focused()
+    expect(tip).to_contain_text('30/90')
+    page.keyboard.press('Escape')
+    if not mobile:
+        # Tab into a row below the viewport. Automatic scrolling must keep its card open.
+        page.get_by_role('searchbox').fill('')
+        buttons = page.locator('tbody button')
+        index = buttons.evaluate_all('els => els.findIndex(el => el.getBoundingClientRect().top > innerHeight)')
+        assert index > 0
+        buttons.nth(index - 1).evaluate('el => el.focus({preventScroll: true})')
+        page.keyboard.press('Tab')
+        expect(buttons.nth(index)).to_be_focused()
+        expect(tip).to_be_visible()
+    page.goto(f'{BASE}/tools/s19-odds?topic=pack')
+    page.get_by_role('searchbox').fill('3星')
+    expect(rows.first.locator('.stars').first).to_have_text('★★★')
+    page.locator('.topic-info:visible').click()
+    expect(tip).to_contain_text('黄金强化')
     page.locator('#themeToggle').click()
     page.reload()
     expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
@@ -44,5 +80,5 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         for engine, width in [(pw.chromium, 1280), (pw.webkit, 390), (pw.chromium, 320)]:
             with engine.launch() as browser:
-                page = browser.new_page(viewport={'width': width, 'height': 840})
+                page = browser.new_page(viewport={'width': width, 'height': 840}, has_touch=width <= 720)
                 check(page, width <= 720)

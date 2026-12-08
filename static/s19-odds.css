@@ -1,11 +1,11 @@
 .odds h1 { margin: 0 auto 0 0; font-size: 19px; letter-spacing: -.03em; }
-.odds-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-top: 34px; }
+.odds-layout { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-top: 34px; }
 .odds [hidden] { display: none; }
 .odds .directory { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow: auto; scrollbar-width: thin; padding-right: 18px; border-right: 1px solid var(--line); }
 .directory summary { display: none; }
 .directory h3 { margin: 26px 12px 8px; font-size: 12px; font-weight: 550; color: var(--muted); }
 .directory h3:first-child { margin-top: 4px; }
-.directory a { display: block; padding: 9px 12px; border-radius: 8px; color: inherit; font-size: 14px; text-decoration: none; }
+.directory a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: inherit; font-size: 14px; text-decoration: none; }
 .directory a:hover, .odds tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .directory a[aria-current] { color: var(--accent-strong); background: var(--accent-soft); font-weight: 650; }
 .odds-heading, .odds .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -30,12 +30,45 @@
 .odds .reward { display: inline-flex; align-items: center; gap: 7px; font-weight: 450; }
 .odds .reward img { border-radius: 6px; object-fit: contain; }
 .odds .reward b { color: var(--accent-strong); font-weight: 650; }
-.odds [data-topic="ensemble"] .reward { width: 112px; }
+.odds [data-topic="ensemble"] td:first-child { width: 10%; }
+.odds [data-topic="ensemble"] .rewards { display: grid; justify-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .odds [data-topic="gloves"] .reward { width: min(45%, 240px); }
 .odds [data-topic="portals"] td:nth-child(2) { min-width: 7em; }
 .odds [data-topic="shop"] :is(th,td) { width: auto; text-align: center; white-space: nowrap; }
 .odds .pool-size { display: block; font-size: 12px; font-weight: 400; }
-.odds footer { margin-top: 22px; color: var(--muted); font-size: 12px; }
+/* Keep the native picker and give its chevron the same inset as the text. */
+.odds .choice { position: relative; width: 158px; min-width: 0; }
+.odds .filters .choice select { appearance: none; width: 100%; padding: 0 36px 0 12px; text-overflow: ellipsis; cursor: pointer; }
+.odds .choice::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.6px 1.6px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+
+.odds button:is(.reward,.topic-info) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: help; border-radius: 6px; }
+.odds button.reward { font-weight: 450; }
+.odds button.reward:is(:hover,:focus-visible) { color: var(--accent-strong); }
+.odds .topic-heading { display: flex; align-items: center; gap: 12px; }
+.odds .topic-info { display: inline-grid; place-items: center; }
+.odds .topic-info img { width: 36px; height: 36px; }
+.odds .directory :is(img,svg) { flex: none; }
+.odds :is(.directory,.topic-info,#odds-detail) img { border-radius: 6px; object-fit: contain; }
+.odds .topic-symbol { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; padding: 2px; color: var(--muted); }
+.odds img.augment-glyph { background: #302b28; }
+.odds img.trait-glyph { background: #433a30; padding: 4px; }
+.odds .topic-info img.trait-glyph, #odds-detail img.trait-glyph { padding: 6px; }
+.odds img[data-cost] { border: 2px solid var(--cost); }
+.odds [data-cost="1"] { --cost: #afafaf; }
+.odds [data-cost="2"] { --cost: #1cc398; }
+.odds [data-cost="3"] { --cost: #07a5f1; }
+.odds [data-cost="4"] { --cost: #d569e6; }
+.odds [data-cost="5"] { --cost: #ffb701; }
+.odds [data-cost="7"] { --cost: transparent; background: linear-gradient(135deg,#adf9f1,#97c9ff,#da8cff,#fff0a0) border-box; }
+.odds .starred { position: relative; display: inline-flex; }
+.odds .stars { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); color: #edb935; font: 12px/1 Arial,sans-serif; letter-spacing: -.5px; white-space: nowrap; -webkit-text-stroke: 1.5px #49310e; paint-order: stroke fill; }
+.odds .sr-star { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#odds-detail { position: fixed; z-index: 500; width: min(328px, calc(100vw - 24px)); max-height: min(420px, 65dvh); overflow: auto; overscroll-behavior: contain; padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-solid); box-shadow: var(--shadow); font-size: 14px; line-height: 1.55; }
+#odds-detail header { display: flex; gap: 12px; align-items: center; }
+#odds-detail strong { font-size: 16px; }
+#odds-detail small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+#odds-detail h4 { display: flex; align-items: baseline; justify-content: space-between; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+#odds-detail p { margin: 9px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .odds h1 { font-size: 16px; }
   .odds-layout { display: block; padding-top: 16px; }
@@ -47,6 +80,10 @@
   .directory nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); padding-bottom: 16px; border-bottom: 1px solid var(--line); }
   .directory h3 { grid-column: 1 / -1; margin-top: 14px; }
   .directory a { padding-block: 12px; }
+  .odds .topic-heading .topic-info { display: none; }
+  .odds .directory .topic-info { min-width: 36px; min-height: 36px; }
+  .odds .directory a { gap: 7px; padding-inline: 4px; }
+  .odds .choice { flex: 1; }
   .odds h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .odds .filters { width: 100%; margin-top: 8px; }
   .odds .filters :is(input,select) { flex: 1; height: 42px; font-size: 16px; }
@@ -55,6 +92,7 @@
   .odds .chance i { width: 42px; }
   .odds .rewards { gap: 9px 12px; }
   .odds .reward { gap: 5px; }
+  .odds [data-topic="ensemble"] .rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .odds .reward img { width: 24px; height: 24px; }
   .odds [data-topic="shop"] :is(th,td) { padding-inline: 4px; text-align: center; font-size: 12px; }
   .odds [data-topic="cheat-code"] :is(th,td):first-child { width: auto; white-space: nowrap; }

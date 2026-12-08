@@ -56,3 +56,28 @@ def test_odds_preview_preserves_access_across_topics(client):
     assert 'topic=ensemble&amp;preview=1' in preview.get_data(as_text=True)
     client.post('/api/logout', headers=headers)
     assert client.get(path + '?topic=beat&preview=1').status_code == 404
+
+
+def test_artwork_and_detail_cards(client):
+    catalog = odds_catalog()
+    root = Path(__file__).resolve().parents[1] / 'static/s19-odds'
+    for filename in catalog['art'].values():
+        assert (root / filename).is_file()
+    for topic in catalog['topics']:
+        if topic['group'] != '对局':
+            assert topic['name'] in catalog['art']
+            assert topic['name'] in topic['cards']
+        for name in topic['cards']:
+            assert name in catalog['art'] or name in catalog['icons']
+    # Two identical two-star cards in one roll share a single icon with a quantity.
+    roll = next(t for t in catalog['topics'] if t['id'] == 'roll')
+    assert ['2星2费卡', 2] in roll['tables'][0]['rows'][0][-1]
+    ensemble = next(t for t in catalog['topics'] if t['id'] == 'ensemble')
+    costs = {catalog['details'][name]['cost'] for _, heroes in ensemble['tables'][0]['rows']
+             for name, _ in heroes}
+    assert costs == {1, 2, 3, 4, 5}
+    page = client.get('/tools/s19-odds?topic=true-damage').get_data(as_text=True)
+    assert 'DataTFT / LittleBuddy' not in page
+    assert 'class="stars">★★★' in page
+    assert 'class="sr-star">3星</span>5费卡' in page
+    assert '无尽之刃' in page and '暴击率' in page
