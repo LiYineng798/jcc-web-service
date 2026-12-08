@@ -13,6 +13,7 @@ from lucky_openings import build_lucky_openings
 from s11_items_service import recommendation_guide
 from s11_artifacts_service import artifact_guide
 from witch_rewards_service import reward_tiers, select_reward_tier
+from s19_odds_service import odds_catalog
 from golden_egg_service import golden_egg_rewards
 from orange_fortune_service import PORTALS, card_guide
 from orange_creator_service import creator_config
@@ -189,6 +190,24 @@ def register_page_routes(app):
             deck_portals=PORTALS,
             seo=seo,
         )
+
+    @app.get('/tools/s19-odds')
+    def s19_odds_page():
+        is_preview, noindex = _guard_tool('s19-odds')
+        catalog = odds_catalog()
+        topics = catalog['topics']
+        key = request.args.get('topic', topics[0]['id'])
+        topic = next((item for item in topics if item['id'] == key), None)
+        if topic is None:
+            abort(404)
+        path = request.path if topic is topics[0] else f'{request.path}?topic={key}'
+        return _apply_preview_headers(tracked_template_response(
+            's19_odds.html', 's19_odds', topics=topics, topic=topic,
+            icons=catalog['icons'], preview=is_preview,
+            seo=make_seo(title=f"{topic['name']} · S19 概率表 - 金铲铲阵容库",
+                         description='查询 S19 羁绊与弈子奖励、城邦、商店卡池、法球和强化符文概率。',
+                         path=path, noindex=noindex),
+        ), is_preview)
 
     @app.get('/tools/s19-smeech')
     def smeech_page():

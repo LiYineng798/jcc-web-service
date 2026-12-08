@@ -1,0 +1,107 @@
+<!doctype html>
+{% from "seo_head.html" import seo_head %}
+{% from "theme_toggle.html" import theme_toggle %}
+{% from "toolbox.html" import toolbox_menu %}
+<html lang="zh-CN">
+<head>
+  {{ seo_head(seo) }}
+  {% for sheet in ['toolbox.css', 'strategy-page.css', 's19-odds.css'] %}
+  <link rel="stylesheet" href="{{ static_v(sheet) }}">
+  {% endfor %}
+  {% for script in ['toolbox.js', 'theme-toggle.js', 's19-odds.js'] %}
+  <script defer src="{{ static_v(script) }}"></script>
+  {% endfor %}
+</head>
+<body class="strategy-page" data-page-theme-toggle>
+<div class="strategy-shell odds">
+  <nav class="nav-bar strategy-nav" aria-label="页面导航">
+    <a class="brand-mark brand-link" href="/" aria-label="返回首页">阵</a>
+    <h1>S19 概率表</h1>
+    <div class="nav-actions">{{ toolbox_menu(False) }}{{ theme_toggle('nav-icon-button') }}</div>
+  </nav>
+  <div class="odds-layout">
+    <details class="directory" open>
+      <summary aria-label="切换主题，当前为{{ topic.name }}">{{ topic.name }}</summary>
+      <nav aria-label="概率表目录">
+        {% for entry in topics %}
+          {% if loop.changed(entry.group) %}<h3>{{ entry.group }}</h3>{% endif %}
+          <a href="{{ url_for('s19_odds_page', topic=entry.id, preview=1 if preview else none) }}"
+             {% if entry.id == topic.id %}aria-current="page"{% endif %}>{{ entry.name }}</a>
+        {% endfor %}
+      </nav>
+    </details>
+    <main data-topic="{{ topic.id }}">
+      <header class="odds-heading">
+        <h2>{{ topic.name }}</h2>
+        <div class="filters" hidden>
+          {% if topic.tables|length > 1 %}
+          <select aria-label="筛选分组">
+            <option value="">全部</option>
+            {% for table in topic.tables if table.title %}<option>{{ table.title }}</option>{% endfor %}
+          </select>
+          {% elif topic.id in ['true-damage', 'hyperpop', 'ladder'] %}
+          {% set table = topic.tables[0] %}
+          <select aria-label="{{ table.columns[0] }}" data-threshold>
+            <option value="">全部{{ table.columns[0] }}</option>
+            {% for row in table.rows %}{% if loop.changed(row[0]) %}<option>{{ row[0] }}</option>{% endif %}{% endfor %}
+          </select>
+          {% endif %}
+          {% if topic.searchable %}
+          <input type="search" aria-label="搜索当前表" placeholder="{{ '搜索弈子' if topic.id == 'ensemble' else '搜索当前表' }}">
+          {% endif %}
+        </div>
+      </header>
+      {% if topic.id == 'bit' %}<p class="rule">厄运小姐造成的伤害按 3 倍计入。</p>
+      {% elif topic.id == 'beat' %}<p class="rule">生命值降至 40 或以下时触发。总概率按两档奖励加权。</p>
+      {% elif topic.id == 'true-damage' %}<p class="rule">每 4 回合可兑换一次，也可继续累积珠光贵气。</p>
+      {% endif %}
+      {% for table in topic.tables %}
+      <section data-group="{{ table.title }}">
+        {% if table.title %}<h3>{{ table.title }}</h3>{% endif %}
+        <div class="sheet">
+          <table aria-label="{{ topic.name }} {{ table.title }}">
+            <thead><tr>
+            {% for col in table.columns %}
+              <th scope="col">
+                {% if topic.id == 'shop' and ' · ' in col %}
+                  {% set cost, size = col.split(' · ') %}
+                  {{ cost }}<span class="pool-size">{{ size }}</span>
+                {% else %}{{ col }}{% endif %}
+              </th>
+            {% endfor %}
+            </tr></thead>
+            <tbody>
+            {% for row in table.rows %}
+              <tr>
+              {% for value in row %}
+                {% set column = table.columns[loop.index0] %}
+                <td{% if '概率' in column %} class="chance"{% endif %}>
+                  {% if value is string %}
+                    {{ value }}
+                    {% if '概率' in column %}<i aria-hidden="true" style="--rate:{{ value }}"></i>{% endif %}
+                  {% else %}
+                    <div class="rewards">
+                    {% for name, count in value %}
+                      <span class="reward">
+                        {% if icons.get(name) %}<img src="{{ static_v('s19-odds/' ~ icons[name]) }}" width="30" height="30" alt="" loading="lazy">{% endif %}
+                        {{ name }}{% if count > 1 %}<b>×{{ count }}</b>{% endif %}
+                      </span>
+                    {% endfor %}
+                    </div>
+                  {% endif %}
+                </td>
+              {% endfor %}
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endfor %}
+      <p class="empty" role="status" hidden>没有匹配的结果</p>
+      <footer>DataTFT / LittleBuddy · 2026-12-08</footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>
