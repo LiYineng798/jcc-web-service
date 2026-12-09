@@ -1,6 +1,7 @@
 from decimal import Decimal
 from pathlib import Path
 
+from assets_version import asset_stamp
 from s19_odds_service import odds_catalog
 from test_admin import login_admin
 
@@ -31,6 +32,15 @@ def test_odds_catalog():
                         totals[group] = totals.get(group, 0) + Decimal(value.rstrip('%'))
             # The captured percentages are rounded independently.
             assert all(abs(total - 100) < Decimal('0.31') for total in totals.values()), key
+
+
+def test_odds_asset_cache(client):
+    for path in ('/static/s19-odds.js', '/static/s19-odds.css', '/static/s19-odds/glove-mask.svg'):
+        assert client.get(f'{path}?v={asset_stamp()}').cache_control.max_age == 3600
+        assert not client.get(path).cache_control.max_age
+        assert not client.get(f'{path}?v=old').cache_control.max_age
+    assert not client.get(f'/static/s19-odds/tables.json?v={asset_stamp()}').cache_control.max_age
+    assert not client.get('/tools/s19-odds').cache_control.max_age
 
 
 def test_public_odds_pages(client):
@@ -78,6 +88,9 @@ def test_artwork_and_detail_cards(client):
              for name, _ in heroes}
     assert costs == {1, 2, 3, 4, 5}
     page = client.get('/tools/s19-odds?topic=true-damage').get_data(as_text=True)
+    assert 'data-card="真实伤害"' in page
+    assert 'data-card="合奏"' not in page
+    assert 'loading="lazy"' in page
     assert 'DataTFT / LittleBuddy' not in page
     assert '<use href="#reward-star"/>' in page
     assert 'rowspan="3"' in page and 'data-level="30"' in page

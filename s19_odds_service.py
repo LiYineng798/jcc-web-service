@@ -18,7 +18,6 @@ def odds_catalog():
         name: int(match[1]) for name in catalog['icons']
         if (match := re.match(r'^([23])星[1-5]费卡$', name))
     }
-    subjects = {topic['name'] for topic in catalog['topics']}
     for topic in catalog['topics']:
         rewards = {name for table in topic['tables'] for row in table['rows']
                    for cell in row if isinstance(cell, list) for name, _ in cell}
@@ -29,6 +28,6 @@ def odds_catalog():
                 table['bands'] = [(None, table['rows'])]
         if topic['id'] == 'seraphine':
             rewards.update(('独立音乐人', '明日新星', '超级巨星'))
-        topic['cards'] = sorted((subjects | rewards) & extra['details'].keys())
+        topic['cards'] = sorted(({topic['name']} | rewards) & extra['details'].keys())
         topic['searchable'] = sum(len(t['rows']) for t in topic['tables']) > 12
     return catalog

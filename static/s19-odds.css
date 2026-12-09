@@ -1,7 +1,8 @@
 .odds h1 { margin: 0 auto 0 0; font-size: 19px; letter-spacing: -.03em; }
 .odds-layout { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-top: 34px; }
 .odds [hidden] { display: none; }
-.odds .directory { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow: auto; scrollbar-width: thin; padding-right: 18px; border-right: 1px solid var(--line); }
+/* Leave room for the header, layout padding and bottom margin on navigation. */
+.odds .directory { position: sticky; top: 20px; max-height: max(150px, calc(100dvh - 128px)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 18px; border-right: 1px solid var(--line); }
 .directory summary { display: none; }
 .directory h3 { display: flex; align-items: center; gap: 9px; margin: 26px 12px 8px; font-size: 12px; font-weight: 550; color: var(--muted); }
 .directory h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }

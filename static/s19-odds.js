@@ -1,11 +1,29 @@
 (() => {
   const directory = document.querySelector('.directory');
   const mobile = matchMedia('(max-width: 720px)');
+  // Keep the clicked row under the pointer across normal document navigations.
+  const scrollKey = 's19-odds-directory';
+  directory.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || mobile.matches || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    try {
+      sessionStorage.setItem(scrollKey, JSON.stringify([link.href, directory.scrollTop]));
+    } catch { /* Storage is optional. */ }
+  });
   function layout() {
     directory.open = !mobile.matches;
     if (directory.open) {
       const current = directory.querySelector('[aria-current]');
-      directory.scrollTop = current.offsetTop - directory.clientHeight / 2;
+      let top = current.offsetTop - directory.clientHeight / 2;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(scrollKey));
+        sessionStorage.removeItem(scrollKey);
+        if (saved?.[0] === current.href) {
+          const minimum = current.offsetTop + current.offsetHeight - directory.clientHeight;
+          top = Math.min(current.offsetTop, Math.max(minimum, saved[1]));
+        }
+      } catch { /* Fall back to centering the current topic. */ }
+      directory.scrollTop = top;
     }
   }
   layout();
@@ -16,15 +34,19 @@
   const select = filters.querySelector('select');
   const search = filters.querySelector('input');
   const normalize = text => text.toLowerCase().replace(/[\s,]/g, '');
-  const sections = Array.from(main.querySelectorAll('section'), section => ({
-    section,
-    rows: Array.from(section.querySelectorAll('tbody tr'), row => ({
-      row,
-      text: normalize(section.dataset.group + (row.parentElement.dataset.level || '') + row.textContent),
-      threshold: row.parentElement.dataset.level || row.cells[0].textContent.trim(),
-    })),
-  }));
+  let sections;
+  function indexRows() {
+    return Array.from(main.querySelectorAll('section'), section => ({
+      section,
+      rows: Array.from(section.querySelectorAll('tbody tr'), row => ({
+        row,
+        text: normalize(section.dataset.group + (row.parentElement.dataset.level || '') + row.textContent),
+        threshold: row.parentElement.dataset.level || row.cells[0].textContent.trim(),
+      })),
+    }));
+  }
   function filter() {
+    sections ??= indexRows();
     const words = (search?.value || '').trim().split(/\s+/).map(normalize);
     const choice = select?.value;
     let matches = 0;
@@ -48,9 +70,10 @@
     }
     main.querySelector('.empty').hidden = matches > 0;
   }
-  filters.hidden = !select && !search;
   filters.addEventListener('input', filter);
-  window.addEventListener('pageshow', filter);
+  window.addEventListener('pageshow', () => {
+    if (sections || search?.value || select?.value) filter();
+  });
 })();
 
 // One shared card stays outside the scrolling tables and directory.

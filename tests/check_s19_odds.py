@@ -21,7 +21,16 @@ def check(page, mobile):
         links.first.focus()
         page.wait_for_timeout(250)
         expect(page.get_by_role('tooltip')).to_be_hidden()
+        links.last.scroll_into_view_if_needed()
+        y = links.last.bounding_box()['y']
+        links.last.click()
+        assert abs(links.last.bounding_box()['y'] - y) < 2
+        assert page.evaluate('scrollY') == 0
+        directory.evaluate('el => el.scrollTop = 100')
+        before = directory.evaluate('el => el.scrollTop')
     directory.get_by_role('link', name='增幅节拍').press('Enter')
+    if not mobile:
+        assert directory.evaluate('el => el.scrollTop') == before
     page.get_by_label('筛选分组').select_option('高品质奖励（18%）')
     page.get_by_role('searchbox').fill('40金币')
     rows = page.locator('tbody tr:visible')

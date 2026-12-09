@@ -8,7 +8,7 @@ immutable` headers on /static stay safe without a manual version constant.
 
 from pathlib import Path
 
-from flask import url_for
+from flask import request, url_for
 
 STATIC_ROOT = Path(__file__).resolve().parent / 'static'
 
@@ -44,5 +44,18 @@ def season_data_stamp():
 
 
 def register_asset_helpers(app):
+    @app.after_request
+    def cache_versioned_assets(response):
+        # Match the production static cache for versioned UI assets served by Flask.
+        # Never extend caching for season packages, HTML or unversioned files.
+        if request.endpoint != 'static' or response.status_code not in (200, 304):
+            return response
+        name = request.view_args['filename']
+        script = '/' not in name and name.endswith(('.css', '.js'))
+        artwork = name.startswith('s19-odds/') and name.endswith(('.webp', '.svg'))
+        if (script or artwork) and request.args.get('v') == asset_stamp():
+            response.headers['Cache-Control'] = 'private, max-age=3600'
+        return response
+
     app.add_template_global(static_v, name='static_v')
     app.add_template_global(season_data_stamp, name='season_data_stamp')

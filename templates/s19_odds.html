@@ -2,8 +2,8 @@
 {% from "seo_head.html" import seo_head %}
 {% from "theme_toggle.html" import theme_toggle %}
 {% from "toolbox.html" import toolbox_menu %}
-{% macro image(name, file, size) -%}
-  <img src="{{ static_v('s19-odds/' ~ file) }}" width="{{ size }}" height="{{ size }}" alt=""
+{% macro image(name, file, size, lazy=false) -%}
+  <img src="{{ static_v('s19-odds/' ~ file) }}" width="{{ size }}" height="{{ size }}" alt=""{% if lazy %} loading="lazy"{% endif %}
        {% if file.endswith('.svg') %}class="trait-glyph"{% endif %}
        {% if details.get(name, {}).get('cost') %}data-cost="{{ details[name].cost }}"{% endif %}>
 {%- endmacro %}
@@ -81,6 +81,9 @@
         {% else %}{{ topic_icon(topic) }}{% endif %}
         {{ topic.name }}
       </summary>
+      <script>
+        if (matchMedia('(max-width: 720px)').matches) document.currentScript.parentElement.open = false;
+      </script>
       <nav aria-label="概率表目录">
         {% set ordered = (topics|selectattr('id', 'equalto', 'ensemble')|list)
                        + (topics|rejectattr('id', 'equalto', 'ensemble')|list) %}
@@ -99,13 +102,14 @@
           {% endif %}
           <h2>{{ topic.name }}</h2>
         </div>
-        <div class="filters" hidden>
+        {% set threshold = topic.id in ['true-damage', 'hyperpop', 'ladder'] %}
+        <div class="filters"{% if not (topic.searchable or threshold or topic.tables|length > 1) %} hidden{% endif %}>
           {% if topic.tables|length > 1 %}
           <div class="choice"><select aria-label="筛选分组">
             <option value="">全部</option>
             {% for table in topic.tables if table.title %}<option>{{ table.title }}</option>{% endfor %}
           </select></div>
-          {% elif topic.id in ['true-damage', 'hyperpop', 'ladder'] %}
+          {% elif threshold %}
           {% set table = topic.tables[0] %}
           <div class="choice"><select aria-label="{{ table.columns[0] }}" data-threshold>
             <option value="">全部{{ table.columns[0] }}</option>
@@ -121,6 +125,7 @@
       {% elif topic.id == 'beat' %}<p class="rule">生命值降至 40 或以下时触发。总概率按两档奖励加权。</p>
       {% elif topic.id == 'true-damage' %}<p class="rule">每 4 回合可兑换一次，也可继续累积珠光贵气。</p>
       {% endif %}
+      {% set rendered = namespace(rows=0) %}
       {% for table in topic.tables %}
       <section data-group="{{ table.title }}">
         {% if table.title %}<h3>{{ table.title }}</h3>{% endif %}
@@ -131,61 +136,62 @@
               <th scope="col">{{ col }}</th>
             {% endfor %}
             </tr></thead>
-            {% for level, rows in table.bands %}
+            {%- for level, rows in table.bands -%}
             <tbody{% if level is not none %} data-level="{{ level }}"{% endif %}>
-            {% for row in rows %}
-              {% set first = loop.first %}
+            {%- for row in rows -%}
+              {%- set first = loop.first -%}
+              {%- set rendered.rows = rendered.rows + 1 -%}
               <tr>
-              {% for value in row %}
-                {% set column = table.columns[loop.index0] %}
-                {% if level is not none and loop.first %}
+              {%- for value in row -%}
+                {%- set column = table.columns[loop.index0] -%}
+                {%- if level is not none and loop.first -%}
                   {% if first %}<th scope="rowgroup" rowspan="{{ rows|length }}"><span>{{ level }}</span></th>{% endif %}
-                {% else %}
+                {%- else -%}
                 <td{% if '概率' in column %} class="chance"{% endif %}>
-                  {% if topic.id == 'seraphine' and loop.first %}
+                  {%- if topic.id == 'seraphine' and loop.first -%}
                     <div class="evolution">
-                    {% for form in value.split(' → ') %}
+                    {%- for form in value.split(' → ') -%}
                       {% if not loop.first %}<span aria-hidden="true">→</span>{% endif %}
                       <button type="button" class="reward" data-detail="{{ form }}">{{ image(form, art[form], 32) }}{{ form }}</button>
-                    {% endfor %}
+                    {%- endfor -%}
                     </div>
-                  {% elif value is string %}
+                  {%- elif value is string -%}
                     {{ value }}
                     {% if '概率' in column %}<i aria-hidden="true" style="--rate:{{ value }}"></i>{% endif %}
-                  {% else %}
+                  {%- else -%}
                     <div class="rewards">
-                    {% for name, count in value %}
-                      {% set tag = 'button' if name in details else 'span' %}
+                    {%- for name, count in value -%}
+                      {%- set tag = 'button' if name in details else 'span' -%}
                       <{{ tag }} class="reward"{% if tag == 'button' %} type="button" data-detail="{{ name }}"{% endif %}>
-                        {% if name in stars %}
+                        {%- if name in stars -%}
                           <span class="starred">
-                            {{ image(name, icons[name], 30) }}
+                            {{ image(name, icons[name], 30, rendered.rows > 12) }}
                             <span aria-hidden="true" class="stars">
                               {% for _ in range(stars[name]) %}<svg viewBox="0 0 16 16"><use href="#reward-star"/></svg>{% endfor %}
                             </span>
                           </span>
                           <span><span class="sr-star">{{ stars[name] }}星</span>{{ name[2:] }}</span>
-                        {% else %}
-                          {% if details.get(name, {}).get('unlock') %}
+                        {%- else -%}
+                          {%- if details.get(name, {}).get('unlock') -%}
                             <span class="unlock-portrait">
-                              {{ image(name, icons[name], 30) }}
+                              {{ image(name, icons[name], 30, rendered.rows > 12) }}
                               <svg class="unlock-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#unlock-symbol"/></svg>
                             </span>
-                          {% elif icons.get(name) %}{{ image(name, icons[name], 30) }}{% endif %}
+                          {% elif icons.get(name) %}{{ image(name, icons[name], 30, rendered.rows > 12) }}{% endif %}
                           {{ name }}
-                        {% endif %}
+                        {%- endif -%}
                         {% if count > 1 %}<b>×{{ count }}</b>{% endif %}
-                      </{{ tag }}>
-                    {% endfor %}
+                      </{{ tag }}>{{ " " }}
+                    {%- endfor -%}
                     </div>
-                  {% endif %}
+                  {%- endif -%}
                 </td>
-                {% endif %}
-              {% endfor %}
+                {%- endif -%}
+              {%- endfor -%}
               </tr>
-            {% endfor %}
+            {%- endfor -%}
             </tbody>
-            {% endfor %}
+            {%- endfor -%}
           </table>
         </div>
       </section>
