@@ -49,6 +49,11 @@
 .odds .directory :is(img,svg) { flex: none; }
 .odds :is(.directory,.topic-info,#odds-detail) img { border-radius: 6px; object-fit: contain; }
 .odds .topic-symbol { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; padding: 2px; color: var(--muted); }
+.odds .directory img.glove-icon {
+  border-radius: 0;
+  mask: url("s19-odds/glove-mask.svg") center / contain no-repeat;
+  transform: translateY(-4%) scale(1.08);
+}
 .odds .trait-badge {
   display: grid; place-items: center; flex: none; width: 24px; aspect-ratio: 1;
   clip-path: polygon(50% 4%, 90% 27%, 90% 73%, 50% 96%, 10% 73%, 10% 27%);

@@ -12,6 +12,8 @@
     {% set glyph = {'twisted-fate': 'art/DA_TwistedFate19_UniqueTrait.svg',
                     'seraphine': 'art/DA_Seraphine19_IndieTrait.svg'}.get(entry.id, art[entry.name]) %}
     <span class="trait-badge" aria-hidden="true"><img src="{{ static_v('s19-odds/' ~ glyph) }}" alt=""></span>
+  {% elif entry.id == 'gloves' %}
+    <img class="glove-icon" src="{{ static_v('s19-odds/' ~ art[entry.name]) }}" width="24" height="24" alt="">
   {% elif entry.name in art %}{{ image(entry.name, art[entry.name], 24) }}
   {% else %}
     {% set shapes = {
