@@ -21,6 +21,21 @@ def check(page, mobile):
     page.get_by_role('searchbox').fill('不存在的奖励')
     expect(page.get_by_role('status').filter(has_text='没有匹配')).to_be_visible()
 
+    page.goto(f'{BASE}/tools/s19-odds?topic=hyperpop')
+    page.get_by_label('热力值', exact=True).select_option('350')
+    group = page.locator('tbody[data-level="350"]')
+    expect(group.locator('th')).to_have_attribute('rowspan', '8')
+    page.get_by_role('searchbox').fill('佐伊')
+    expect(group.locator('tr:visible th')).to_have_text('350')
+    expect(group.locator('th')).to_have_attribute('rowspan', '1')
+    page.get_by_role('searchbox').fill('')
+    expect(group.locator('tr').first.locator('th')).to_have_attribute('rowspan', '8')
+
+    page.goto(f'{BASE}/tools/s19-odds?topic=seraphine')
+    expect(page.locator('.evolution img')).to_have_count(4)
+    page.locator('.evolution button').first.click()
+    expect(page.get_by_role('tooltip')).to_contain_text('粉丝')
+
     page.goto(f'{BASE}/tools/s19-odds?topic=ensemble')
     page.get_by_role('searchbox').fill('塔里克 卡蜜尔')
     expect(rows.first).to_contain_text('塔里克')
@@ -35,6 +50,8 @@ def check(page, mobile):
         hero.hover()
     expect(tip).to_contain_text('美妙回响')
     expect(tip).to_contain_text('海之歌')
+    expect(tip.locator('.splash')).to_be_visible()
+    tip.locator('img').evaluate_all('images => Promise.all(images.map(img => img.decode()))')
     bounds = tip.bounding_box()
     assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= page.viewport_size['width']
     if mobile:
@@ -59,7 +76,7 @@ def check(page, mobile):
         expect(tip).to_be_visible()
     page.goto(f'{BASE}/tools/s19-odds?topic=pack')
     page.get_by_role('searchbox').fill('3星')
-    expect(rows.first.locator('.stars').first).to_have_text('★★★')
+    expect(rows.first.locator('.stars').first.locator('svg')).to_have_count(3)
     page.locator('.topic-info:visible').click()
     expect(tip).to_contain_text('黄金强化')
     page.locator('#themeToggle').click()

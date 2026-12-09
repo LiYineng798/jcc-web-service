@@ -8,7 +8,7 @@ from test_admin import login_admin
 def test_odds_catalog():
     data = odds_catalog()
     topics = {t['id']: t for t in data['topics']}
-    assert len(topics) == len(data['topics']) == 28
+    assert len(topics) == len(data['topics']) == 24
     assert len(topics['ensemble']['tables'][0]['rows']) == 40
     assert topics['bit']['tables'][0]['rows'][-1] == ['1,000,000', [['英雄复制器', 9]]]
     assert sum(len(t['rows']) for t in topics['gloves']['tables'][1:]) == 172
@@ -38,7 +38,8 @@ def test_public_odds_pages(client):
     assert path in client.get('/').get_data(as_text=True)
     assert path in client.get('/sitemap.xml').get_data(as_text=True)
     assert '1,000,000' in client.get(path).get_data(as_text=True)
-    assert client.get(path + '?topic=unknown').status_code == 404
+    for removed in ('unknown', 'shop', 'augments', 'orbs', 'basics'):
+        assert client.get(path + '?topic=' + removed).status_code == 404
     for topic in odds_catalog()['topics']:
         response = client.get(path, query_string={'topic': topic['id']})
         assert response.status_code == 200
@@ -78,6 +79,15 @@ def test_artwork_and_detail_cards(client):
     assert costs == {1, 2, 3, 4, 5}
     page = client.get('/tools/s19-odds?topic=true-damage').get_data(as_text=True)
     assert 'DataTFT / LittleBuddy' not in page
-    assert 'class="stars">★★★' in page
+    assert '<use href="#reward-star"/>' in page
+    assert 'rowspan="3"' in page and 'data-level="30"' in page
+    assert '919246-skill.webp' in page and '240/360/545/925' in page
+    forms = client.get('/tools/s19-odds?topic=seraphine').get_data(as_text=True)
+    for form in ('独立音乐人', '明日新星', '超级巨星'):
+        assert catalog['art'][form] in forms
+    for card in catalog['details'].values():
+        if 'portrait' in card:
+            assert (root / 'art' / (card['portrait'] + '.webp')).is_file()
+            assert (root / 'art' / (card['portrait'] + '-skill.webp')).is_file()
     assert 'class="sr-star">3星</span>5费卡' in page
     assert '无尽之刃' in page and '暴击率' in page

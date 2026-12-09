@@ -20,8 +20,8 @@
     section,
     rows: Array.from(section.querySelectorAll('tbody tr'), row => ({
       row,
-      text: normalize(section.dataset.group + row.textContent),
-      threshold: row.cells[0].textContent.trim(),
+      text: normalize(section.dataset.group + (row.parentElement.dataset.level || '') + row.textContent),
+      threshold: row.parentElement.dataset.level || row.cells[0].textContent.trim(),
     })),
   }));
   function filter() {
@@ -34,6 +34,14 @@
         const group = select?.hasAttribute('data-threshold') ? threshold : section.dataset.group;
         row.hidden = Boolean(choice && group && group !== choice) || !words.every(word => text.includes(word));
         if (!row.hidden) visible = true;
+      }
+      for (const band of section.querySelectorAll('tbody[data-level]')) {
+        const shown = band.querySelectorAll('tr:not([hidden])');
+        band.hidden = !shown.length;
+        if (!shown.length) continue;
+        const label = band.querySelector('th');
+        label.rowSpan = shown.length;
+        if (label.parentElement !== shown[0]) shown[0].prepend(label);
       }
       section.hidden = !visible;
       if (visible) matches++;
@@ -48,6 +56,7 @@
 // One shared card stays outside the scrolling tables and directory.
 (() => {
   const tip = document.getElementById('odds-detail');
+  const content = tip.querySelector('.card-scroll');
   const cards = new Map([...document.querySelectorAll('template[data-card]')]
     .map(template => [template.dataset.card, template.content]));
   let active, timer, pinned;
@@ -64,9 +73,10 @@
     if (target === active) return;
     close();
     active = target;
-    tip.replaceChildren(cards.get(target.dataset.detail).cloneNode(true));
+    content.replaceChildren(cards.get(target.dataset.detail).cloneNode(true));
+    tip.classList.toggle('champion', Boolean(tip.querySelector('.champion-cover')));
     tip.hidden = false;
-    tip.scrollTop = 0;
+    content.scrollTop = 0;
     target.setAttribute('aria-describedby', tip.id);
     position(target);
   }
@@ -94,8 +104,14 @@
         }
       }
     }
-    tip.style.left = clamp(left, innerWidth - width) + 'px';
-    tip.style.top = clamp(top, innerHeight - height) + 'px';
+    left = clamp(left, innerWidth - width);
+    top = clamp(top, innerHeight - height);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    const above = top + height <= rect.top;
+    const below = top >= rect.bottom;
+    tip.dataset.edge = above ? 'bottom' : below ? 'top' : '';
+    tip.style.setProperty('--pointer', clamp((rect.left + rect.right) / 2 - left, width) + 'px');
   }
 
   document.addEventListener('pointerover', event => {
@@ -133,7 +149,7 @@
     if (event.key === 'Escape') close();
   });
   document.addEventListener('scroll', event => {
-    if (event.target === tip) return;
+    if (tip.contains(event.target)) return;
     // Tab can scroll a newly focused row into view after focusin has fired.
     if (active?.matches(':focus-visible')) {
       const rect = active.getBoundingClientRect();

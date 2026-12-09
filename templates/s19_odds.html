@@ -4,7 +4,7 @@
 {% from "toolbox.html" import toolbox_menu %}
 {% macro image(name, file, size) -%}
   <img src="{{ static_v('s19-odds/' ~ file) }}" width="{{ size }}" height="{{ size }}" alt=""
-       {% if file.endswith('.svg') %}class="trait-glyph"{% elif file.startswith('art/') and name != '萨勒芬妮' %}class="augment-glyph"{% endif %}
+       {% if file.endswith('.svg') %}class="trait-glyph"{% endif %}
        {% if details.get(name, {}).get('cost') %}data-cost="{{ details[name].cost }}"{% endif %}>
 {%- endmacro %}
 {% macro topic_icon(entry) -%}
@@ -13,15 +13,21 @@
     {% set shapes = {
       'beat': 'M2 12h4l3-8 5 16 3-8h5',
       'portals': 'M3 21V8l4 2V4l5 3 5-3v6l4-2v13H3ZM10 21v-5a2 2 0 0 1 4 0v5',
-      'shop': 'M4 11v10h16V11M2 9l2-6h16l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
-      'augments': 'M12 2l9 5v10l-9 5-9-5V7zM12 7l4 5-4 5-4-5z',
-      'orbs': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM7 12a5 5 0 0 1 5-5',
-      'basics': 'M4 20V9m8 11V4m8 16v-7'
     } %}
     <svg class="topic-symbol" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
       <path d="{{ shapes[entry.id] }}"/>
     </svg>
   {% endif %}
+{%- endmacro %}
+{% macro rich(parts) -%}
+  {%- for style, text in parts -%}
+    {%- if style == 'stat' -%}
+      <img class="stat-icon" src="{{ static_v('s19-odds/art/' ~ text ~ '.webp') }}" alt="{{ stats[text] }}" title="{{ stats[text] }}">
+    {%- elif style == 'break' -%}<br>
+    {%- elif style -%}<span class="tone-{{ style }}">{{ text }}</span>
+    {%- else -%}{{ text }}
+    {%- endif -%}
+  {%- endfor -%}
 {%- endmacro %}
 <html lang="zh-CN">
 <head>
@@ -34,6 +40,18 @@
   {% endfor %}
 </head>
 <body class="strategy-page" data-page-theme-toggle>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="star-gold" x2="0" y2="1">
+      <stop stop-color="#fff7bf"/><stop offset=".42" stop-color="#ffdc68"/>
+      <stop offset=".55" stop-color="#f6b637"/><stop offset="1" stop-color="#d48716"/>
+    </linearGradient>
+    <g id="reward-star"><path d="M8 1 10.1 5.5 15 6.1 11.4 9.6 12.3 14.5 8 12.1 3.7 14.5 4.6 9.6 1 6.1 5.9 5.5Z"
+          fill="url(#star-gold)" stroke="#ffe391" stroke-width=".55" stroke-linejoin="round"/>
+      <path d="M8 1.4V8L5.9 5.5ZM1.6 6.3 8 8 4.6 9.6ZM4 14 8 8v4.1ZM12 14 8 8l3.4 1.6ZM14.4 6.3 8 8l2.1-2.5Z" fill="#fff9c9" opacity=".52"/>
+    </g>
+  </defs>
+</svg>
 <div class="strategy-shell odds">
   <nav class="nav-bar strategy-nav" aria-label="页面导航">
     <a class="brand-mark brand-link" href="/" aria-label="返回首页">阵</a>
@@ -94,21 +112,28 @@
           <table aria-label="{{ topic.name }} {{ table.title }}">
             <thead><tr>
             {% for col in table.columns %}
-              <th scope="col">
-                {% if topic.id == 'shop' and ' · ' in col %}
-                  {% set cost, size = col.split(' · ') %}
-                  {{ cost }}<span class="pool-size">{{ size }}</span>
-                {% else %}{{ col }}{% endif %}
-              </th>
+              <th scope="col">{{ col }}</th>
             {% endfor %}
             </tr></thead>
-            <tbody>
-            {% for row in table.rows %}
+            {% for level, rows in table.bands %}
+            <tbody{% if level is not none %} data-level="{{ level }}"{% endif %}>
+            {% for row in rows %}
+              {% set first = loop.first %}
               <tr>
               {% for value in row %}
                 {% set column = table.columns[loop.index0] %}
+                {% if level is not none and loop.first %}
+                  {% if first %}<th scope="rowgroup" rowspan="{{ rows|length }}"><span>{{ level }}</span></th>{% endif %}
+                {% else %}
                 <td{% if '概率' in column %} class="chance"{% endif %}>
-                  {% if value is string %}
+                  {% if topic.id == 'seraphine' and loop.first %}
+                    <div class="evolution">
+                    {% for form in value.split(' → ') %}
+                      {% if not loop.first %}<span aria-hidden="true">→</span>{% endif %}
+                      <button type="button" class="reward" data-detail="{{ form }}">{{ image(form, art[form], 32) }}{{ form }}</button>
+                    {% endfor %}
+                    </div>
+                  {% elif value is string %}
                     {{ value }}
                     {% if '概率' in column %}<i aria-hidden="true" style="--rate:{{ value }}"></i>{% endif %}
                   {% else %}
@@ -119,7 +144,9 @@
                         {% if name in stars %}
                           <span class="starred">
                             {{ image(name, icons[name], 30) }}
-                            <span aria-hidden="true" class="stars">{{ '★' * stars[name] }}</span>
+                            <span aria-hidden="true" class="stars">
+                              {% for _ in range(stars[name]) %}<svg viewBox="0 0 16 16"><use href="#reward-star"/></svg>{% endfor %}
+                            </span>
                           </span>
                           <span><span class="sr-star">{{ stars[name] }}星</span>{{ name[2:] }}</span>
                         {% else %}
@@ -132,10 +159,12 @@
                     </div>
                   {% endif %}
                 </td>
+                {% endif %}
               {% endfor %}
               </tr>
             {% endfor %}
             </tbody>
+            {% endfor %}
           </table>
         </div>
       </section>
@@ -144,16 +173,47 @@
       {% for name in topic.cards %}
       {% set card = details[name] %}
       <template data-card="{{ name }}">
-        <header>{{ image(name, art.get(name) or icons[name], 40) }}
-          <div><strong>{{ name }}</strong><small>{{ card.meta }}</small></div>
-        </header>
-        {% if card.body %}<p>{{ card.body }}</p>{% endif %}
-        {% if card.skill %}<h4>{{ card.skill }} <small>{{ card.mana }}</small></h4>{% endif %}
-        {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
-        {% if card.unlock %}<p>解锁 · {{ card.unlock }}</p>{% endif %}
+        {% if card.portrait %}
+        <div class="champion-cover" data-cost="{{ card.cost }}">
+          <img class="splash" src="{{ static_v('s19-odds/art/' ~ card.portrait ~ '.webp') }}" alt="">
+          <strong>{{ name }}</strong>
+          <div class="role">{{ card.role }}
+            <span class="range" aria-label="攻击距离 {{ card.reach }}">
+              {% for n in range(5) %}<i{% if n < card.reach %} class="filled"{% endif %}></i>{% endfor %}
+            </span>
+          </div>
+          <div class="traits">{% for trait, glyph in card.traits.items() %}
+            <span>{{ image(trait, glyph, 17) }}{{ trait }}</span>
+          {% endfor %}</div>
+          <b class="price"><img src="{{ static_v('s19-odds/art/ui-gold.webp') }}" alt="费用">{{ card.cost }}</b>
+        </div>
+        <div class="card-copy">
+          <h4><img width="34" height="34" src="{{ static_v('s19-odds/art/' ~ card.portrait ~ '-skill.webp') }}" alt="">{{ card.skill }}
+            {% if card.mana %}<span><img class="stat-icon" src="{{ static_v('s19-odds/art/ui-mana.webp') }}" alt="法力值">{{ card.mana }}</span>{% endif %}
+          </h4>
+          <p>{{ rich(card.effect) }}</p>
+          {% if card.scaling %}
+          <div class="scaling">{% for label, values in card.scaling %}
+            <div><span>{{ rich(label) }}</span><span>{{ rich(values) }}</span></div>
+          {% endfor %}</div>
+          {% endif %}
+          {% if card.unlock %}<p class="note">解锁 · {{ card.unlock }}</p>{% endif %}
+        </div>
+        {% else %}
+        <div class="card-copy" data-quality="{{ card.quality }}">
+          <header>{{ image(name, art.get(name) or icons[name], 40) }}
+            <div><strong>{{ name }}</strong>{% if card.meta %}<small>{{ card.meta }}</small>{% endif %}</div>
+          </header>
+          {% if card.stats %}<p class="attributes">{{ rich(card.stats) }}</p>{% endif %}
+          {% if card.effect %}<p>{{ rich(card.effect) }}</p>{% endif %}
+          {% if card.recipe %}<small class="recipe">{{ card.recipe }}</small>{% endif %}
+          {% if card.body %}<p>{{ card.body }}</p>{% endif %}
+          {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
+        </div>
+        {% endif %}
       </template>
       {% endfor %}
-      <aside id="odds-detail" role="tooltip" hidden></aside>
+      <aside id="odds-detail" role="tooltip" hidden><div class="card-scroll"></div></aside>
     </main>
   </div>
 </div>
