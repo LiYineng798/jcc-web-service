@@ -86,6 +86,9 @@ def test_artwork_and_detail_cards(client):
     for form in ('独立音乐人', '明日新星', '超级巨星'):
         assert catalog['art'][form] in forms
     for card in catalog['details'].values():
+        if card.get('recipe'):
+            for part in card['recipe'].split(' + '):
+                assert (root / catalog['icons'][part]).is_file()
         if 'portrait' in card:
             assert (root / 'art' / (card['portrait'] + '.webp')).is_file()
             assert (root / 'art' / (card['portrait'] + '-skill.webp')).is_file()

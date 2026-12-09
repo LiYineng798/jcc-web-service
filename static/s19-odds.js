@@ -83,21 +83,28 @@
 
   function position(target) {
     const rect = target.getBoundingClientRect();
-    const {width, height} = tip.getBoundingClientRect();
+    const anchor = target.querySelector('img')?.getBoundingClientRect();
+    const center = anchor?.width ? anchor.left + anchor.width / 2 : rect.left + rect.width / 2;
     const gap = 10;
+    const width = tip.offsetWidth;
+    // Keep the trigger reachable when a tall card has no room to either side.
+    const fitsBeside = Math.max(rect.left, innerWidth - rect.right) >= width + gap + 12;
+    const available = Math.max(rect.top, innerHeight - rect.bottom) - gap - 14;
+    content.style.maxHeight = fitsBeside ? '' : 'min(var(--card-height), ' + Math.max(96, available) + 'px)';
+    const height = tip.getBoundingClientRect().height;
     const clamp = (n, max) => Math.max(12, Math.min(n, max - 12));
     let left = rect.right + gap;
     let top = rect.top;
     if (target.matches('.reward') && (rect.top >= height + gap + 12 ||
         innerHeight - rect.bottom >= height + gap + 12)) {
       // Leave adjacent champions in the same row available for comparison.
-      left = (rect.left + rect.right - width) / 2;
+      left = center - width / 2;
       top = rect.top >= height + gap + 12 ? rect.top - height - gap : rect.bottom + gap;
     } else if (left + width > innerWidth - 12) {
       if (rect.left >= width + gap + 12) {
         left = rect.left - width - gap;
       } else {
-        left = (rect.left + rect.right - width) / 2;
+        left = center - width / 2;
         top = rect.bottom + gap;
         if (top + height > innerHeight - 12 && rect.top > innerHeight - rect.bottom) {
           top = rect.top - height - gap;
@@ -111,7 +118,7 @@
     const above = top + height <= rect.top;
     const below = top >= rect.bottom;
     tip.dataset.edge = above ? 'bottom' : below ? 'top' : '';
-    tip.style.setProperty('--pointer', clamp((rect.left + rect.right) / 2 - left, width) + 'px');
+    tip.style.setProperty('--pointer', clamp(center - left, width) + 'px');
   }
 
   document.addEventListener('pointerover', event => {
@@ -126,7 +133,8 @@
   });
   document.addEventListener('focusin', event => {
     const target = event.target.closest('[data-detail]');
-    if (target) show(target);
+    // Touch focus precedes click. Opening here can redirect that click into the card.
+    if (target?.matches(':focus-visible')) show(target);
     else if (!tip.contains(event.target)) close();
   });
   document.addEventListener('focusout', event => {

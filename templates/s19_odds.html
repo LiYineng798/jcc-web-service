@@ -42,6 +42,15 @@
 <body class="strategy-page" data-page-theme-toggle>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <linearGradient id="unlock-ring" x2="0" y2="1">
+      <stop stop-color="#c793ff"/><stop offset="1" stop-color="#9de5ff"/>
+    </linearGradient>
+    <g id="unlock-symbol">
+      <circle cx="12" cy="12" r="11" fill="#091941" stroke="url(#unlock-ring)" stroke-width="2"/>
+      <path d="M11 11V8a3 3 0 0 1 6 0" fill="none" stroke="#d8bcff" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="6.5" y="10" width="9" height="8" rx="2" fill="#e4d6ff"/>
+      <path d="M11 13v2" stroke="#14244b" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
     <linearGradient id="star-gold" x2="0" y2="1">
       <stop stop-color="#fff7bf"/><stop offset=".42" stop-color="#ffdc68"/>
       <stop offset=".55" stop-color="#f6b637"/><stop offset="1" stop-color="#d48716"/>
@@ -150,7 +159,12 @@
                           </span>
                           <span><span class="sr-star">{{ stars[name] }}星</span>{{ name[2:] }}</span>
                         {% else %}
-                          {% if icons.get(name) %}{{ image(name, icons[name], 30) }}{% endif %}
+                          {% if details.get(name, {}).get('unlock') %}
+                            <span class="unlock-portrait">
+                              {{ image(name, icons[name], 30) }}
+                              <svg class="unlock-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#unlock-symbol"/></svg>
+                            </span>
+                          {% elif icons.get(name) %}{{ image(name, icons[name], 30) }}{% endif %}
                           {{ name }}
                         {% endif %}
                         {% if count > 1 %}<b>×{{ count }}</b>{% endif %}
@@ -197,16 +211,31 @@
             <div><span>{{ rich(label) }}</span><span>{{ rich(values) }}</span></div>
           {% endfor %}</div>
           {% endif %}
-          {% if card.unlock %}<p class="note">解锁 · {{ card.unlock }}</p>{% endif %}
+          {% if card.unlock %}
+          <div class="unlock-condition">
+            <svg class="unlock-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#unlock-symbol"/></svg>
+            <b>解锁条件</b>
+            <span>{{ card.unlock }}</span>
+          </div>
+          {% endif %}
         </div>
         {% else %}
         <div class="card-copy" data-quality="{{ card.quality }}">
           <header>{{ image(name, art.get(name) or icons[name], 40) }}
-            <div><strong>{{ name }}</strong>{% if card.meta %}<small>{{ card.meta }}</small>{% endif %}</div>
+            <div><strong>{{ name }}</strong>
+              {% if card.recipe %}
+              <div class="recipe">
+                {% for part in card.recipe.split(' + ') %}
+                  {% if not loop.first %}+{% endif %}
+                  <img width="21" height="21" src="{{ static_v('s19-odds/' ~ icons[part]) }}" alt="{{ part }}" title="{{ part }}">
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if card.meta %}<small>{{ card.meta }}</small>{% endif %}
+            </div>
           </header>
           {% if card.stats %}<p class="attributes">{{ rich(card.stats) }}</p>{% endif %}
           {% if card.effect %}<p>{{ rich(card.effect) }}</p>{% endif %}
-          {% if card.recipe %}<small class="recipe">{{ card.recipe }}</small>{% endif %}
           {% if card.body %}<p>{{ card.body }}</p>{% endif %}
           {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
         </div>
