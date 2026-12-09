@@ -12,6 +12,15 @@ def check(page, mobile):
     directory = page.locator('.directory')
     if mobile:
         directory.locator('summary').press('Enter')
+    links = directory.get_by_role('link')
+    expect(links.first).to_have_text('合奏')
+    expect(directory.locator('a .trait-badge img')).to_have_count(6)
+    expect(directory.locator('a[data-detail]')).to_have_count(0)
+    if not mobile:
+        links.first.hover()
+        links.first.focus()
+        page.wait_for_timeout(250)
+        expect(page.get_by_role('tooltip')).to_be_hidden()
     directory.get_by_role('link', name='增幅节拍').press('Enter')
     page.get_by_label('筛选分组').select_option('高品质奖励（18%）')
     page.get_by_role('searchbox').fill('40金币')

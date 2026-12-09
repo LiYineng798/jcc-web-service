@@ -8,7 +8,11 @@
        {% if details.get(name, {}).get('cost') %}data-cost="{{ details[name].cost }}"{% endif %}>
 {%- endmacro %}
 {% macro topic_icon(entry) -%}
-  {% if entry.name in art %}{{ image(entry.name, art[entry.name], 24) }}
+  {% if entry.group == '羁绊与弈子' %}
+    {% set glyph = {'twisted-fate': 'art/DA_TwistedFate19_UniqueTrait.svg',
+                    'seraphine': 'art/DA_Seraphine19_IndieTrait.svg'}.get(entry.id, art[entry.name]) %}
+    <span class="trait-badge" aria-hidden="true"><img src="{{ static_v('s19-odds/' ~ glyph) }}" alt=""></span>
+  {% elif entry.name in art %}{{ image(entry.name, art[entry.name], 24) }}
   {% else %}
     {% set shapes = {
       'beat': 'M2 12h4l3-8 5 16 3-8h5',
@@ -76,10 +80,11 @@
         {{ topic.name }}
       </summary>
       <nav aria-label="概率表目录">
-        {% for entry in topics %}
-          {% if loop.changed(entry.group) %}<h3>{{ entry.group }}</h3>{% endif %}
+        {% set ordered = (topics|selectattr('id', 'equalto', 'ensemble')|list)
+                       + (topics|rejectattr('id', 'equalto', 'ensemble')|list) %}
+        {% for entry in ordered %}
+          {% if loop.changed(entry.group) %}<h3>{{ '羁绊相关' if entry.group == '羁绊与弈子' else entry.group }}</h3>{% endif %}
           <a href="{{ url_for('s19_odds_page', topic=entry.id, preview=1 if preview else none) }}"
-             {% if entry.name in details %}data-detail="{{ entry.name }}"{% endif %}
              {% if entry.id == topic.id %}aria-current="page"{% endif %}>{{ topic_icon(entry) }}{{ entry.name }}</a>
         {% endfor %}
       </nav>

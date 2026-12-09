@@ -3,7 +3,8 @@
 .odds [hidden] { display: none; }
 .odds .directory { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow: auto; scrollbar-width: thin; padding-right: 18px; border-right: 1px solid var(--line); }
 .directory summary { display: none; }
-.directory h3 { margin: 26px 12px 8px; font-size: 12px; font-weight: 550; color: var(--muted); }
+.directory h3 { display: flex; align-items: center; gap: 9px; margin: 26px 12px 8px; font-size: 12px; font-weight: 550; color: var(--muted); }
+.directory h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .directory h3:first-child { margin-top: 4px; }
 .directory a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: inherit; font-size: 14px; text-decoration: none; }
 .directory a:hover, .odds tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -48,6 +49,18 @@
 .odds .directory :is(img,svg) { flex: none; }
 .odds :is(.directory,.topic-info,#odds-detail) img { border-radius: 6px; object-fit: contain; }
 .odds .topic-symbol { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; padding: 2px; color: var(--muted); }
+.odds .trait-badge {
+  display: grid; place-items: center; flex: none; width: 24px; aspect-ratio: 1;
+  clip-path: polygon(50% 4%, 90% 27%, 90% 73%, 50% 96%, 10% 73%, 10% 27%);
+  background: linear-gradient(#ffbf87, #b65d22 54%, #ffbf73);
+}
+.odds .trait-badge::before, .odds .trait-badge img { grid-area: 1 / 1; }
+.odds .trait-badge::before {
+  content: ""; width: 92%; height: 92%; clip-path: inherit;
+  background: linear-gradient(155deg, #b95621, #f58b36 50%, #b74a0d 51%, #ff9a39);
+}
+.odds .trait-badge img { width: 58%; height: 58%; filter: brightness(0); border-radius: 0; }
+.odds .topic-heading .trait-badge { width: 36px; }
 .odds img.trait-glyph { background: #433a30; padding: 4px; }
 .odds .topic-info img.trait-glyph, #odds-detail img.trait-glyph { padding: 6px; }
 .odds img[data-cost] { border: 2px solid var(--cost); }

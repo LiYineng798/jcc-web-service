@@ -123,7 +123,7 @@
 
   document.addEventListener('pointerover', event => {
     if (event.pointerType === 'touch' || pinned) return;
-    const target = event.target.closest('[data-detail]');
+    const target = event.target.closest('main [data-detail]');
     clearTimeout(timer);
     if (target) timer = setTimeout(() => show(target), 180);
     else if (!tip.contains(event.target)) timer = setTimeout(close, 120);
@@ -132,7 +132,7 @@
     if (!pinned && !event.relatedTarget) close();
   });
   document.addEventListener('focusin', event => {
-    const target = event.target.closest('[data-detail]');
+    const target = event.target.closest('main [data-detail]');
     // Touch focus precedes click. Opening here can redirect that click into the card.
     if (target?.matches(':focus-visible')) show(target);
     else if (!tip.contains(event.target)) close();
@@ -161,9 +161,7 @@
     // Tab can scroll a newly focused row into view after focusin has fired.
     if (active?.matches(':focus-visible')) {
       const rect = active.getBoundingClientRect();
-      const bounds = directory.contains(active) ? directory.getBoundingClientRect()
-        : {top: 0, bottom: innerHeight};
-      if (rect.bottom > bounds.top && rect.top < bounds.bottom) return position(active);
+      if (rect.bottom > 0 && rect.top < innerHeight) return position(active);
     }
     close();
   }, true);
