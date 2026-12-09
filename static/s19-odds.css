@@ -58,8 +58,8 @@
 .odds [data-cost="5"] { --cost: #ffb701; }
 .odds [data-cost="7"] { --cost: transparent; background: linear-gradient(135deg,#adf9f1,#97c9ff,#da8cff,#fff0a0) border-box; }
 .odds .starred { position: relative; display: inline-flex; }
-.odds .stars { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: flex; padding: 1px 2px; border-radius: 5px; background: linear-gradient(#514536, #282420); box-shadow: 0 1px 3px #0004, inset 0 1px #fff3; }
-.odds .stars svg { width: 12px; height: 12px; filter: drop-shadow(0 1px 1px #120c05); }
+.odds .stars { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: flex; pointer-events: none; }
+.odds .stars svg { width: 12px; height: 12px; }
 .odds .sr-star { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .odds .sheet:has(tbody[data-level]) { overflow: clip; }
 .odds tbody[data-level] th span { position: sticky; top: 14px; display: block; }
