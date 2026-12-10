@@ -299,7 +299,7 @@
     for (const hero of heroes.values()) {
       const names = hero.traits.map(id => traits.get(id).name).join(' ');
       const button = action(hero.name + '，' + hero.cost + ' 费，' + names, '', () => toggleHero(hero.id));
-      button.dataset.search = (hero.name + ' ' + names).toLowerCase();
+      button.dataset.search = [hero.name, hero.fullName, names].join(' ').toLowerCase();
       button.dataset.hero = hero.id;
       button.append(heroPortrait(hero), tag('span', hero.name));
       find('hero-options').append(button);
@@ -338,9 +338,12 @@
       const response = await fetch(catalogUrl);
       if (!response.ok) throw Error();
       catalog = await response.json();
-      heroes = new Map(catalog.heroes.map(h => [h.id, h]));
+      const displayHeroes = catalog.heroes.map(hero => ({
+        ...hero, fullName: hero.name, name: hero.id === 919888 ? '列娜塔' : hero.name,
+      }));
+      heroes = new Map(displayHeroes.map(hero => [hero.id, hero]));
       traits = new Map(catalog.traits.map(t => [t.id, t]));
-      const byName = new Map(catalog.heroes.map(hero => [hero.name, hero]));
+      const byName = new Map(displayHeroes.map(hero => [hero.fullName, hero]));
       combinations = JSON.parse(find('ensemble-data').textContent).map(([number, entries]) => ({
         label: '组合 ' + number.slice(1),
         members: entries.map(([name]) => byName.get(name)),

@@ -74,6 +74,11 @@ def check_ensemble(page):
     expect(options.first).to_contain_text('命中 3 张必选')
     filters = page.locator('#ensemble-filters')
     expect(filters.locator('button')).to_have_count(55)
+    renata = filters.get_by_role('button', name='列娜塔', exact=True)
+    expect(renata).to_have_text('列娜塔')
+    renata.click()
+    expect(page.locator('#ensemble-options label:visible').first).to_contain_text('列娜塔')
+    page.locator('#ensemble-reset').click()
     costs = filters.locator('.cost-frame').evaluate_all('els => els.map(el => Number(el.dataset.cost))')
     assert costs == sorted(costs) and set(costs) == {1, 2, 3, 4, 5}
     visible = page.locator('#ensemble-options label:visible')
