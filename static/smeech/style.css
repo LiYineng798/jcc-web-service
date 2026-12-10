@@ -13,8 +13,25 @@
 .costs label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-height: 36px; font-size: 13px; cursor: pointer; }
 .costs input { flex: 0 0 16px; width: 16px; height: 16px; padding: 0; accent-color: var(--accent-strong); margin: 0; }
 .picker, .rules { border-top: 1px solid var(--line); }
-.picker > summary, .rules > summary { padding: 14px 2px; }
-.picker > summary span { float: right; font-size: 13px; font-weight: 400; color: var(--muted); }
+.picker > summary, .rules > summary, #smeech #ensemble-open {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 14px 2px;
+  line-height: 20px;
+  list-style: none;
+}
+.picker > summary::-webkit-details-marker, .rules > summary::-webkit-details-marker { display: none; }
+.picker > summary::before, .rules > summary::before, #ensemble-open::before {
+  content: '';
+  width: 8px;
+  height: 9px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.picker[open] > summary::before, .rules[open] > summary::before { transform: rotate(90deg); }
+.picker > summary span, #ensemble-label { font-size: 13px; font-weight: 400; color: var(--muted); }
 .modes { display: flex; gap: 4px; padding: 3px; background: color-mix(in srgb, var(--muted) 9%, transparent); border-radius: 9px; }
 .modes button { flex: 1; border: 0; background: transparent; padding: 7px; border-radius: 7px; }
 .modes [aria-pressed=true] { background: var(--sheet); box-shadow: 0 1px 3px #0002; font-weight: 650; }
@@ -94,9 +111,7 @@
   border-radius: 6px;
 }
 #smeech #ensemble-open {
-  display: block;
   width: 100%;
-  padding: 14px 2px;
   border: 0;
   border-top: 1px solid var(--line);
   background: transparent;
@@ -104,9 +119,7 @@
   font-size: 14px;
   font-weight: 600;
 }
-#ensemble-open::before { content: '▸'; margin-right: 6px; }
-#ensemble-label { float: right; font-size: 13px; font-weight: 400; color: var(--muted); }
-#ensemble-preview { display: flex; gap: 5px; --portrait-size: 36px; }
+#ensemble-preview { grid-column: 1 / -1; display: flex; gap: 5px; --portrait-size: 36px; }
 #ensemble-preview:not(:empty) { margin-top: 10px; }
 #ensemble-preview .cost-frame { min-width: 0; }
 html:has(#ensemble-dialog[open]) { overflow: hidden; }
