@@ -984,7 +984,15 @@
     "job_11"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "guestBands": [
+    "race_9",
+    "race_11",
+    "race_12",
+    "race_13",
+    "race_15"
+   ],
+   "nickname": "琴女"
   },
   {
    "id": 919497,

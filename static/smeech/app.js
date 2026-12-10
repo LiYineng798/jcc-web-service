@@ -92,6 +92,13 @@
       const row = tag('article', null, 'team strategy-card');
       const head = tag('header');
       head.append(tag('h3', result.population + ' 人口'), tag('span', result.cost + ' 金币'));
+      row.append(head);
+      if (result.guest) {
+        const { hero, trait } = result.guest;
+        const instruction = tag('p', null, 'guest-band');
+        instruction.append(heroes.get(hero).name + ' 客串 ', tag('strong', traits.get(trait).name));
+        row.append(instruction);
+      }
       const lineup = tag('ul', null, 'team-heroes');
       const detail = tag('p', '', 'member-detail');
       detail.setAttribute('role', 'status');
@@ -102,6 +109,7 @@
         const names = [];
         for (const trait of result.memberTraits[id]) {
           const badge = traitBadge(trait, result.tiers[trait]);
+          if (result.guest?.hero === id && result.guest.trait === trait) badge.dataset.tip += '（客串）';
           if (result.assignments.some(a => a.hero === id && a.trait === trait)) badge.dataset.tip += '（纹章）';
           names.push(badge.dataset.tip);
           badges.append(badge);
@@ -112,6 +120,9 @@
           mark.className = 'unlock-mark';
           mark.alt = mark.dataset.tip = '解锁弈子';
           portrait.append(mark);
+        }
+        if (result.guest?.hero === id && !result.traits.includes(result.guest.trait)) {
+          names.push(traits.get(result.guest.trait).name + '（客串，未激活）');
         }
         const description = [hero.name, ...(hero.unlock ? ['解锁弈子'] : []),
           names.join('、') || '无已激活羁绊'].join(' · ');
@@ -139,7 +150,7 @@
         list.append(item);
       }
       groups.append(list);
-      row.append(head, lineup, detail, groups);
+      row.append(lineup, detail, groups);
       if (result.assignments.length) {
         const carriers = result.assignments.map(a => heroes.get(a.hero).name + ' · ' + traits.get(a.trait).name + '纹章');
         row.append(tag('p', carriers.join(' / '), 'carriers'));
@@ -353,7 +364,8 @@
     for (const hero of heroes.values()) {
       const names = hero.traits.map(id => traits.get(id).name).join(' ');
       const button = action(hero.name + '，' + hero.cost + ' 费，' + names, '', () => toggleHero(hero.id));
-      button.dataset.search = [hero.name, hero.fullName, names].join(' ').toLowerCase();
+      const bands = (hero.guestBands || []).map(id => traits.get(id).name);
+      button.dataset.search = [hero.name, hero.fullName, hero.nickname, names, ...bands].join(' ').toLowerCase();
       button.dataset.hero = hero.id;
       button.append(heroPortrait(hero), tag('span', hero.name));
       find('hero-options').append(button);

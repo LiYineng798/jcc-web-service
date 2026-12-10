@@ -70,6 +70,15 @@
 #status:empty { margin: 0; }
 .team { padding: clamp(14px, 2vw, 22px); margin-bottom: 12px; }
 .team h3 { font-size: 18px; margin: 0; }
+.guest-band {
+  width: fit-content;
+  margin: 10px 0 0;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 14px;
+}
 .team-heroes, .team-traits ul { list-style: none; padding: 0; }
 .team-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); gap: 4px 6px; margin: 10px 0 16px; }
 .team-heroes li, .team-heroes button { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; }

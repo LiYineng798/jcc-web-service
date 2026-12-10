@@ -36,6 +36,7 @@ def build(har, target):
 
     traits = []
     symbol_ids = {}
+    guest_bands = []
     for category, records in [('race', data['races19']), ('job', data['jobs19'])]:
         for row in records:
             levels = row.get('level2') or row['level']
@@ -50,6 +51,8 @@ def build(har, target):
                 # Only the first tier at that count is guaranteed by the default board.
                 tiers.setdefault(count, level['levelStyle'])
             trait_id = f"{category}_{int(row[category + 'Id'])}"
+            if category == 'race' and 919037 in row.get('heros', []):
+                guest_bands.append(trait_id)
             symbol_ids[row['key']] = trait_id
             name = '酷炫节拍' if row['name'] == '大触打击乐' else row['name']
             traits.append(dict(id=trait_id, name=name, threshold=min(tiers), tiers=tiers))
@@ -76,6 +79,11 @@ def build(har, target):
         heroes.append(dict(id=identifier, name=name, cost=int(row['price']),
                            traits=[key for key in ids if key in by_id], slots=2 if identifier == 919981 else 1,
                            unlock=bool(row.get('unlockLevel') or row.get('unlockDesc'))))
+        if identifier == 919037:
+            if len(guest_bands) != 5:
+                raise ValueError('娑娜应有五个可客串乐队')
+            heroes[-1]['guestBands'] = guest_bands
+            heroes[-1]['nickname'] = row['nickname']
         image(f'/images/heros/default/{identifier}.jpg', 'heroes', identifier)
     # The target is absent from its own picker. Reuse its bundled season portrait.
     target_icon = ROOT / 'static/season-data/s19/assets/optimized/s19__pbe/champions/919958.webp'

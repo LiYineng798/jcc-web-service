@@ -36,6 +36,7 @@ function solve(catalog, options, assignEmblems) {
       if (counts[i] === thresholds[i]) active++;
     }
     return { team: [...state.team, hero], next, counts, progress, active,
+      guestHero: hero.guestBands ? hero : state.guestHero,
       population: state.population + hero.slots, cost: state.cost + hero.cost,
       hasAkali: state.hasAkali || akaliForm(hero.id) };
   }
@@ -49,14 +50,54 @@ function solve(catalog, options, assignEmblems) {
 
   const partial = Array.from({ length: population + 1 }, () => []);
   const matches = Array.from({ length: population + 1 }, () => []);
-  const rank = (a, b) => b.active - a.active || b.progress - a.progress || a.cost - b.cost || a.next - b.next;
+  // Keep the board's counts independent of the guest choice. Adding another unit
+  // can change which band completes the most traits.
+  function score(state) {
+    let activationBonus = 0;
+    let progressBonus = 0;
+    for (const id of state.guestHero?.guestBands || []) {
+      const i = indexes.get(id);
+      const missing = thresholds[i] - state.counts[i];
+      if (missing === 1) activationBonus = Math.max(activationBonus, 1 / thresholds[i]);
+      if (missing > 1) progressBonus = Math.max(progressBonus, 1 / thresholds[i]);
+    }
+    state.possibleActive = state.active + Number(activationBonus > 0);
+    state.possibleProgress = state.progress + (activationBonus || progressBonus);
+  }
+  function finish(state) {
+    if (!state.guestHero) {
+      const assignments = assignEmblems(state.team, emblems);
+      return assignments && { ...state, assignments };
+    }
+    const bands = state.guestHero.guestBands.map(id => {
+      const index = indexes.get(id);
+      const count = state.counts[index] + 1;
+      return { id, index, count, activates: count === thresholds[index],
+        advances: Boolean(catalog.traits[index].tiers[count]), active: count >= thresholds[index] };
+    }).sort((a, b) => b.activates - a.activates || b.advances - a.advances
+      || b.active - a.active || b.count - a.count);
+    for (const band of bands) {
+      if (state.active + Number(band.activates) < GOAL) continue;
+      const team = state.team.map(hero => hero === state.guestHero
+        ? { ...hero, traits: { ...hero.traits, [band.id]: 1 } } : hero);
+      const assignments = assignEmblems(team, emblems);
+      if (!assignments) continue;
+      const counts = state.counts.slice();
+      counts[band.index]++;
+      return { ...state, team, counts, assignments, guest: { hero: state.guestHero.id, trait: band.id } };
+    }
+    return null;
+  }
+  const rank = (a, b) => b.possibleActive - a.possibleActive || b.possibleProgress - a.possibleProgress
+    || a.cost - b.cost || a.next - b.next;
   function keep(state) {
-    if (state.active >= GOAL && state.team.length) {
+    score(state);
+    if (state.possibleActive >= GOAL && state.team.length) {
       const slots = matches[state.population];
       if (slots.length === RESULT_LIMIT && state.cost >= slots.at(-1).cost) return;
-      const assignments = assignEmblems(state.team, emblems);
-      if (assignments) {
-        slots.push({ ...state, assignments });
+      const match = finish(state);
+      if (match) {
+        slots.push(match);
         slots.sort((a, b) => a.cost - b.cost);
         if (slots.length > RESULT_LIMIT) slots.pop();
         return;
@@ -84,7 +125,7 @@ function solve(catalog, options, assignEmblems) {
     }
     partial[n] = [];
   }
-  return results.map(({ team, population, cost, counts, assignments }) => {
+  return results.map(({ team, population, cost, counts, assignments, guest = null }) => {
     const active = catalog.traits.filter((t, i) => counts[i] >= thresholds[i]);
     const tiers = {};
     const traitCounts = {};
@@ -100,7 +141,7 @@ function solve(catalog, options, assignEmblems) {
       const carried = assignments.filter(a => a.hero === hero.id).map(a => a.trait);
       memberTraits[hero.id] = active.filter(t => hero.traits[t.id] || carried.includes(t.id)).map(t => t.id);
     }
-    return { heroes: team.map(h => h.id), population, cost, assignments, tiers, traitCounts, memberTraits,
+    return { heroes: team.map(h => h.id), population, cost, assignments, guest, tiers, traitCounts, memberTraits,
       ensemble: team.filter(h => h.traits[ENSEMBLE]).map(h => h.id),
       traits: active.map(t => t.id) };
   });

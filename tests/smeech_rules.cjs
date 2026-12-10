@@ -88,4 +88,48 @@ const sona = idByName.get('娑娜');
 const withSona = { required: [...board, sona], population: 9 };
 assert.equal(run({ ...withSona, ensemble: board.slice(0, 2) })[0].ensemble.length, 3);
 assert.deepEqual(run({ ...withSona, ensemble: [board[0], sona, sona] }), []);
+
+// Each fixed board needs its own ninth trait. The guest contributes to exactly one band.
+const guestBoards = {
+  'K/DA': '吉格斯 安妮 崔丝塔娜 古拉加斯 伊泽瑞尔 卢锡安 巴德',
+  '真实伤害': '凯南 伊泽瑞尔 艾克 吉格斯 妮蔻 莉莉娅 可酷伯 安妮',
+  '五杀乐队': '奥拉夫 卡尔萨斯 伊泽瑞尔 吉格斯 妮蔻 莉莉娅 贾克斯 艾克',
+  '心之钢': '凯南 妮蔻 吉格斯 莉莉娅 安妮 崔丝塔娜 卢锡安 巴德',
+  '离子火花': '吉格斯 瑟提 莉莉娅 可酷伯 安妮 贾克斯 古拉加斯 拉克丝',
+};
+const ids = names => names.split(' ').map(name => idByName.get(name));
+const traitId = name => catalog.traits.find(t => t.name === name).id;
+assert.deepEqual(new Set(byId.get(sona).guestBands), new Set(Object.keys(guestBoards).map(traitId)));
+for (const [band, names] of Object.entries(guestBoards)) {
+  const required = [sona, ...ids(names)];
+  const matches = run({ required, population: required.length });
+  assert.equal(matches.length, 1, band);
+  const [match] = matches;
+  const trait = traitId(band);
+  assert.deepEqual(match.guest, { hero: sona, trait });
+  assert.deepEqual(match.memberTraits[sona], [trait]);
+  assert.equal(match.traits.length, 9);
+  assert.equal(match.traitCounts[trait], required.filter(id => byId.get(id).traits.includes(trait)).length + 1);
+}
+const kda = traitId('K/DA');
+const core = ids(guestBoards['K/DA']);
+// Replacing Ezreal removes Heartsteel. Sona cannot complete both Heartsteel and K/DA.
+const shortBoard = core.map(id => id === idByName.get('伊泽瑞尔') ? idByName.get('韦鲁斯') : id);
+assert.deepEqual(run({ required: [sona, ...shortBoard], population: 8 }), []);
+// With nine traits already active, the next K/DA breakpoint wins over a redundant band.
+const upgraded = run({ ...withSona, ensemble: groups[0] });
+assert.equal(upgraded.length, 1);
+assert.equal(upgraded[0].guest.trait, kda);
+assert.equal(upgraded[0].traitCounts[kda], 3);
+const optional = run({ required: core, population: 8, excludedCosts: [],
+  excluded: catalog.heroes.filter(h => h.id !== sona && !core.includes(h.id)).map(h => h.id) });
+assert.deepEqual(optional[0].guest, { hero: sona, trait: kda });
+const emblemBoard = [sona, ...core.map(id => id === idByName.get('古拉加斯') ? idByName.get('塔里克') : id)];
+const [withEmblem] = run({ required: emblemBoard, population: 8, emblems: [kda], ensemble: groups[0] });
+assert.equal(withEmblem.guest.trait, kda);
+assert.notEqual(withEmblem.assignments[0].hero, sona);
+assert.equal(withEmblem.traitCounts[kda], 2);
+assert.equal(withEmblem.traitCounts.job_11, 3);
+assert.deepEqual(new Set(withEmblem.memberTraits[sona]), new Set([kda, 'job_11']));
+assert.ok(baseline.every(team => team.guest === null));
 console.log('S19 unlock rules and filtered recommendations passed.');

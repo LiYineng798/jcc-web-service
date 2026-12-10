@@ -135,6 +135,23 @@ def check_ensemble(page):
     expect(page.locator('#ensemble-preview img')).to_have_count(0)
 
 
+def check_sona(page):
+    page.goto(f'{BASE}/tools/s19-smeech')
+    page.locator('summary', has_text='选择弈子').click()
+    page.locator('#hero-search').fill('琴女')
+    page.locator('#hero-options button', has_text='娑娜').click()
+    team = page.locator('.team').first
+    expect(team.locator('.guest-band')).to_have_text('娑娜 客串 K/DA')
+    sona = team.locator('.team-heroes button', has_text='娑娜')
+    expect(sona.locator('[data-trait="race_15"]')).to_have_attribute('data-tip', 'K/DA（客串）')
+    sona.click()
+    expect(team.locator('.member-detail')).to_contain_text('K/DA（客串）')
+    expect(team.locator('.team-traits')).to_contain_text('K/DA（2）')
+    page.locator('#conditions [type=reset]').click()
+    expect(page.locator('.team').first).to_be_visible()
+    expect(page.locator('.guest-band')).to_have_count(0)
+
+
 def check_solver(page):
     page.goto(f'{BASE}/tools/s19-smeech')
     group = page.locator('.team-traits').first
@@ -193,5 +210,6 @@ if __name__ == '__main__':
                 assert abs(board['x'] - results['x']) < 1
                 assert abs(board['width'] - results['width']) < 1
                 check_ensemble(page)
+                check_sona(page)
                 assert not errors, errors
                 print(f'{engine.name} {width}px passed')
