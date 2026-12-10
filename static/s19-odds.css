@@ -86,7 +86,7 @@
 .odds .rewards:has(.starred) { row-gap: 17px; }
 .odds tbody[data-level] th { width: 17%; vertical-align: top; padding-top: 19px; color: var(--text); font-size: 17px; font-weight: 650; background: color-mix(in srgb, var(--accent) 6%, transparent); border-right: 1px solid var(--line); }
 .odds tbody[data-level]:nth-of-type(even) { background: color-mix(in srgb, var(--text) 2.3%, transparent); }
-.odds tbody[data-level] + tbody[data-level] tr:not([hidden]):has(th) > * { border-top: 2px solid color-mix(in srgb, var(--muted) 38%, var(--surface-solid)); }
+.odds tbody[data-level] + tbody[data-level] tr:not([hidden]):has(th) > * { border-top: 1px solid color-mix(in srgb, var(--muted) 23%, var(--surface-solid)); }
 .odds .evolution { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 .odds .evolution > span { color: var(--muted); }
 .odds .evolution button.reward { display: inline-flex; align-items: center; gap: 7px; }
