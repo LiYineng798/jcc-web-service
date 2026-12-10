@@ -21,6 +21,10 @@ for (const [i, result] of baseline.entries()) {
   const active = catalog.traits.filter(t => heroes.filter(h => h.traits.includes(t.id)).length >= t.threshold);
   assert.ok(active.length >= 9);
   assert.deepEqual(result.traits, active.map(t => t.id));
+  for (const hero of heroes) {
+    assert.deepEqual(result.memberTraits[hero.id], result.traits.filter(id => hero.traits.includes(id)));
+  }
+  assert.ok(result.traits.every(id => [1, 2, 3, 4].includes(result.tiers[id])));
   assert.ok(i === 0 || result.population > baseline[i - 1].population || result.cost >= baseline[i - 1].cost);
 }
 const emblem = catalog.traits.find(t => t.emblem).id;
@@ -30,6 +34,7 @@ for (const team of custom) {
   assert.ok(team.heroes.includes(919800) && !team.heroes.includes(919115));
   assert.equal(team.assignments.length, 2);
   assert.equal(new Set(team.assignments.map(a => a.hero)).size, 2);
+  for (const { hero, trait } of team.assignments) assert.ok(team.memberTraits[hero].includes(trait));
   for (const { hero, trait } of team.assignments) assert.ok(!byId.get(hero).traits.includes(trait));
 }
 assert.deepEqual(run({ population: 4 }), []);
@@ -52,9 +57,15 @@ const fixed = { required: board, population: 8 };
 const [complete] = run({ ...fixed, ensemble: groups[0] });
 assert.equal(complete.traits.length, 9);
 assert.ok(complete.traits.includes('job_11'));
+assert.equal(complete.tiers.job_11, 1);
+for (const id of board) assert.equal(complete.memberTraits[id].includes('job_11'), groups[0].includes(id));
 assert.deepEqual(new Set(complete.ensemble), new Set(board.slice(0, 3)));
 assert.deepEqual(run({ ...fixed, ensemble: groups[1] }), []);
 assert.deepEqual(run(fixed), []);
+const inactive = run({ required: baseline[0].heroes, population: baseline[0].population,
+  ensemble: baseline[0].heroes.slice(0, 2) })[0];
+assert.ok(!inactive.traits.includes('job_11'));
+assert.ok(Object.values(inactive.memberTraits).every(ids => !ids.includes('job_11')));
 
 // With two locked members the solver can add the third, subject to exclusions.
 const missing = board[2];
@@ -65,6 +76,7 @@ assert.deepEqual(run({ ...partial, excluded: [...partial.excluded, missing] }), 
 
 const five = run({ ...fixed, ensemble: board.slice(0, 5) })[0];
 assert.equal(five.ensemble.length, 5);
+assert.equal(five.tiers.job_11, 3);
 assert.deepEqual(five.traits, complete.traits);
 const sona = idByName.get('娑娜');
 const withSona = { required: [...board, sona], population: 9 };

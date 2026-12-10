@@ -104,7 +104,9 @@ def check_ensemble(page):
     team = page.locator('.team').first
     expect(team.locator('h3')).to_have_text('8 人口')
     expect(team.locator('.team-traits')).to_contain_text('合奏（3）')
-    expect(team.locator('.team-heroes svg')).to_have_count(3)
+    expect(team.locator('.team-heroes [data-trait="job_11"]')).to_have_count(3)
+    team.locator('.team-heroes button', has_text='塔里克').click()
+    expect(team.locator('.member-detail')).to_contain_text('合奏')
     opener.click()
     options.nth(1).click()
     page.keyboard.press('Escape')
@@ -118,7 +120,7 @@ def check_ensemble(page):
     page.locator('#ensemble-clear').click()
     expect(opener).to_contain_text('未选择')
     expect(team.locator('h3')).to_have_text('9 人口')
-    expect(team.locator('.team-heroes svg')).to_have_count(0)
+    expect(team.locator('.team-heroes [data-trait="job_11"]')).to_have_count(0)
     opener.click()
     options.first.click()
     page.locator('#ensemble-apply').click()
@@ -138,7 +140,7 @@ def check_solver(page):
     assert icons.count() >= 9
     for entry in icons.all():
         glyph = entry.locator('use')
-        name = entry.locator('span').text_content()
+        name = entry.locator('span').last.text_content()
         assert glyph.get_attribute('href').endswith('#' + ids_by_name[name])
     page.locator('#themeToggle').click()
     expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
@@ -161,6 +163,7 @@ def check_solver(page):
     # Require Rakan so the normally filtered seven-cost frame appears in a real result.
     page.locator('[data-hero="919497"]').click()
     expect(page.locator('.team-heroes [data-cost="7"]').first).to_be_visible()
+    expect(page.locator('.team-heroes [data-cost="7"] .unlock-mark').first).to_be_visible()
     for cost, paint in check_frames(page.locator('.team-heroes .cost-frame')).items():
         assert paint == palette[cost]
     assert check_frames(frames) == palette

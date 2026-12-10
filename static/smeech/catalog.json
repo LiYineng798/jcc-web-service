@@ -1009,163 +1009,308 @@
   {
    "id": "race_4",
    "name": "国风",
-   "threshold": 2
+   "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 3
+   }
   },
   {
    "id": "race_5",
    "name": "爵士乐",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 3
+   },
    "emblem": 33065
   },
   {
    "id": "race_6",
    "name": "高能流行",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 2,
+    "5": 3
+   },
    "emblem": 33076
   },
   {
    "id": "race_7",
    "name": "酷炫节拍",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 3,
+    "4": 3
+   },
    "emblem": 33060
   },
   {
    "id": "race_8",
    "name": "古典乐",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33069
   },
   {
    "id": "race_9",
    "name": "离子火花",
    "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "5": 2,
+    "7": 2,
+    "10": 4
+   },
    "emblem": 33061
   },
   {
    "id": "race_10",
    "name": "海之歌",
    "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "5": 2,
+    "7": 3
+   },
    "emblem": 33063
   },
   {
    "id": "race_11",
    "name": "真实伤害",
    "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "5": 2
+   },
    "emblem": 33066
   },
   {
    "id": "race_12",
    "name": "心之钢",
    "threshold": 1,
+   "tiers": {
+    "1": 1,
+    "3": 2,
+    "5": 2,
+    "7": 2
+   },
    "emblem": 33057
   },
   {
    "id": "race_13",
    "name": "五杀乐队",
    "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "5": 2,
+    "7": 3
+   },
    "emblem": 33064
   },
   {
    "id": "race_14",
    "name": "摇滚恶魔",
    "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "4": 2,
+    "5": 2,
+    "7": 3
+   },
    "emblem": 33062
   },
   {
    "id": "race_15",
    "name": "K/DA",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 1,
+    "4": 2,
+    "5": 2,
+    "7": 3,
+    "8": 3,
+    "11": 4
+   },
    "emblem": 33056
   },
   {
    "id": "race_2",
    "name": "电子舞曲",
-   "threshold": 2
+   "threshold": 2,
+   "tiers": {
+    "2": 3
+   }
   },
   {
    "id": "race_3",
    "name": "R&B",
-   "threshold": 1
+   "threshold": 1,
+   "tiers": {
+    "1": 1,
+    "2": 3
+   }
   },
   {
    "id": "job_1",
    "name": "经纪人",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 3
+   },
    "emblem": 33072
   },
   {
    "id": "job_2",
    "name": "花式射手",
-   "threshold": 2
+   "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 3
+   }
   },
   {
    "id": "job_3",
    "name": "编舞师",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 2,
+    "5": 3
+   },
    "emblem": 33070
   },
   {
    "id": "job_4",
    "name": "非主流",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 2,
+    "5": 3
+   },
    "emblem": 33068
   },
   {
    "id": "job_5",
    "name": "音乐制作人",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 3
+   },
    "emblem": 33074
   },
   {
    "id": "job_6",
    "name": "安可",
-   "threshold": 2
+   "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 3
+   }
   },
   {
    "id": "job_7",
    "name": "护卫",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33059
   },
   {
    "id": "job_8",
    "name": "舞者",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33073
   },
   {
    "id": "job_9",
    "name": "法师",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33058
   },
   {
    "id": "job_10",
    "name": "主唱",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33075
   },
   {
    "id": "job_11",
    "name": "合奏",
-   "threshold": 3
+   "threshold": 3,
+   "tiers": {
+    "3": 1,
+    "5": 3
+   }
   },
   {
    "id": "job_12",
    "name": "迅击鼓手",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 3,
+    "5": 3
+   },
    "emblem": 33067
   },
   {
    "id": "job_13",
    "name": "主宰",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "4": 2,
+    "6": 3
+   },
    "emblem": 33071
   },
   {
    "id": "job_14",
    "name": "天才",
    "threshold": 2,
+   "tiers": {
+    "2": 1,
+    "3": 2,
+    "4": 2,
+    "5": 3
+   },
    "emblem": 33077
   }
  ]

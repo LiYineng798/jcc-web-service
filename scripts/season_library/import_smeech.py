@@ -41,12 +41,18 @@ def build(har, target):
             levels = row.get('level2') or row['level']
             if not levels or (len(levels) == 1 and levels[0]['level'] <= 1):
                 continue
-            threshold = levels[0]['level']
-            if row['key'] == 'DA_KDA19':
-                threshold = (threshold + 1) // 2  # The reference assumes two-star K/DA units.
+            tiers = {}
+            for level in levels:
+                count = level['level']
+                if row['key'] == 'DA_KDA19':
+                    count = (count + 1) // 2  # The solver assumes two-star K/DA units.
+                # Repeated counts include conditional prismatic tiers and True Damage's B side.
+                # Only the first tier at that count is guaranteed by the default board.
+                tiers.setdefault(count, level['levelStyle'])
             trait_id = f"{category}_{int(row[category + 'Id'])}"
             symbol_ids[row['key']] = trait_id
-            traits.append(dict(id=trait_id, name=row['name'], threshold=threshold))
+            name = '酷炫节拍' if row['name'] == '大触打击乐' else row['name']
+            traits.append(dict(id=trait_id, name=name, threshold=min(tiers), tiers=tiers))
     by_id = {t['id']: t for t in traits}
     for item in data['equips19']:
         trait = by_id.get(item.get('traitId'))

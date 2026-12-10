@@ -56,9 +56,7 @@ function solve(catalog, options, assignEmblems) {
       if (slots.length === RESULT_LIMIT && state.cost >= slots.at(-1).cost) return;
       const assignments = assignEmblems(state.team, emblems);
       if (assignments) {
-        slots.push({ heroes: state.team.map(h => h.id), population: state.population, cost: state.cost,
-          ensemble: state.team.filter(h => h.traits[ENSEMBLE]).map(h => h.id),
-          traits: catalog.traits.filter((t, i) => state.counts[i] >= thresholds[i]).map(t => t.id), assignments });
+        slots.push({ ...state, assignments });
         slots.sort((a, b) => a.cost - b.cost);
         if (slots.length > RESULT_LIMIT) slots.pop();
         return;
@@ -86,7 +84,24 @@ function solve(catalog, options, assignEmblems) {
     }
     partial[n] = [];
   }
-  return results;
+  return results.map(({ team, population, cost, counts, assignments }) => {
+    const active = catalog.traits.filter((t, i) => counts[i] >= thresholds[i]);
+    const tiers = {};
+    for (const trait of active) {
+      const count = counts[indexes.get(trait.id)];
+      for (const [minimum, style] of Object.entries(trait.tiers)) {
+        if (count >= Number(minimum)) tiers[trait.id] = style;
+      }
+    }
+    const memberTraits = {};
+    for (const hero of team) {
+      const carried = assignments.filter(a => a.hero === hero.id).map(a => a.trait);
+      memberTraits[hero.id] = active.filter(t => hero.traits[t.id] || carried.includes(t.id)).map(t => t.id);
+    }
+    return { heroes: team.map(h => h.id), population, cost, assignments, tiers, memberTraits,
+      ensemble: team.filter(h => h.traits[ENSEMBLE]).map(h => h.id),
+      traits: active.map(t => t.id) };
+  });
 }
 
 if (typeof module !== 'undefined' && module.exports) {

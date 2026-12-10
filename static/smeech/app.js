@@ -8,6 +8,7 @@
   const ensembleOptions = find('ensemble-options');
   const ensembleFilters = new Set();
   const ensembleTrait = 'job_11';
+  const simulatorUI = '../tools/lineup-simulator/ui/';
   let combinations = [], ensemble = null;
   let mode = 'required', catalog, heroes, traits, worker, timer;
   const catalogUrl = new URL(root.dataset.catalog, location.href);
@@ -45,7 +46,11 @@
     frame.append(img);
     return frame;
   }
-  function traitIcon(id) {
+  function traitBadge(id, tier) {
+    const badge = tag('span', null, 'member-badge');
+    badge.dataset.trait = id;
+    badge.title = traits.get(id).name;
+    badge.append(picture(simulatorUI + tier + '.svg'));
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('aria-hidden', 'true');
     const use = document.createElementNS(icon.namespaceURI, 'use');
@@ -53,7 +58,8 @@
     use.setAttribute('width', '100%');
     use.setAttribute('height', '100%');
     icon.append(use);
-    return icon;
+    badge.append(icon);
+    return badge;
   }
   function renderResults(results) {
     find('result-count').textContent = results.length ? results.length + ' 套' : '';
@@ -63,16 +69,38 @@
       const head = tag('header');
       head.append(tag('h3', result.population + ' 人口'), tag('span', result.cost + ' 金币'));
       const lineup = tag('ul', null, 'team-heroes');
+      const detail = tag('p', '', 'member-detail');
+      detail.setAttribute('role', 'status');
       for (const id of result.heroes) {
         const hero = heroes.get(id);
         const member = tag('li');
-        const portrait = heroPortrait(hero);
-        if (ensemble && result.ensemble.includes(id)) {
-          portrait.append(traitIcon(ensembleTrait));
-          portrait.title += ' · 合奏';
-          portrait.querySelector('img').alt += '，合奏成员';
+        const badges = tag('span', null, 'member-badges');
+        const names = [];
+        for (const trait of result.memberTraits[id]) {
+          const badge = traitBadge(trait, result.tiers[trait]);
+          if (result.assignments.some(a => a.hero === id && a.trait === trait)) badge.title += '（纹章）';
+          names.push(badge.title);
+          badges.append(badge);
         }
-        member.append(portrait, tag('span', hero.name));
+        const portrait = heroPortrait(hero);
+        if (hero.unlock) {
+          const mark = picture(simulatorUI + 'unlock.png');
+          mark.className = 'unlock-mark';
+          mark.alt = mark.title = '解锁弈子';
+          portrait.append(mark);
+        }
+        const description = [hero.name, ...(hero.unlock ? ['解锁弈子'] : []),
+          names.join('、') || '无已激活羁绊'].join(' · ');
+        portrait.title = hero.cost + ' 费 · ' + description;
+        const button = action(description, '', () => {
+          const show = button.getAttribute('aria-pressed') !== 'true';
+          lineup.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+          button.setAttribute('aria-pressed', show);
+          detail.textContent = show ? description : '';
+        });
+        button.setAttribute('aria-pressed', 'false');
+        button.append(badges, portrait, tag('span', hero.name));
+        member.append(button);
         lineup.append(member);
       }
       const groups = tag('details', null, 'team-traits');
@@ -82,11 +110,11 @@
       for (const id of result.traits) {
         const item = tag('li');
         const count = id === ensembleTrait ? '（' + result.ensemble.length + '）' : '';
-        item.append(traitIcon(id), tag('span', traits.get(id).name + count));
+        item.append(traitBadge(id, result.tiers[id]), tag('span', traits.get(id).name + count));
         list.append(item);
       }
       groups.append(list);
-      row.append(head, lineup, groups);
+      row.append(head, lineup, detail, groups);
       if (result.assignments.length) {
         const carriers = result.assignments.map(a => heroes.get(a.hero).name + ' · ' + traits.get(a.trait).name + '纹章');
         row.append(tag('p', carriers.join(' / '), 'carriers'));
