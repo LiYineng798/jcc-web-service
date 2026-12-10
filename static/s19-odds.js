@@ -141,7 +141,7 @@
     const above = top + height <= rect.top;
     const below = top >= rect.bottom;
     tip.dataset.edge = above ? 'bottom' : below ? 'top' : '';
-    tip.style.setProperty('--pointer', clamp(center - left, width) + 'px');
+    tip.style.setProperty('--pointer', clamp(center - left - tip.clientLeft, tip.clientWidth) + 'px');
   }
 
   document.addEventListener('pointerover', event => {
