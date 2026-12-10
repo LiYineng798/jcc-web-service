@@ -53,12 +53,19 @@
           <h2 id="ensemble-title">选择本局合奏</h2>
           <button type="button" id="ensemble-close" aria-label="关闭" autofocus>×</button>
         </header>
-        <input type="search" id="ensemble-search" aria-label="搜索合奏弈子" placeholder="搜索弈子名称">
-        <p>合奏成员上场满 3 人计 1 个羁绊。要锁定上场的弈子，请在「选择弈子」中设为必选。</p>
-        <div id="ensemble-options" role="radiogroup" aria-label="合奏组合"></div>
-        <p id="ensemble-empty" role="status" hidden>未找到匹配的组合</p>
+        <div class="ensemble-tools">
+          <button type="button" id="ensemble-jump" aria-controls="ensemble-options"></button>
+          <button type="button" id="ensemble-reset">重置筛选</button>
+        </div>
+        <div id="ensemble-scroll">
+          <p>点选本局合奏弈子，只显示同时包含他们的组合。再次点击可取消。</p>
+          <div id="ensemble-filters"></div>
+          <h3 id="ensemble-matches" tabindex="-1">匹配组合</h3>
+          <div id="ensemble-options" role="radiogroup" aria-labelledby="ensemble-matches"></div>
+        </div>
         <footer>
-          <button type="button" id="ensemble-clear">清除选择</button>
+          <button type="button" id="ensemble-clear">清除合奏</button>
+          <span id="ensemble-current" role="status"></span>
           <button type="button" id="ensemble-apply">确认并计算</button>
         </footer>
       </dialog>

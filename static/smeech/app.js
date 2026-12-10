@@ -6,7 +6,7 @@
   const emblems = [];
   const dialog = find('ensemble-dialog');
   const ensembleOptions = find('ensemble-options');
-  const ensembleSearch = find('ensemble-search');
+  const ensembleFilters = new Set();
   const ensembleTrait = 'job_11';
   let combinations = [], ensemble = null;
   let mode = 'required', catalog, heroes, traits, worker, timer;
@@ -144,16 +144,57 @@
       }
     }
   }
-  function filterCombinations() {
-    const query = ensembleSearch.value.trim().toLowerCase();
-    let visible = 0;
-    for (const option of ensembleOptions.children) {
-      option.hidden = !option.dataset.search.includes(query);
-      if (!option.hidden) visible++;
+  function buildEnsembleFilters() {
+    const members = new Set(combinations.flatMap(group => group.members));
+    const byCost = new Map();
+    for (const hero of members) {
+      if (!byCost.has(hero.cost)) byCost.set(hero.cost, []);
+      byCost.get(hero.cost).push(hero);
     }
-    find('ensemble-empty').hidden = visible > 0;
-    find('ensemble-apply').disabled = !ensembleOptions.querySelector('label:not([hidden]) input:checked');
-    ensembleOptions.scrollTop = 0;
+    for (const [cost, units] of [...byCost].sort(([a], [b]) => a - b)) {
+      const row = tag('div', null, 'ensemble-cost');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', cost + ' 费');
+      row.append(tag('strong', cost + '费'));
+      const grid = tag('div');
+      for (const hero of units.sort((a, b) => a.id - b.id)) {
+        const button = action(hero.name, '', () => {
+          if (!ensembleFilters.delete(hero.id)) ensembleFilters.add(hero.id);
+          filterCombinations();
+        });
+        button.dataset.hero = hero.id;
+        button.append(heroPortrait(hero), tag('span', hero.name));
+        grid.append(button);
+      }
+      row.append(grid);
+      find('ensemble-filters').append(row);
+    }
+  }
+  function updateConfirmation() {
+    const selected = ensembleOptions.querySelector('input:checked');
+    find('ensemble-current').textContent = selected ? selected.value : '';
+    find('ensemble-apply').disabled = !selected;
+  }
+  function filterCombinations() {
+    const selected = [...ensembleFilters];
+    const matching = combinations.filter(group => selected.every(id =>
+      group.members.some(hero => hero.id === id)));
+    const available = new Set(matching.flatMap(group => group.members.map(hero => hero.id)));
+    for (const button of find('ensemble-filters').querySelectorAll('button')) {
+      const id = Number(button.dataset.hero);
+      button.setAttribute('aria-pressed', ensembleFilters.has(id));
+      button.disabled = !available.has(id);
+    }
+    const labels = new Set(matching.map(group => group.label));
+    const choice = matching.length === 1 ? matching[0] : selected.length ? null : ensemble;
+    for (const option of ensembleOptions.children) {
+      const radio = option.querySelector('input');
+      option.hidden = !labels.has(radio.value);
+      radio.checked = radio.value === choice?.label;
+    }
+    find('ensemble-jump').textContent = '查看匹配组合（' + matching.length + '）↓';
+    find('ensemble-reset').disabled = !selected.length;
+    updateConfirmation();
   }
   function openEnsemble() {
     const ranked = combinations.map(group => ({
@@ -162,13 +203,11 @@
     ensembleOptions.replaceChildren();
     for (const { group, matches } of ranked) {
       const option = tag('label');
-      option.dataset.search = group.members.map(hero => hero.name).join(' ').toLowerCase();
       const heading = tag('span', null, 'ensemble-heading');
       const radio = tag('input');
       radio.type = 'radio';
       radio.name = 'ensemble';
       radio.value = group.label;
-      radio.checked = group === ensemble;
       heading.append(radio, group.label);
       if (matches) heading.append(tag('small', '命中 ' + matches + ' 张必选'));
       const portraits = tag('span', null, 'ensemble-members');
@@ -180,10 +219,10 @@
       option.append(heading, portraits);
       ensembleOptions.append(option);
     }
-    ensembleSearch.value = '';
+    ensembleFilters.clear();
     filterCombinations();
     dialog.showModal();
-    ensembleOptions.querySelector('input:checked')?.closest('label').scrollIntoView({ block: 'nearest' });
+    find('ensemble-scroll').scrollTop = 0;
   }
   function applyEnsemble(group) {
     displayEnsemble(group);
@@ -192,8 +231,17 @@
   }
   find('ensemble-open').addEventListener('click', openEnsemble);
   find('ensemble-close').addEventListener('click', () => dialog.close());
-  ensembleSearch.addEventListener('input', filterCombinations);
-  ensembleOptions.addEventListener('change', () => { find('ensemble-apply').disabled = false; });
+  find('ensemble-reset').addEventListener('click', () => {
+    ensembleFilters.clear();
+    filterCombinations();
+    find('ensemble-scroll').scrollTop = 0;
+  });
+  find('ensemble-jump').addEventListener('click', () => {
+    const heading = find('ensemble-matches');
+    heading.focus();
+    heading.scrollIntoView({ block: 'start' });
+  });
+  ensembleOptions.addEventListener('change', updateConfirmation);
   find('ensemble-clear').addEventListener('click', () => applyEnsemble(null));
   find('ensemble-apply').addEventListener('click', () => {
     const selected = ensembleOptions.querySelector('input:checked');
@@ -298,6 +346,7 @@
         members: entries.map(([name]) => byName.get(name)),
       }));
       if (combinations.length && combinations.every(group => group.members.every(Boolean))) {
+        buildEnsembleFilters();
         find('ensemble-open').disabled = false;
       } else {
         find('ensemble-label').textContent = '组合资料暂不可用';
