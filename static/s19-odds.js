@@ -109,11 +109,13 @@
     const anchor = target.querySelector('img')?.getBoundingClientRect();
     const center = anchor?.width ? anchor.left + anchor.width / 2 : rect.left + rect.width / 2;
     const gap = 10;
-    const width = tip.offsetWidth;
+    // Place in viewport pixels, converting only the inner scroll limit and pointer back to card units.
+    const scale = Number(getComputedStyle(tip).getPropertyValue('--card-scale'));
+    const width = tip.getBoundingClientRect().width;
     // Keep the trigger reachable when a tall card has no room to either side.
     const fitsBeside = Math.max(rect.left, innerWidth - rect.right) >= width + gap + 12;
     const available = Math.max(rect.top, innerHeight - rect.bottom) - gap - 14;
-    content.style.maxHeight = fitsBeside ? '' : 'min(var(--card-height), ' + Math.max(96, available) + 'px)';
+    content.style.maxHeight = fitsBeside ? '' : 'min(var(--card-height), ' + Math.max(96, available) / scale + 'px)';
     const height = tip.getBoundingClientRect().height;
     const clamp = (n, max) => Math.max(12, Math.min(n, max - 12));
     let left = rect.right + gap;
@@ -141,7 +143,7 @@
     const above = top + height <= rect.top;
     const below = top >= rect.bottom;
     tip.dataset.edge = above ? 'bottom' : below ? 'top' : '';
-    tip.style.setProperty('--pointer', clamp(center - left - tip.clientLeft, tip.clientWidth) + 'px');
+    tip.style.setProperty('--pointer', clamp((center - left) / scale - tip.clientLeft, tip.clientWidth) + 'px');
   }
 
   document.addEventListener('pointerover', event => {

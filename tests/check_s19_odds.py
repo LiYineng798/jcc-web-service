@@ -74,9 +74,17 @@ def check(page, mobile):
     tip.locator('img').evaluate_all('images => Promise.all(images.map(img => img.decode()))')
     assert tip.locator('.splash').evaluate("""img => {
         const rect = img.getBoundingClientRect();
-        return Math.abs(rect.width - img.parentElement.clientWidth) < 1 &&
-            Math.abs(rect.height - img.parentElement.clientHeight) < 1 &&
+        return Math.abs(img.offsetWidth - img.parentElement.clientWidth) < 1 &&
+            Math.abs(img.offsetHeight - img.parentElement.clientHeight) < 1 &&
             Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1;
+    }""")
+    # Artwork and skill icons must shrink by the same factor as the whole card.
+    assert tip.evaluate("""card => {
+        const scale = card.getBoundingClientRect().width / card.offsetWidth;
+        return scale < 1 && ['.splash', 'h4 > img'].every(selector => {
+            const img = card.querySelector(selector);
+            return Math.abs(img.getBoundingClientRect().width - img.offsetWidth * scale) < 1;
+        });
     }""")
     bounds = tip.bounding_box()
     assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= page.viewport_size['width']
