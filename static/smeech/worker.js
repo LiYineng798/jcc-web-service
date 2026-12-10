@@ -87,8 +87,10 @@ function solve(catalog, options, assignEmblems) {
   return results.map(({ team, population, cost, counts, assignments }) => {
     const active = catalog.traits.filter((t, i) => counts[i] >= thresholds[i]);
     const tiers = {};
+    const traitCounts = {};
     for (const trait of active) {
       const count = counts[indexes.get(trait.id)];
+      traitCounts[trait.id] = count;
       for (const [minimum, style] of Object.entries(trait.tiers)) {
         if (count >= Number(minimum)) tiers[trait.id] = style;
       }
@@ -98,7 +100,7 @@ function solve(catalog, options, assignEmblems) {
       const carried = assignments.filter(a => a.hero === hero.id).map(a => a.trait);
       memberTraits[hero.id] = active.filter(t => hero.traits[t.id] || carried.includes(t.id)).map(t => t.id);
     }
-    return { heroes: team.map(h => h.id), population, cost, assignments, tiers, memberTraits,
+    return { heroes: team.map(h => h.id), population, cost, assignments, tiers, traitCounts, memberTraits,
       ensemble: team.filter(h => h.traits[ENSEMBLE]).map(h => h.id),
       traits: active.map(t => t.id) };
   });

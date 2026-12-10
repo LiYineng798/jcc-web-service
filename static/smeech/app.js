@@ -7,7 +7,6 @@
   const dialog = find('ensemble-dialog');
   const ensembleOptions = find('ensemble-options');
   const ensembleFilters = new Set();
-  const ensembleTrait = 'job_11';
   const simulatorUI = '../tools/lineup-simulator/ui/';
   let combinations = [], ensemble = null;
   let mode = 'required', catalog, heroes, traits, worker, timer;
@@ -135,8 +134,8 @@
       const list = tag('ul');
       for (const id of result.traits) {
         const item = tag('li');
-        const count = id === ensembleTrait ? '（' + result.ensemble.length + '）' : '';
-        item.append(traitBadge(id, result.tiers[id]), tag('span', traits.get(id).name + count));
+        const label = traits.get(id).name + '（' + result.traitCounts[id] + '）';
+        item.append(traitBadge(id, result.tiers[id]), tag('span', label));
         list.append(item);
       }
       groups.append(list);

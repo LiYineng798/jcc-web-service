@@ -35,6 +35,10 @@ for (const team of custom) {
   assert.equal(team.assignments.length, 2);
   assert.equal(new Set(team.assignments.map(a => a.hero)).size, 2);
   for (const { hero, trait } of team.assignments) assert.ok(team.memberTraits[hero].includes(trait));
+  for (const id of team.traits) {
+    const contributors = Object.values(team.memberTraits).filter(ids => ids.includes(id));
+    assert.equal(team.traitCounts[id], contributors.length);
+  }
   for (const { hero, trait } of team.assignments) assert.ok(!byId.get(hero).traits.includes(trait));
 }
 assert.deepEqual(run({ population: 4 }), []);
@@ -58,6 +62,7 @@ const [complete] = run({ ...fixed, ensemble: groups[0] });
 assert.equal(complete.traits.length, 9);
 assert.ok(complete.traits.includes('job_11'));
 assert.equal(complete.tiers.job_11, 1);
+assert.equal(complete.traitCounts.job_11, 3);
 for (const id of board) assert.equal(complete.memberTraits[id].includes('job_11'), groups[0].includes(id));
 assert.deepEqual(new Set(complete.ensemble), new Set(board.slice(0, 3)));
 assert.deepEqual(run({ ...fixed, ensemble: groups[1] }), []);
@@ -77,6 +82,7 @@ assert.deepEqual(run({ ...partial, excluded: [...partial.excluded, missing] }), 
 const five = run({ ...fixed, ensemble: board.slice(0, 5) })[0];
 assert.equal(five.ensemble.length, 5);
 assert.equal(five.tiers.job_11, 3);
+assert.equal(five.traitCounts.job_11, 5);
 assert.deepEqual(five.traits, complete.traits);
 const sona = idByName.get('娑娜');
 const withSona = { required: [...board, sona], population: 9 };

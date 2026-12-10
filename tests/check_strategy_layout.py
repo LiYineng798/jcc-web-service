@@ -146,8 +146,10 @@ def check_solver(page):
     assert icons.count() >= 9
     for entry in icons.all():
         glyph = entry.locator('use')
-        name = entry.locator('span').last.text_content()
+        name, count = entry.locator('span').last.text_content().split('（')
         assert glyph.get_attribute('href').endswith('#' + ids_by_name[name])
+        contributors = page.locator('.team').first.locator(f'.team-heroes [data-trait="{ids_by_name[name]}"]')
+        assert count == f'{contributors.count()}）'
     page.locator('#themeToggle').click()
     expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
     page.wait_for_function("""() => [...document.querySelectorAll('.team-traits[open] use')]
