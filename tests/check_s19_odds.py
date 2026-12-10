@@ -72,6 +72,12 @@ def check(page, mobile):
     expect(hero.locator('.unlock-icon')).to_have_count(0)
     expect(tip.locator('.splash')).to_be_visible()
     tip.locator('img').evaluate_all('images => Promise.all(images.map(img => img.decode()))')
+    assert tip.locator('.splash').evaluate("""img => {
+        const rect = img.getBoundingClientRect();
+        return Math.abs(rect.width - img.parentElement.clientWidth) < 1 &&
+            Math.abs(rect.height - img.parentElement.clientHeight) < 1 &&
+            Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1;
+    }""")
     bounds = tip.bounding_box()
     assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= page.viewport_size['width']
     if mobile:

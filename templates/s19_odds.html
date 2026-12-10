@@ -202,7 +202,7 @@
       <template data-card="{{ name }}">
         {% if card.portrait %}
         <div class="champion-cover" data-cost="{{ card.cost }}">
-          <img class="splash" src="{{ static_v('s19-odds/art/' ~ card.portrait ~ '.webp') }}" alt="">
+          <img class="splash" width="640" height="380" src="{{ static_v('s19-odds/art/' ~ card.portrait ~ '.webp') }}" alt="">
           <strong>{{ name }}</strong>
           <div class="role">{{ card.role }}
             <span class="range" aria-label="攻击距离 {{ card.reach }}">

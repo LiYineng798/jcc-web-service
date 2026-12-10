@@ -124,9 +124,9 @@
 #odds-detail [data-quality="aoen"] header > img { outline: 2px solid #c96037; outline-offset: -2px; }
 #odds-detail .recipe { display: flex; align-items: center; gap: 7px; margin-top: 3px; color: #adb1ba; line-height: 1; }
 #odds-detail .recipe img { border-radius: 3px; }
-#odds-detail .champion-cover { position: relative; isolation: isolate; aspect-ratio: 1.86; border: 2px solid var(--cost); border-radius: 7px 7px 0 0; overflow: hidden; color: white; text-shadow: 0 1px 4px #000, 0 0 9px #000; }
-#odds-detail .splash, #odds-detail .champion-cover::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; border-radius: 0; object-fit: cover; }
-#odds-detail .champion-cover::after { content: ""; z-index: -1; background: linear-gradient(90deg,#05080d80,transparent 66%),linear-gradient(#05080d75,transparent 38%,transparent 60%,#05080d88); }
+#odds-detail .champion-cover { position: relative; isolation: isolate; border: 2px solid var(--cost); border-radius: 7px 7px 0 0; overflow: hidden; color: white; text-shadow: 0 1px 4px #000, 0 0 9px #000; }
+#odds-detail .champion-cover .splash { display: block; position: relative; width: 100%; height: auto; z-index: -2; border-radius: 0; }
+#odds-detail .champion-cover::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#05080d80,transparent 66%),linear-gradient(#05080d75,transparent 38%,transparent 60%,#05080d88); }
 #odds-detail .champion-cover strong { position: absolute; top: 8px; left: 10px; font-size: 18px; }
 #odds-detail .role { position: absolute; top: 8px; right: 10px; font-size: 12px; }
 #odds-detail .range { display: flex; gap: 3px; justify-content: end; margin-top: 4px; }
