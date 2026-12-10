@@ -105,6 +105,12 @@ def check_ensemble(page):
     expect(team.locator('h3')).to_have_text('8 人口')
     expect(team.locator('.team-traits')).to_contain_text('合奏（3）')
     expect(team.locator('.team-heroes [data-trait="job_11"]')).to_have_count(3)
+    if page.evaluate("matchMedia('(hover: hover)').matches"):
+        badge = team.locator('.team-heroes [data-trait="job_11"]').first
+        badge.hover()
+        expect(page.locator('.smeech-tooltip')).to_have_text('合奏', timeout=300)
+        page.keyboard.press('Escape')
+        expect(page.locator('.smeech-tooltip')).to_have_count(0)
     team.locator('.team-heroes button', has_text='塔里克').click()
     expect(team.locator('.member-detail')).to_contain_text('合奏')
     opener.click()

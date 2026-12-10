@@ -37,10 +37,35 @@
     img.loading = 'lazy';
     return img;
   }
+  const tooltip = tag('span', null, 'smeech-tooltip');
+  tooltip.setAttribute('aria-hidden', 'true');
+  function hideTooltip() {
+    tooltip.remove();
+  }
+  root.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch') return;
+    const target = event.target.closest('[data-tip]');
+    if (!target) return hideTooltip();
+    tooltip.textContent = target.dataset.tip;
+    (dialog.open ? dialog : root).append(tooltip);
+    const anchor = target.getBoundingClientRect();
+    const { width, height } = tooltip.getBoundingClientRect();
+    const left = anchor.left + (anchor.width - width) / 2;
+    tooltip.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8)) + 'px';
+    tooltip.style.top = (anchor.top >= height + 12 ? anchor.top - height - 6 : anchor.bottom + 6) + 'px';
+  });
+  root.addEventListener('pointerleave', hideTooltip);
+  root.addEventListener('click', hideTooltip);
+  dialog.addEventListener('pointerleave', hideTooltip);
+  dialog.addEventListener('close', hideTooltip);
+  document.addEventListener('scroll', hideTooltip, true);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTooltip(); });
+  window.addEventListener('resize', hideTooltip);
+
   function heroPortrait(hero) {
     const frame = tag('span', null, 'cost-frame');
     frame.dataset.cost = hero.cost;
-    frame.title = hero.name + ' · ' + hero.cost + ' 费';
+    frame.dataset.tip = hero.name + ' · ' + hero.cost + ' 费';
     const img = picture('heroes/' + hero.id + '.webp');
     img.alt = hero.cost + ' 费';
     frame.append(img);
@@ -49,7 +74,7 @@
   function traitBadge(id, tier) {
     const badge = tag('span', null, 'member-badge');
     badge.dataset.trait = id;
-    badge.title = traits.get(id).name;
+    badge.dataset.tip = traits.get(id).name;
     badge.append(picture(simulatorUI + tier + '.svg'));
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('aria-hidden', 'true');
@@ -78,20 +103,20 @@
         const names = [];
         for (const trait of result.memberTraits[id]) {
           const badge = traitBadge(trait, result.tiers[trait]);
-          if (result.assignments.some(a => a.hero === id && a.trait === trait)) badge.title += '（纹章）';
-          names.push(badge.title);
+          if (result.assignments.some(a => a.hero === id && a.trait === trait)) badge.dataset.tip += '（纹章）';
+          names.push(badge.dataset.tip);
           badges.append(badge);
         }
         const portrait = heroPortrait(hero);
         if (hero.unlock) {
           const mark = picture(simulatorUI + 'unlock.png');
           mark.className = 'unlock-mark';
-          mark.alt = mark.title = '解锁弈子';
+          mark.alt = mark.dataset.tip = '解锁弈子';
           portrait.append(mark);
         }
         const description = [hero.name, ...(hero.unlock ? ['解锁弈子'] : []),
           names.join('、') || '无已激活羁绊'].join(' · ');
-        portrait.title = hero.cost + ' 费 · ' + description;
+        delete portrait.dataset.tip;
         const button = action(description, '', () => {
           const show = button.getAttribute('aria-pressed') !== 'true';
           lineup.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
@@ -99,6 +124,7 @@
           detail.textContent = show ? description : '';
         });
         button.setAttribute('aria-pressed', 'false');
+        button.dataset.tip = hero.cost + ' 费 · ' + description;
         button.append(badges, portrait, tag('span', hero.name));
         member.append(button);
         lineup.append(member);
@@ -125,6 +151,7 @@
   }
 
   function calculate() {
+    hideTooltip();
     clearTimeout(timer);
     if (worker) worker.terminate();
     worker = null;
