@@ -32,11 +32,15 @@
             <input type="search" id="hero-search" aria-label="搜索弈子或羁绊" placeholder="搜索弈子或羁绊">
             <div class="hero-options" id="hero-options"></div>
           </details>
+          <button type="button" id="ensemble-open" aria-haspopup="dialog" aria-controls="ensemble-dialog" disabled>
+            <span id="ensemble-label">未选择</span>本局合奏
+            <span id="ensemble-preview"></span>
+          </button>
           <details class="picker"><summary>已有纹章 <span id="emblem-count">无</span></summary>
             <div id="emblem-options"></div>
           </details>
           <div id="selection" aria-label="已选条件"></div>
-          <details class="rules"><summary>计算口径</summary><p>使用基础羁绊，K/DA 按二星估算。史密奇本人和客串效果不计入，纳什男爵占 2 人口。必选弈子优先于费用和解锁卡筛选。</p><p>最多推荐 6 套，优先低人口，同人口优先低费用。采用有限搜索。</p></details>
+          <details class="rules"><summary>计算口径</summary><p>选择本局合奏后，组合成员额外拥有合奏。与自带合奏的娑娜合计上场至少 3 人时，计为 1 个羁绊。</p><p>其余使用基础羁绊，K/DA 按二星估算。史密奇本人和客串效果不计入，纳什男爵占 2 人口。必选弈子优先于费用和解锁卡筛选。</p><p>最多推荐 6 套，优先低人口，同人口优先低费用。采用有限搜索。</p></details>
         </form>
         <section class="strategy-column recommendations" aria-labelledby="result-title">
           <header class="section-heading"><h2 id="result-title">解锁方案</h2><span id="result-count" role="status"></span></header>
@@ -44,6 +48,21 @@
           <button type="button" id="retry" hidden>重新加载</button>
         </section>
       </div>
+      <dialog id="ensemble-dialog" class="strategy-card" aria-labelledby="ensemble-title">
+        <header class="section-heading">
+          <h2 id="ensemble-title">选择本局合奏</h2>
+          <button type="button" id="ensemble-close" aria-label="关闭" autofocus>×</button>
+        </header>
+        <input type="search" id="ensemble-search" aria-label="搜索合奏弈子" placeholder="搜索弈子名称">
+        <p>合奏成员上场满 3 人计 1 个羁绊。要锁定上场的弈子，请在「选择弈子」中设为必选。</p>
+        <div id="ensemble-options" role="radiogroup" aria-label="合奏组合"></div>
+        <p id="ensemble-empty" role="status" hidden>未找到匹配的组合</p>
+        <footer>
+          <button type="button" id="ensemble-clear">清除选择</button>
+          <button type="button" id="ensemble-apply">确认并计算</button>
+        </footer>
+      </dialog>
+      <script type="application/json" id="ensemble-data">{{ ensemble_rows|tojson }}</script>
     </main>
   </div>
 </body>

@@ -2,16 +2,22 @@
 const GOAL = 9;
 const RESULT_LIMIT = 6;
 const BEAM_WIDTH = 1400;
+const ENSEMBLE = 'job_11';
 
 function solve(catalog, options, assignEmblems) {
   const { population, required, excluded, excludedCosts, excludeUnlocks, emblems } = options;
   const thresholds = catalog.traits.map(t => t.threshold);
   const indexes = new Map(catalog.traits.map((t, i) => [t.id, i]));
-  const pool = catalog.heroes.map(hero => ({
-    ...hero,
-    indexes: hero.traits.map(id => indexes.get(id)),
-    traits: Object.fromEntries(hero.traits.map(id => [id, 1])),
-  }));
+  const ensemble = new Set(options.ensemble);
+  const pool = catalog.heroes.map(hero => {
+    const traits = new Set(hero.traits);
+    if (ensemble.has(hero.id)) traits.add(ENSEMBLE);
+    return {
+      ...hero,
+      indexes: Array.from(traits, id => indexes.get(id)),
+      traits: Object.fromEntries(Array.from(traits, id => [id, 1])),
+    };
+  });
   const forced = pool.filter(h => required.includes(h.id));
   const choices = pool.filter(h => !required.includes(h.id) && !excluded.includes(h.id)
     && !excludedCosts.includes(h.cost) && !(excludeUnlocks && h.unlock));
@@ -51,6 +57,7 @@ function solve(catalog, options, assignEmblems) {
       const assignments = assignEmblems(state.team, emblems);
       if (assignments) {
         slots.push({ heroes: state.team.map(h => h.id), population: state.population, cost: state.cost,
+          ensemble: state.team.filter(h => h.traits[ENSEMBLE]).map(h => h.id),
           traits: catalog.traits.filter((t, i) => state.counts[i] >= thresholds[i]).map(t => t.id), assignments });
         slots.sort((a, b) => a.cost - b.cost);
         if (slots.length > RESULT_LIMIT) slots.pop();

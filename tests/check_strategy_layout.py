@@ -60,6 +60,51 @@ def check_frames(frames):
     return palette
 
 
+def check_ensemble(page):
+    page.goto(f'{BASE}/tools/s19-smeech')
+    picker = page.locator('summary', has_text='选择弈子')
+    picker.click()
+    for name in ['塔里克', '卡蜜尔', '伊泽瑞尔']:
+        page.locator('#hero-options button', has_text=name).click()
+    picker.click()
+    opener = page.locator('#ensemble-open')
+    opener.click()
+    options = page.locator('#ensemble-options label')
+    expect(options).to_have_count(40)
+    expect(options.first).to_contain_text('命中 3 张必选')
+    search = page.locator('#ensemble-search')
+    search.fill('不存在的弈子')
+    expect(page.locator('#ensemble-empty')).to_be_visible()
+    search.fill('卡蜜尔')
+    options.first.click()
+    page.locator('#ensemble-apply').click()
+    expect(page.locator('#ensemble-preview img')).to_have_count(6)
+    team = page.locator('.team').first
+    expect(team.locator('h3')).to_have_text('8 人口')
+    expect(team.locator('.team-traits')).to_contain_text('合奏（3）')
+    expect(team.locator('.team-heroes svg')).to_have_count(3)
+    opener.click()
+    options.nth(1).click()
+    page.keyboard.press('Escape')
+    expect(opener).to_contain_text('组合 1')
+    opener.click()
+    search.fill('希瓦娜')
+    options.locator('input[value="组合 2"]').check()
+    page.locator('#ensemble-apply').click()
+    expect(opener).to_contain_text('组合 2')
+    opener.click()
+    page.locator('#ensemble-clear').click()
+    expect(opener).to_contain_text('未选择')
+    expect(team.locator('h3')).to_have_text('9 人口')
+    expect(team.locator('.team-heroes svg')).to_have_count(0)
+    opener.click()
+    options.first.click()
+    page.locator('#ensemble-apply').click()
+    page.locator('#conditions [type=reset]').click()
+    expect(opener).to_contain_text('未选择')
+    expect(page.locator('#ensemble-preview img')).to_have_count(0)
+
+
 def check_solver(page):
     page.goto(f'{BASE}/tools/s19-smeech')
     group = page.locator('.team-traits').first
@@ -114,5 +159,6 @@ if __name__ == '__main__':
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 assert abs(board['x'] - results['x']) < 1
                 assert abs(board['width'] - results['width']) < 1
+                check_ensemble(page)
                 assert not errors, errors
                 print(f'{engine.name} {width}px passed')

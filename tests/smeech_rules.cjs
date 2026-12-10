@@ -35,4 +35,39 @@ for (const team of custom) {
 assert.deepEqual(run({ population: 4 }), []);
 assert.throws(() => run({ population: 4, required: baseline[0].heroes }), /人口/);
 assert.throws(() => run({ required: [919952, 919953] }), /形态/);
+
+const tables = require('../static/s19-odds/tables.json');
+const rows = tables.topics.find(topic => topic.id === 'ensemble').tables[0].rows;
+const idByName = new Map(catalog.heroes.map(hero => [hero.name, hero.id]));
+const groups = rows.map(([, members]) => members.map(([name]) => idByName.get(name)));
+assert.equal(groups.length, 40);
+for (const group of groups) {
+  assert.ok(group.every(id => byId.has(id)));
+  assert.equal(new Set(group).size, group.length);
+}
+// This board has exactly eight base traits. Only the first group completes it.
+const board = ['塔里克', '卡蜜尔', '伊泽瑞尔', '卡特琳娜', '妮蔻', '莉莉娅', '内瑟斯', '艾克']
+  .map(name => idByName.get(name));
+const fixed = { required: board, population: 8 };
+const [complete] = run({ ...fixed, ensemble: groups[0] });
+assert.equal(complete.traits.length, 9);
+assert.ok(complete.traits.includes('job_11'));
+assert.deepEqual(new Set(complete.ensemble), new Set(board.slice(0, 3)));
+assert.deepEqual(run({ ...fixed, ensemble: groups[1] }), []);
+assert.deepEqual(run(fixed), []);
+
+// With two locked members the solver can add the third, subject to exclusions.
+const missing = board[2];
+const partial = { population: 8, required: board.filter(id => id !== missing),
+  excluded: catalog.heroes.filter(h => !board.includes(h.id)).map(h => h.id), ensemble: groups[0] };
+assert.ok(run(partial).some(team => team.heroes.includes(missing)));
+assert.deepEqual(run({ ...partial, excluded: [...partial.excluded, missing] }), []);
+
+const five = run({ ...fixed, ensemble: board.slice(0, 5) })[0];
+assert.equal(five.ensemble.length, 5);
+assert.deepEqual(five.traits, complete.traits);
+const sona = idByName.get('娑娜');
+const withSona = { required: [...board, sona], population: 9 };
+assert.equal(run({ ...withSona, ensemble: board.slice(0, 2) })[0].ensemble.length, 3);
+assert.deepEqual(run({ ...withSona, ensemble: [board[0], sona, sona] }), []);
 console.log('S19 unlock rules and filtered recommendations passed.');

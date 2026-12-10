@@ -213,8 +213,9 @@ def register_page_routes(app):
     @app.get('/tools/s19-smeech')
     def smeech_page():
         is_preview, tool_noindex = _guard_tool('s19-smeech')
+        ensemble = next(topic for topic in odds_catalog()['topics'] if topic['id'] == 'ensemble')
         return _apply_preview_headers(tracked_template_response(
-            'smeech.html', 'smeech', seo=make_seo(
+            'smeech.html', 'smeech', ensemble_rows=ensemble['tables'][0]['rows'], seo=make_seo(
                 title='S19 史密奇解锁器 - 金铲铲阵容库',
                 description='选择必选弈子、排除弈子和纹章，查找激活九个非唯一羁绊的阵容。',
                 path='/tools/s19-smeech', noindex=tool_noindex),

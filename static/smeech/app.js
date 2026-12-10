@@ -4,6 +4,11 @@
   const find = id => document.getElementById(id);
   const required = new Set(), excluded = new Set();
   const emblems = [];
+  const dialog = find('ensemble-dialog');
+  const ensembleOptions = find('ensemble-options');
+  const ensembleSearch = find('ensemble-search');
+  const ensembleTrait = 'job_11';
+  let combinations = [], ensemble = null;
   let mode = 'required', catalog, heroes, traits, worker, timer;
   const catalogUrl = new URL(root.dataset.catalog, location.href);
   function asset(path) {
@@ -40,6 +45,16 @@
     frame.append(img);
     return frame;
   }
+  function traitIcon(id) {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(icon.namespaceURI, 'use');
+    use.setAttribute('href', asset('traits.svg') + '#' + id);
+    use.setAttribute('width', '100%');
+    use.setAttribute('height', '100%');
+    icon.append(use);
+    return icon;
+  }
   function renderResults(results) {
     find('result-count').textContent = results.length ? results.length + ' 套' : '';
     find('status').textContent = results.length ? '' : '当前条件未找到方案，可放宽候选范围或增加人口。';
@@ -51,7 +66,13 @@
       for (const id of result.heroes) {
         const hero = heroes.get(id);
         const member = tag('li');
-        member.append(heroPortrait(hero), tag('span', hero.name));
+        const portrait = heroPortrait(hero);
+        if (ensemble && result.ensemble.includes(id)) {
+          portrait.append(traitIcon(ensembleTrait));
+          portrait.title += ' · 合奏';
+          portrait.querySelector('img').alt += '，合奏成员';
+        }
+        member.append(portrait, tag('span', hero.name));
         lineup.append(member);
       }
       const groups = tag('details', null, 'team-traits');
@@ -60,14 +81,8 @@
       const list = tag('ul');
       for (const id of result.traits) {
         const item = tag('li');
-        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        icon.setAttribute('aria-hidden', 'true');
-        const use = document.createElementNS(icon.namespaceURI, 'use');
-        use.setAttribute('href', asset('traits.svg') + '#' + id);
-        use.setAttribute('width', '100%');
-        use.setAttribute('height', '100%');
-        icon.append(use);
-        item.append(icon, tag('span', traits.get(id).name));
+        const count = id === ensembleTrait ? '（' + result.ensemble.length + '）' : '';
+        item.append(traitIcon(id), tag('span', traits.get(id).name + count));
         list.append(item);
       }
       groups.append(list);
@@ -109,12 +124,81 @@
       current.postMessage({ catalog, options: {
         population: Number(form.elements.population.value),
         required: [...required], excluded: [...excluded], emblems,
+        ensemble: ensemble ? ensemble.members.map(hero => hero.id) : [],
         excludedCosts: [...form.querySelectorAll('[name="excludedCost"]:checked')].map(input => Number(input.value)),
         excludeUnlocks: form.elements.excludeUnlocks.checked,
       } });
     }, 100);
   }
 
+  function displayEnsemble(group) {
+    ensemble = group;
+    find('ensemble-label').textContent = group ? group.label : '未选择';
+    const preview = find('ensemble-preview');
+    preview.replaceChildren();
+    if (group) {
+      for (const hero of group.members) {
+        const portrait = heroPortrait(hero);
+        portrait.querySelector('img').alt = hero.name;
+        preview.append(portrait);
+      }
+    }
+  }
+  function filterCombinations() {
+    const query = ensembleSearch.value.trim().toLowerCase();
+    let visible = 0;
+    for (const option of ensembleOptions.children) {
+      option.hidden = !option.dataset.search.includes(query);
+      if (!option.hidden) visible++;
+    }
+    find('ensemble-empty').hidden = visible > 0;
+    find('ensemble-apply').disabled = !ensembleOptions.querySelector('label:not([hidden]) input:checked');
+    ensembleOptions.scrollTop = 0;
+  }
+  function openEnsemble() {
+    const ranked = combinations.map(group => ({
+      group, matches: group.members.filter(hero => required.has(hero.id)).length,
+    })).sort((a, b) => b.matches - a.matches);
+    ensembleOptions.replaceChildren();
+    for (const { group, matches } of ranked) {
+      const option = tag('label');
+      option.dataset.search = group.members.map(hero => hero.name).join(' ').toLowerCase();
+      const heading = tag('span', null, 'ensemble-heading');
+      const radio = tag('input');
+      radio.type = 'radio';
+      radio.name = 'ensemble';
+      radio.value = group.label;
+      radio.checked = group === ensemble;
+      heading.append(radio, group.label);
+      if (matches) heading.append(tag('small', '命中 ' + matches + ' 张必选'));
+      const portraits = tag('span', null, 'ensemble-members');
+      for (const hero of group.members) {
+        const member = tag('span');
+        member.append(heroPortrait(hero), hero.name);
+        portraits.append(member);
+      }
+      option.append(heading, portraits);
+      ensembleOptions.append(option);
+    }
+    ensembleSearch.value = '';
+    filterCombinations();
+    dialog.showModal();
+    ensembleOptions.querySelector('input:checked')?.closest('label').scrollIntoView({ block: 'nearest' });
+  }
+  function applyEnsemble(group) {
+    displayEnsemble(group);
+    dialog.close();
+    calculate();
+  }
+  find('ensemble-open').addEventListener('click', openEnsemble);
+  find('ensemble-close').addEventListener('click', () => dialog.close());
+  ensembleSearch.addEventListener('input', filterCombinations);
+  ensembleOptions.addEventListener('change', () => { find('ensemble-apply').disabled = false; });
+  find('ensemble-clear').addEventListener('click', () => applyEnsemble(null));
+  find('ensemble-apply').addEventListener('click', () => {
+    const selected = ensembleOptions.querySelector('input:checked');
+    applyEnsemble(combinations.find(group => group.label === selected.value));
+  });
   function toggleHero(id) {
     const selected = mode === 'required' ? required : excluded;
     const other = mode === 'required' ? excluded : required;
@@ -187,6 +271,7 @@
   form.addEventListener('change', event => { if (event.target.name) calculate(); });
   form.addEventListener('reset', () => {
     required.clear(); excluded.clear(); emblems.length = 0;
+    displayEnsemble(null);
     setMode('required');
     if (catalog) queueMicrotask(updateSelection);
   });
@@ -207,6 +292,16 @@
       catalog = await response.json();
       heroes = new Map(catalog.heroes.map(h => [h.id, h]));
       traits = new Map(catalog.traits.map(t => [t.id, t]));
+      const byName = new Map(catalog.heroes.map(hero => [hero.name, hero]));
+      combinations = JSON.parse(find('ensemble-data').textContent).map(([number, entries]) => ({
+        label: '组合 ' + number.slice(1),
+        members: entries.map(([name]) => byName.get(name)),
+      }));
+      if (combinations.length && combinations.every(group => group.members.every(Boolean))) {
+        find('ensemble-open').disabled = false;
+      } else {
+        find('ensemble-label').textContent = '组合资料暂不可用';
+      }
       buildPicker();
       updateSelection();
     } catch {
