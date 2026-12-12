@@ -140,7 +140,7 @@ def test_simulator_implements_board_and_equipment_rules():
     assert 'unitSlots: simulatorRules.unitSlots' in javascript
     assert 'hero?.traitContributions?.forEach' in javascript
     assert 'function totalPopulation(board = state.board)' in javascript
-    assert 'if (totalPopulation() + hero.unitSlots > state.board.length)' in javascript
+    assert 'if (totalPopulation() + hero.unitSlots > MAX_POPULATION)' in javascript
     assert 'syncLibrarySelectionState();' in javascript
     assert 'event.pointerType === "touch"' in javascript
     assert 'window.matchMedia("(hover: none)").matches' in javascript

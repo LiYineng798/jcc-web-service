@@ -34,10 +34,23 @@ def skill(row):
         )
 
 
+def validate_population(row, label):
+    rules = (row.get('extensions') or {}).get('simulator', {})
+    require(isinstance(rules, dict), f'{label} extensions.simulator 必须是对象')
+    unverified = rules.get('population_unverified', False)
+    require(type(unverified) is bool, f'{label} population_unverified 必须是布尔值')
+    if 'unit_slots' in rules:
+        slots = rules['unit_slots']
+        require(type(slots) is int and 0 <= slots <= 28, f'{label} unit_slots 必须是 0 到 28 的整数')
+        require(not unverified, f'{label} 已指定 unit_slots，不能同时标记人口未核定')
+
+
 def validate_core(rows):
     for name, group in rows.items():
         for row in group:
             common(row)
+            if name in ('champions', 'board_units'):
+                validate_population(row, f'{name}/{row["id"]}')
             img = (row.get('images') or {}).get('icon') if name == 'champions' else row.get('image')
             require(
                 isinstance(img, dict)

@@ -144,14 +144,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .trait-count { grid-column: 2; grid-row: 1; min-width: 24px; height: 24px; display: grid; place-items: center; padding: 0 5px; border-radius: 4px; color: #f1f3f5; background: #343943; font-weight: 700; font-size: 12px; }
 
 .board-stage { min-width: 0; container-type: inline-size; padding: 14px 16px 12px; background: linear-gradient(180deg, rgba(24, 28, 36, 0.98), rgba(12, 15, 21, 0.98)); }
-.board-toolbar { min-height: 38px; display: flex; align-items: center; gap: 14px; }
+.board-toolbar { min-height: 38px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .board-stat { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .board-stat svg { width: 16px; height: 16px; color: var(--teal); }
 .board-stat strong { color: var(--text); font-size: 15px; }
 .gold-stat img { width: 17px; height: 17px; object-fit: contain; }
 .gold-stat span { margin-left: 2px; }
-.board-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #747d8a; font-size: 11px; }
-.board-hint svg { width: 14px; height: 14px; }
+.board-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+.board-hint svg { flex: none; width: 14px; height: 14px; }
+#boardStatus { text-wrap: balance; word-break: keep-all; }
+#boardStatus.has-warning { color: var(--accent-strong); }
 
 .hex-board-wrap { width: 100%; min-width: 0; display: grid; place-items: center; overflow: visible; padding: 6px 0 10px; }
 .hex-board { --hex-w: min(105px, calc(13.333cqw - 6.933px)); --hex-h: calc(var(--hex-w) * 1.14); --hex-gap: 8px; --col-step: calc(var(--hex-w) + var(--hex-gap)); --row-step: calc(var(--hex-h) * .78); width: calc(var(--col-step) * 6.5 + var(--hex-w)); max-width: 100%; height: calc(var(--row-step) * 3 + var(--hex-h)); position: relative; }
@@ -617,7 +619,6 @@ body.export-running { overflow: hidden; }
   .heading-actions { justify-content: flex-start; margin-top: 14px; }
   .board-stage { padding: 10px 6px 9px; }
   .board-toolbar { padding: 0 5px; }
-  .board-hint { display: none; }
   .hex-board { flex: 0 0 auto; }
   .unit-name { left: 7px; right: 7px; bottom: 7px; font-size: 8px; }
   .unit-name.is-long { left: 4px; right: 4px; bottom: 4px; font-size: 7px; }

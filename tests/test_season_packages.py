@@ -139,6 +139,38 @@ def test_offline_builder_roundtrip_and_no_mechanics(prepared, tmp_path, monkeypa
     assert report['images'] == 1
 
 
+def set_population_rules(prepared, simulator):
+    path = prepared / 'board_units.json'
+    doc = json.loads(path.read_bytes())
+    doc['board_units'] = [{
+        'id': 'instrument', 'name': '测试乐器', 'image': {'local_path': 'assets/icon.png'},
+        'placement_rules': [{'trait_id': 'tr1', 'min_units': 3, 'max_count': 1}],
+        'extensions': {'simulator': simulator},
+    }]
+    dump(path, doc)
+
+
+@pytest.mark.parametrize('rules', [
+    {}, {'unit_slots': 0}, {'unit_slots': 2}, {'population_unverified': True},
+])
+def test_board_population_survives_packaging(prepared, rules):
+    set_population_rules(prepared, rules)
+    with zipfile.ZipFile(package(prepared)) as archive:
+        unit = json.loads(archive.read('data/board_units.json'))['board_units'][0]
+    assert unit['extensions']['simulator'] == rules
+
+
+@pytest.mark.parametrize('rules', [
+    [], {'unit_slots': -1}, {'unit_slots': 29}, {'unit_slots': False},
+    {'unit_slots': '0'}, {'unit_slots': 1.5}, {'unit_slots': None},
+    {'population_unverified': 1}, {'unit_slots': 0, 'population_unverified': True},
+])
+def test_package_rejects_invalid_or_ambiguous_population(prepared, rules):
+    set_population_rules(prepared, rules)
+    with pytest.raises(PackageError, match='board_units/instrument'):
+        package(prepared)
+
+
 def test_future_mechanic_overview_survives_upload_and_escapes_html(prepared, manager, app):
     index = json.loads((prepared / 'index.json').read_text('utf8'))
     index['mechanics'] = [{

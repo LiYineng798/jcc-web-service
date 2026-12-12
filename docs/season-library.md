@@ -70,8 +70,9 @@ python scripts/season_library/import_from_archive.py --source instance/season-ar
 每次更新查看 `board_units.discovery_audit` 的 review 项，区分可布阵单位和战斗召唤物。
 
 - `trait_ids` 表示解锁/筛选关联；只有 `contribution_trait_ids` 决定对象贡献的羁绊，二者不可混用。
-- `placement_rules` 可按 trait_id 或 champion_id 解锁和限量；装备默认禁止，仅 can_equip=true 可装备。
-- 棋盘对象可用 `extensions.simulator.unit_slots` 指定人口，`0` 表示只占棋格。未指定时默认占 1 人口，标有 `population_unverified: true` 的对象只显示阵容人口下限。
+- `placement_rules` 可按 trait_id 或 champion_id 解锁和限量。人数区间包含 `min_units` 和 `max_units` 两端，未指定上限时持续生效。装备默认禁止，仅 can_equip=true 可装备。
+- 弈子和棋盘对象可用 `extensions.simulator.unit_slots` 指定人口，取值为 0 至 28 的整数。`0` 表示只占棋格。未指定时，弈子沿用羁绊文本中的栏位规则，缺少规则的弈子和普通棋盘对象默认占 1 人口。
+- 人口未核定时只填 `extensions.simulator.population_unverified: true`，不能同时指定 `unit_slots`。此类单位计入上阵数量，棋盘和创作者海报只显示已知人口下限。
 - `availability.type=unlock` 表示解锁弈子；装备 recipe 与 emblem 的 trait_id/fetter_id 驱动合成需求和羁绊贡献。
 - 新玩法展示优先用已支持模板；新模拟器行为仍需代码适配，不承诺任意未来赛季直接可用。
 

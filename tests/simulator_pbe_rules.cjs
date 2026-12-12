@@ -8,14 +8,16 @@ const source = fs.readFileSync('static/tools/lineup-simulator/app.js', 'utf8').s
 const sandbox = { URLSearchParams, TextEncoder, TextDecoder, Uint8Array, DataView,
   btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary'),
   location: {search: '', origin: 'http://localhost', pathname: '/', hash: ''},
-  document: {querySelector: () => ({dataset: {}, classList: {toggle() {}}}), querySelectorAll: () => []},
-  localStorage: {getItem: () => null, setItem: () => {}}, window: {},
+  document: {querySelector: selector => ({dataset: selector === '#simulatorRoot' ? {creatorSeason:'s19'} : {}, classList: {toggle() {}}}), querySelectorAll: () => []},
+  localStorage: {getItem: () => null, setItem: () => {}},
+  window: {parent: {postMessage: message => { sandbox.formation = message; }}},
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync('static/unit-star-icons.js', 'utf8'), sandbox);
 vm.runInContext(source + `
-renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; persist = () => {}; hidePopover = () => {};
-globalThis.api = {state, elements, renderBoard, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
+renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; hidePopover = () => {};
+showToast = message => { globalThis.message = message; };
+globalThis.api = {state, elements, renderBoard, addChampion, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
 totalPopulation, traitState, hydrateBoard, hydrateTraitModes, effectiveItems, boardUnitAllowance,
 specialPlacementIsValid, encodePayload, decodePayload, formationPayload, pushHistory, applyHistory, posterTraitHtml, cycleUnitStars, removeUnit, unitStars, unitStarsHtml, boardSlotHtml};`, sandbox);
 const a = sandbox.api, s = a.state;
@@ -92,29 +94,82 @@ assert.deepEqual(a.effectiveItems(s.board[2]),['armor'],'highest-star body suppl
 s.board[1].stars=1;s.board[0].items.push('bow');
 assert.deepEqual(a.effectiveItems(s.board[2]),['sword','bow'],'equipment count breaks equal-star ties');
 
-// The instrument occupies a hex but costs no population, even with two placed.
+// Stand in for a release-provided board object. The bundled PBE has only the clone.
 const oceanSong = names.get('海之歌').id;
 const instrument = a.normalizeBoardUnit({
-  id: 'instrument', name: '海之歌乐器', extensions: {simulator: {unit_slots: 0}},
+  id: 'ocean-song-instrument', name: '海之歌乐器', trait_ids: [oceanSong],
+  contribution_trait_ids: [], extensions: {simulator: {unit_slots: 0}},
   placement_rules: [
-    {trait_id: oceanSong, min_units: 3, max_count: 1},
-    {trait_id: oceanSong, min_units: 5, max_count: 2},
+    {trait_id: oceanSong, min_units: 3, max_units: 4, max_count: 1},
+    {trait_id: oceanSong, min_units: 5, max_units: 6, max_count: 2},
+    {trait_id: oceanSong, min_units: 7, max_units: null, max_count: 2},
   ],
 });
 assert.equal(a.normalizeBoardUnit({id: 'ordinary'}).unitSlots, 1);
+assert.equal(a.normalizeBoardUnit({id: 'legacy', extensions: {simulator: {unit_slots: -1}}}).unitSlots, 1);
+s.boardUnits.push(instrument);
 s.championById.set(instrument.id, instrument);
-s.board = s.champions.filter(hero => hero.traitIds.includes(oceanSong)).slice(0, 5).map(hero => slot(hero.id));
-s.board.push(slot(instrument.id), slot(instrument.id));
-a.renderBoard();
+const oceanTeam = s.champions.filter(hero => hero.traitIds.includes(oceanSong)).map(hero => slot(hero.id));
+s.board = a.hydrateBoard(oceanTeam.slice(0, 3));
+a.addChampion(instrument.id, 12);
+a.addChampion(instrument.id, 13);
+assert.equal(s.board[13], null);
+assert.equal(a.elements.boardStatus.textContent, '3 人口 · 4 个单位已上阵');
+a.addChampion(oceanTeam[3].championId, 3);
+a.addChampion(oceanTeam[4].championId, 4);
+a.addChampion(instrument.id, 13);
+assert.equal(count('海之歌'), 5);
 assert.equal(a.elements.unitCount.textContent, '5');
 assert.equal(a.elements.boardStatus.textContent, '5 人口 · 7 个单位已上阵');
-s.board.push(slot('919497'), slot('rakan-clone'));
-a.renderBoard();
+assert.equal(sandbox.formation.population, 5);
+assert.equal(sandbox.formation.populationIsLowerBound, false);
+assert.equal(a.boardUnitAllowance({...instrument, placementRules: instrument.placementRules.slice(0, 1)}), 0,
+  'a placement rule ending at four must not apply at five');
+s.simulatorControls = false;
+const instrumentCode = a.encodePayload();
+assert.match(instrumentCode, /^JCC2-/);
+s.board = a.hydrateBoard(a.decodePayload(instrumentCode).board);
+s.simulatorControls = true;
+assert.equal(s.board[13].championId, instrument.id);
+assert.equal(a.totalPopulation(), 5);
+a.addChampion('919497', 5);
+a.addChampion('rakan-clone', 6);
 assert.equal(a.elements.unitCount.textContent, '≥6');
 assert.equal(a.elements.boardStatus.textContent, '至少 6 人口 · 9 个单位已上阵');
-s.board[0] = null;
-a.renderBoard();
+assert.equal(sandbox.formation.population, 6);
+assert.equal(sandbox.formation.populationIsLowerBound, true);
+a.removeUnit(0);
+assert.equal(a.elements.unitCount.textContent, '≥5');
+assert.match(a.elements.boardStatus.textContent, /至少 5 人口 · 8 个单位已上阵/);
 assert.match(a.elements.boardStatus.textContent, /1 个特殊单位未满足解锁条件/);
+a.applyHistory(s.historyIndex - 1);
+assert.equal(a.elements.boardStatus.textContent, '至少 6 人口 · 9 个单位已上阵');
+a.removeUnit(6);
+assert.equal(a.elements.boardStatus.textContent, '6 人口 · 8 个单位已上阵');
+assert.equal(sandbox.formation.populationIsLowerBound, false);
+
+// Full population and full board are independent. Imports can also exceed the cap.
+const barons = Array.from({length: 15}, () => slot('919981'));
+s.board = a.hydrateBoard([...barons.slice(0, 12), ...oceanTeam.slice(0, 4)]);
+a.addChampion(instrument.id, 16);
+assert.equal(s.board[16].championId, instrument.id);
+assert.equal(a.elements.unitCount.textContent, '28');
+a.addChampion('919497', 17);
+assert.equal(s.board[17], null);
+assert.equal(sandbox.message, '阵容人口已满');
+s.board = a.hydrateBoard([...oceanTeam.slice(0, 3), ...Array.from({length: 25}, () => slot('919497'))]);
+a.addChampion(instrument.id);
+assert.equal(sandbox.message, '棋盘已满');
+s.board = a.hydrateBoard([...barons, slot('919497'), slot('rakan-clone'), slot(instrument.id)]);
+a.renderBoard();
+assert.equal(a.elements.unitCount.textContent, '≥31');
+assert.match(a.elements.boardStatus.textContent, /至少超出 3 人口/);
+assert.match(a.elements.boardStatus.textContent, /1 个特殊单位未满足解锁条件/);
+s.board = a.hydrateBoard(barons);
+a.renderBoard();
+assert.match(a.elements.boardStatus.textContent, /超出 2 人口/);
+assert.doesNotMatch(a.elements.boardStatus.textContent, /至少/);
+s.boardUnits.pop();
 s.championById.delete(instrument.id);
 
 s.board=[slot('919103',3),slot(kdaSona.id,2)];

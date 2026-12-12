@@ -11,6 +11,7 @@ function readPreference(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 const MAX_HISTORY = 40;
+const MAX_POPULATION = 28;
 const MAX_EXPORT_TRAITS = 8;
 const MAX_POSTER_TRAITS = 9;
 const MAX_SELECTED_AUGMENTS = 6;
@@ -273,6 +274,16 @@ function escapeRegExp(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function populationRules(simulator, defaultSlots = 1) {
+  // A known zero and an unknown contribution have the same minimum but different precision.
+  if (simulator?.population_unverified === true) return { unitSlots: 0, populationUnverified: true };
+  const slots = simulator?.unit_slots;
+  return {
+    unitSlots: Number.isInteger(slots) && slots >= 0 && slots <= MAX_POPULATION ? slots : defaultSlots,
+    populationUnverified: false,
+  };
+}
+
 function simulatorChampionRules(raw, traitsByName) {
   const traitDescriptions = (raw.trait_ids || [])
     .map((traitId) => traitsByName.get(String(traitId))?.description || "")
@@ -288,8 +299,7 @@ function simulatorChampionRules(raw, traitsByName) {
     }
   });
   return {
-    unitSlots: Number.isInteger(raw.extensions?.simulator?.unit_slots)
-      ? Math.max(0, raw.extensions.simulator.unit_slots) : Math.max(1, Number(slotMatch?.[1]) || 1),
+    ...populationRules(raw.extensions?.simulator, Math.max(1, Number(slotMatch?.[1]) || 1)),
     traitContributions,
   };
 }
@@ -310,6 +320,7 @@ function normalizeChampion(raw, traitsByName) {
     stats: raw.stats_by_star?.["1"] || {},
     attackRange: Number(raw.stats_by_star?.["1"]?.attack_range || 0),
     unitSlots: simulatorRules.unitSlots,
+    populationUnverified: simulatorRules.populationUnverified,
     traitContributions: simulatorRules.traitContributions,
     positionForm: raw.extensions?.position_form || null,
     tftCode: String(raw.tft_code || raw.tftCode || ""),
@@ -370,8 +381,6 @@ function normalizeBoardUnit(raw) {
   const contributionTraitIds = (raw.contribution_trait_ids || []).map(String);
   const relatedTraitIds = (raw.trait_ids || []).map(String);
   const simulator = raw.extensions?.simulator || {};
-  const unitSlots = Number.isInteger(simulator.unit_slots) ? Math.max(0, simulator.unit_slots) : null;
-  const populationUnverified = unitSlots === null && simulator.population_unverified === true;
   return {
     id: String(raw.id),
     name: raw.name || "未知棋盘对象",
@@ -388,8 +397,7 @@ function normalizeBoardUnit(raw) {
     stats: raw.stats || {},
     isBoardUnit: true,
     canEquip: raw.can_equip === true,
-    unitSlots: unitSlots ?? (populationUnverified ? 0 : 1),
-    populationUnverified,
+    ...populationRules(simulator),
     copyItemsFrom: simulator.copy_items_from || null,
   };
 }
@@ -712,8 +720,7 @@ function heroButtonHtml(hero) {
   const allowance = hero.isBoardUnit ? boardUnitAllowance(hero) : null;
   const placed = hero.isBoardUnit ? countPlacedUnit(hero.id) : 0;
   const locked = hero.isBoardUnit && placed >= allowance;
-  const requirement = hero.isBoardUnit ? boardUnitRequirementText(hero) : "";
-  const title = traitMismatch ? "不属于当前筛选羁绊" : locked ? requirement : "";
+  const title = traitMismatch ? "不属于当前筛选羁绊" : locked ? boardUnitRequirementText(hero, allowance) : "";
   return `<button class="hero-button ${hero.isBoardUnit ? "is-special" : ""} ${traitMismatch ? "is-dimmed" : ""} ${locked ? "is-locked" : ""}" type="button" draggable="${!locked}" data-hero-id="${escapeHtml(hero.id)}" data-locked="${locked}" style="--hero-color:${hero.isBoardUnit ? "#4fc6b1" : costColor(hero.cost)}" aria-label="上阵 ${escapeHtml(hero.name)}" aria-disabled="${locked}"${title ? ` title="${escapeHtml(title)}"` : ""}>
     <img src="${escapeHtml(hero.icon)}" alt="" loading="lazy" decoding="async" />
     <span>${escapeHtml(hero.name)}</span>
@@ -759,7 +766,7 @@ function syncLibrarySelectionState() {
     button.dataset.locked = String(locked);
     button.draggable = !locked;
     button.setAttribute("aria-disabled", String(locked));
-    button.title = locked ? boardUnitRequirementText(hero) : "";
+    button.title = locked ? boardUnitRequirementText(hero, allowance) : "";
     const mark = button.querySelector(".hero-special-mark");
     if (mark) mark.textContent = allowance ? `${placed}/${allowance}` : "锁";
   });
@@ -905,16 +912,19 @@ function renderBoard() {
   elements.board.classList.toggle("hide-names", !state.showNames);
   elements.board.innerHTML = state.board.map((slot, index) => boardSlotHtml(slot, index)).join("");
   const units = state.board.filter(Boolean);
-  const population = totalPopulation();
-  const isLowerBound = units.some((slot) => state.championById.get(slot.championId)?.populationUnverified);
-  elements.unitCount.textContent = isLowerBound ? `≥${population}` : String(population);
+  const { population, populationIsLowerBound } = boardPopulation(units);
+  elements.unitCount.textContent = populationIsLowerBound ? `≥${population}` : String(population);
   elements.totalCost.textContent = String(units.reduce((total, slot) => total + (state.championById.get(slot.championId)?.cost || 0), 0));
   const invalidSpecials = state.board.filter((slot, index) => slot && !specialPlacementIsValid(slot.championId, index)).length;
-  elements.boardStatus.textContent = population > state.board.length
-    ? `阵容超出 ${population - state.board.length} 人口，请调整后再使用`
-    : invalidSpecials
-    ? `${invalidSpecials} 个特殊单位未满足解锁条件`
-    : units.length ? `${isLowerBound ? "至少 " : ""}${population} 人口 · ${units.length} 个单位已上阵` : "阵容未配置";
+  const status = units.length
+    ? [`${populationIsLowerBound ? "至少 " : ""}${population} 人口`, `${units.length} 个单位已上阵`]
+    : ["阵容未配置"];
+  if (population > MAX_POPULATION) {
+    status.push(`${populationIsLowerBound ? "至少" : ""}超出 ${population - MAX_POPULATION} 人口`);
+  }
+  if (invalidSpecials) status.push(`${invalidSpecials} 个特殊单位未满足解锁条件`);
+  elements.boardStatus.textContent = status.join(" · ");
+  elements.boardStatus.classList.toggle("has-warning", population > MAX_POPULATION || invalidSpecials > 0);
   renderTraitSummary();
   renderComponentSummary();
   elements.undo.disabled = state.historyIndex <= 0;
@@ -1058,10 +1068,20 @@ function firstEmptySlot() {
   return state.board.findIndex((slot) => slot === null);
 }
 
+function boardPopulation(board = state.board) {
+  let population = 0;
+  let populationIsLowerBound = false;
+  for (const slot of board) {
+    if (!slot) continue;
+    const unit = state.championById.get(slot.championId);
+    population += unit?.unitSlots ?? 1;
+    if (unit?.populationUnverified) populationIsLowerBound = true;
+  }
+  return { population, populationIsLowerBound };
+}
+
 function totalPopulation(board = state.board) {
-  return board.filter(Boolean).reduce((total, slot) => (
-    total + (state.championById.get(slot.championId)?.unitSlots ?? 1)
-  ), 0);
+  return boardPopulation(board).population;
 }
 
 function placementStart(hero) {
@@ -1083,23 +1103,29 @@ function countPlacedUnit(unitId, beforeIndex = state.board.length) {
   return state.board.slice(0, beforeIndex).filter((slot) => slot?.championId === unitId).length;
 }
 
+function placementSourceCount(rule, traitCounts) {
+  if (rule.champion_id) return countPlacedUnit(String(rule.champion_id));
+  return (traitCounts ?? getTraitCounts()).get(String(rule.trait_id)) || 0;
+}
+
 function boardUnitAllowance(unit) {
   if (!unit?.isBoardUnit) return Infinity;
   const traitCounts = getTraitCounts();
   return unit.placementRules.reduce((maximum, rule) => {
-    const count = rule.champion_id
-      ? countPlacedUnit(String(rule.champion_id))
-      : traitCounts.get(String(rule.trait_id)) || 0;
-    return count >= Number(rule.min_units || 1) ? Math.max(maximum, Number(rule.max_count || 1)) : maximum;
+    const count = placementSourceCount(rule, traitCounts);
+    if (count < (rule.min_units ?? 1) || (rule.max_units != null && count > rule.max_units)) return maximum;
+    return Math.max(maximum, Number(rule.max_count || 1));
   }, 0);
 }
 
-function boardUnitRequirementText(unit) {
-  const allowance = boardUnitAllowance(unit);
+function boardUnitRequirementText(unit, allowance = boardUnitAllowance(unit)) {
   if (allowance > 0 && countPlacedUnit(unit.id) >= allowance) return `最多放置 ${allowance} 个${unit.name}`;
   const first = [...(unit.placementRules || [])].sort((a, b) => Number(a.min_units) - Number(b.min_units))[0];
   const trait = first ? state.traitById.get(String(first.trait_id)) : null;
   const champion = first ? state.championById.get(String(first.champion_id)) : null;
+  if (first?.max_units != null && placementSourceCount(first) > first.max_units) {
+    return `当前阵容不在${unit.name}的解锁区间内`;
+  }
   if (trait) return `需要 ${first.min_units} ${trait.name}`;
   if (champion) return `需要先上阵 ${champion.name}`;
   return "当前阵容未解锁该棋盘对象";
@@ -1117,7 +1143,7 @@ function addChampion(championId, requestedIndex = null) {
   if (hero.uniqueChoice && state.board.some(slot => slot && state.championById.get(slot.championId)?.baseChampionId === hero.baseChampionId)) {
     return showToast("该弈子已上阵，请在特殊规则中切换乐队");
   }
-  if (totalPopulation() + hero.unitSlots > state.board.length) {
+  if (totalPopulation() + hero.unitSlots > MAX_POPULATION) {
     return showToast("阵容人口已满");
   }
   if (hero.isBoardUnit && countPlacedUnit(hero.id) >= boardUnitAllowance(hero)) {
@@ -1221,7 +1247,7 @@ function persist() {
     // store a re-editable structure and the simulator's own trait result. Version 1 stays
     // compatible because fields are only added.
     window.parent.postMessage({ type: "jcc:orange-formation", version: 1,
-      season: state.season.season_id, versionId: state.season.version_id || "", population: totalPopulation(), storageSaved,
+      season: state.season.season_id, versionId: state.season.version_id || "", ...boardPopulation(), storageSaved,
       payload: formationPayload(),
       board: state.board.map((slot) => {
         if (!slot) return null;
