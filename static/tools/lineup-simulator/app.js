@@ -369,6 +369,9 @@ function richTextHtml(text, importedTokens = null) {
 function normalizeBoardUnit(raw) {
   const contributionTraitIds = (raw.contribution_trait_ids || []).map(String);
   const relatedTraitIds = (raw.trait_ids || []).map(String);
+  const simulator = raw.extensions?.simulator || {};
+  const unitSlots = Number.isInteger(simulator.unit_slots) ? Math.max(0, simulator.unit_slots) : null;
+  const populationUnverified = unitSlots === null && simulator.population_unverified === true;
   return {
     id: String(raw.id),
     name: raw.name || "未知棋盘对象",
@@ -385,9 +388,9 @@ function normalizeBoardUnit(raw) {
     stats: raw.stats || {},
     isBoardUnit: true,
     canEquip: raw.can_equip === true,
-    unitSlots: raw.extensions?.simulator?.population_unverified ? 0 : 1,
-    populationUnverified: raw.extensions?.simulator?.population_unverified === true,
-    copyItemsFrom: raw.extensions?.simulator?.copy_items_from || null,
+    unitSlots: unitSlots ?? (populationUnverified ? 0 : 1),
+    populationUnverified,
+    copyItemsFrom: simulator.copy_items_from || null,
   };
 }
 
@@ -903,18 +906,15 @@ function renderBoard() {
   elements.board.innerHTML = state.board.map((slot, index) => boardSlotHtml(slot, index)).join("");
   const units = state.board.filter(Boolean);
   const population = totalPopulation();
-  elements.unitCount.textContent = String(population);
+  const isLowerBound = units.some((slot) => state.championById.get(slot.championId)?.populationUnverified);
+  elements.unitCount.textContent = isLowerBound ? `≥${population}` : String(population);
   elements.totalCost.textContent = String(units.reduce((total, slot) => total + (state.championById.get(slot.championId)?.cost || 0), 0));
   const invalidSpecials = state.board.filter((slot, index) => slot && !specialPlacementIsValid(slot.championId, index)).length;
   elements.boardStatus.textContent = population > state.board.length
     ? `阵容超出 ${population - state.board.length} 人口，请调整后再使用`
     : invalidSpecials
     ? `${invalidSpecials} 个特殊单位未满足解锁条件`
-    : units.length ? `${population} 人口 · ${units.length} 个单位已上阵` : "阵容未配置";
-  if (units.some((slot) => state.championById.get(slot.championId)?.populationUnverified)) {
-    elements.unitCount.textContent = `≥${population}`;
-    elements.boardStatus.textContent = `至少 ${population} 人口 · ${units.length} 个单位已上阵 · 克隆体人口未核定${invalidSpecials ? ` · ${invalidSpecials} 个特殊单位未满足解锁条件` : ""}`;
-  }
+    : units.length ? `${isLowerBound ? "至少 " : ""}${population} 人口 · ${units.length} 个单位已上阵` : "阵容未配置";
   renderTraitSummary();
   renderComponentSummary();
   elements.undo.disabled = state.historyIndex <= 0;

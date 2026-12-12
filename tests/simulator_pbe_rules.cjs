@@ -8,14 +8,14 @@ const source = fs.readFileSync('static/tools/lineup-simulator/app.js', 'utf8').s
 const sandbox = { URLSearchParams, TextEncoder, TextDecoder, Uint8Array, DataView,
   btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary'),
   location: {search: '', origin: 'http://localhost', pathname: '/', hash: ''},
-  document: {querySelector: () => ({dataset: {}}), querySelectorAll: () => []},
+  document: {querySelector: () => ({dataset: {}, classList: {toggle() {}}}), querySelectorAll: () => []},
   localStorage: {getItem: () => null, setItem: () => {}}, window: {},
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync('static/unit-star-icons.js', 'utf8'), sandbox);
 vm.runInContext(source + `
-renderBoard = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; persist = () => {}; hidePopover = () => {};
-globalThis.api = {state, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
+renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; persist = () => {}; hidePopover = () => {};
+globalThis.api = {state, elements, renderBoard, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
 totalPopulation, traitState, hydrateBoard, hydrateTraitModes, effectiveItems, boardUnitAllowance,
 specialPlacementIsValid, encodePayload, decodePayload, formationPayload, pushHistory, applyHistory, posterTraitHtml, cycleUnitStars, removeUnit, unitStars, unitStarsHtml, boardSlotHtml};`, sandbox);
 const a = sandbox.api, s = a.state;
@@ -91,6 +91,31 @@ s.board=[slot('919497',1,['sword']),slot('919497',2,['armor']),slot('rakan-clone
 assert.deepEqual(a.effectiveItems(s.board[2]),['armor'],'highest-star body supplies cloned items');
 s.board[1].stars=1;s.board[0].items.push('bow');
 assert.deepEqual(a.effectiveItems(s.board[2]),['sword','bow'],'equipment count breaks equal-star ties');
+
+// The instrument occupies a hex but costs no population, even with two placed.
+const oceanSong = names.get('海之歌').id;
+const instrument = a.normalizeBoardUnit({
+  id: 'instrument', name: '海之歌乐器', extensions: {simulator: {unit_slots: 0}},
+  placement_rules: [
+    {trait_id: oceanSong, min_units: 3, max_count: 1},
+    {trait_id: oceanSong, min_units: 5, max_count: 2},
+  ],
+});
+assert.equal(a.normalizeBoardUnit({id: 'ordinary'}).unitSlots, 1);
+s.championById.set(instrument.id, instrument);
+s.board = s.champions.filter(hero => hero.traitIds.includes(oceanSong)).slice(0, 5).map(hero => slot(hero.id));
+s.board.push(slot(instrument.id), slot(instrument.id));
+a.renderBoard();
+assert.equal(a.elements.unitCount.textContent, '5');
+assert.equal(a.elements.boardStatus.textContent, '5 人口 · 7 个单位已上阵');
+s.board.push(slot('919497'), slot('rakan-clone'));
+a.renderBoard();
+assert.equal(a.elements.unitCount.textContent, '≥6');
+assert.equal(a.elements.boardStatus.textContent, '至少 6 人口 · 9 个单位已上阵');
+s.board[0] = null;
+a.renderBoard();
+assert.match(a.elements.boardStatus.textContent, /1 个特殊单位未满足解锁条件/);
+s.championById.delete(instrument.id);
 
 s.board=[slot('919103',3),slot(kdaSona.id,2)];
 s.history=[];s.historyIndex=-1;

@@ -71,6 +71,7 @@ python scripts/season_library/import_from_archive.py --source instance/season-ar
 
 - `trait_ids` 表示解锁/筛选关联；只有 `contribution_trait_ids` 决定对象贡献的羁绊，二者不可混用。
 - `placement_rules` 可按 trait_id 或 champion_id 解锁和限量；装备默认禁止，仅 can_equip=true 可装备。
+- 棋盘对象可用 `extensions.simulator.unit_slots` 指定人口，`0` 表示只占棋格。未指定时默认占 1 人口，标有 `population_unverified: true` 的对象只显示阵容人口下限。
 - `availability.type=unlock` 表示解锁弈子；装备 recipe 与 emblem 的 trait_id/fetter_id 驱动合成需求和羁绊贡献。
 - 新玩法展示优先用已支持模板；新模拟器行为仍需代码适配，不承诺任意未来赛季直接可用。
 
