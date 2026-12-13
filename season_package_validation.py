@@ -45,6 +45,36 @@ def validate_population(row, label):
         require(not unverified, f'{label} 已指定 unit_slots，不能同时标记人口未核定')
 
 
+def validate_simulator_choices(rows):
+    trait_ids = {t['id'] for t in rows['traits']}
+    for hero in rows['champions']:
+        rules = (hero.get('extensions') or {}).get('simulator', {})
+        if 'guest_trait_ids' in rules:
+            ids = rules['guest_trait_ids']
+            strings(ids, 'guest_trait_ids')
+            require(0 < len(ids) == len(set(ids)) and set(ids) <= trait_ids, '客串羁绊引用无效')
+    for unit in rows['board_units']:
+        rules = (unit.get('extensions') or {}).get('simulator', {})
+        for key in ('auto_place', 'adjacent'):
+            require(type(rules.get(key, False)) is bool, f'{key} 必须是布尔值')
+        if rules.get('auto_place'):
+            require(rules.get('unit_slots') == 0 and not unit.get('can_equip')
+                    and not unit.get('contribution_trait_ids') and unit.get('placement_rules'),
+                    '自动放置仅支持有解锁条件、零人口、无装备和羁绊贡献的棋盘对象')
+        if 'variants' in rules:
+            variants = rules['variants']
+            require(isinstance(variants, list) and 0 < len(variants) <= 28, '棋盘对象外观列表无效')
+            ids = set()
+            for variant in variants:
+                require(isinstance(variant, dict) and isinstance(variant.get('id'), str)
+                        and variant['id'].strip() and variant['id'] not in ids
+                        and isinstance(variant.get('name'), str) and variant['name'].strip()
+                        and isinstance(variant.get('image'), dict)
+                        and isinstance(variant['image'].get('local_path'), str)
+                        and variant['image']['local_path'].strip(), '棋盘对象外观或图片无效')
+                ids.add(variant['id'])
+
+
 def validate_core(rows):
     for name, group in rows.items():
         for row in group:
@@ -57,6 +87,7 @@ def validate_core(rows):
                 and (img.get('local_path') or img.get('optimized_local_path')),
                 f'{name}/{row["id"]} 缺少本地图标',
             )
+    validate_simulator_choices(rows)
     for row in rows['champions']:
         availability = row.get('availability') or {}
         require(isinstance(availability, dict), '弈子获取条件必须是对象')

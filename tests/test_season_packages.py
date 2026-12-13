@@ -171,6 +171,37 @@ def test_package_rejects_invalid_or_ambiguous_population(prepared, rules):
         package(prepared)
 
 
+def test_auto_placed_variants_share_one_board_unit(prepared):
+    rules = {'unit_slots': 0, 'auto_place': True, 'adjacent': True,
+             'variants': [{'id': 'v1', 'name': '鼓', 'image': {'local_path': 'assets/icon.png'}}]}
+    set_population_rules(prepared, rules)
+    with zipfile.ZipFile(package(prepared)) as archive:
+        units = json.loads(archive.read('data/board_units.json'))['board_units']
+    assert len(units) == 1
+    assert units[0]['extensions']['simulator'] == rules
+
+
+@pytest.mark.parametrize('rules', [
+    {'unit_slots': 1, 'auto_place': True}, {'adjacent': 'true'}, {'variants': []},
+    {'variants': [{'name': '缺图片', 'id': '1'}]},
+    {'variants': [{'name': '重复', 'id': '1', 'image': {'local_path': 'assets/icon.png'}}] * 2},
+    {'variants': [{'name': '缺文件', 'id': '1', 'image': {'local_path': 'assets/missing.jpg'}}]},
+])
+def test_invalid_auto_placement_and_variants_rejected(prepared, rules):
+    set_population_rules(prepared, rules)
+    with pytest.raises(PackageError):
+        package(prepared)
+
+
+def test_unknown_guest_trait_rejected(prepared):
+    path = prepared / 'champions.json'
+    doc = json.loads(path.read_bytes())
+    doc['champions'][0]['extensions'] = {'simulator': {'guest_trait_ids': ['unknown']}}
+    dump(path, doc)
+    with pytest.raises(PackageError, match='客串羁绊'):
+        package(prepared)
+
+
 def test_future_mechanic_overview_survives_upload_and_escapes_html(prepared, manager, app):
     index = json.loads((prepared / 'index.json').read_text('utf8'))
     index['mechanics'] = [{

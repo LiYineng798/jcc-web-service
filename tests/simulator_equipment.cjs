@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/tools/lineup-simulator/app.js', 'utf8');
-const functions = ['equipmentError', 'equipItem', 'positionFormId', 'hydrateBoard', 'getTraitCounts'];
+const functions = ['slotTraits', 'equipmentError', 'equipItem', 'positionFormId', 'hydrateBoard', 'getTraitCounts'];
 const state = {
   championById: new Map([
     ['native', {id:'native', traitIds:['a'], traitContributions:[]}],

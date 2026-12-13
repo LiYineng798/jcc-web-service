@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/tools/lineup-simulator/app.js', 'utf8');
-const names = ['positionFormId', 'hydrateBoard', 'mutate', 'moveUnit', 'getTraitCounts'];
+const names = ['slotTraits', 'syncAutomaticUnits', 'positionFormId', 'hydrateBoard', 'mutate', 'moveUnit', 'getTraitCounts'];
 const form = {front_id: '5179', back_id: '5178', front_rows: 2, legacy_ids: ['5177']};
 const rakan = {id: '5179', traitIds: ['234', '237', '191'], traitContributions: [], positionForm: form};
 const xayah = {id: '5178', traitIds: ['234', '237', '202'], traitContributions: [], positionForm: form};
@@ -11,7 +11,7 @@ const state = {
   champions: [rakan, xayah],
   championById: new Map([[rakan.id, rakan], [xayah.id, xayah]]),
   traitById: new Map(['234', '237', '191', '202'].map(id => [id, {id}])),
-  traits: [], itemById: new Map(), board: Array(28).fill(null),
+  traits: [], boardUnits: [], itemById: new Map(), board: Array(28).fill(null),
 };
 let history = 0;
 const context = vm.createContext({

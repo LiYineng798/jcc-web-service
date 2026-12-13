@@ -61,12 +61,14 @@
         <section class="board-stage" id="boardCapture">
           <div class="board-toolbar">
             <div class="board-stat"><i data-lucide="users"></i><strong id="unitCount">0</strong><span>/ 28</span></div>
-            <div class="board-stat gold-stat"><img src="/static/tools/lineup-simulator/ui/gold.png" alt="费用" /><strong id="totalCost">0</strong><span>总费用</span></div>
+            <div class="board-stat gold-stat" title="按合成所需张数计算，一至四星分别为 1、3、9、27 张"><img src="/static/tools/lineup-simulator/ui/gold.png" alt="费用" /><strong id="totalCost">0</strong><span>总费用</span></div>
             <div class="board-hint"><i data-lucide="layout-grid"></i><span id="boardStatus" role="status">阵容未配置</span></div>
           </div>
           <div class="hex-board-wrap">
             <div class="hex-board" id="boardGrid" role="grid" aria-label="4 行 7 列阵容棋盘"></div>
           </div>
+          <div id="boardOptions" class="board-options" hidden></div>
+          <div class="board-shortcuts"><span>双击弈子或按 C 标记主C</span><span>点击星标或右键升星</span></div>
           <section class="selected-augments-panel" id="selectedAugmentsPanel" aria-label="已选强化符文" hidden>
             <div class="selected-augments-heading">
               <span>强化符文推荐</span>
