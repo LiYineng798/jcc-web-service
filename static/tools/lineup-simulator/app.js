@@ -75,14 +75,6 @@ function availableItemCategories() {
   const populated = new Set(state.items.map((item) => item.category));
   return ITEM_CATEGORIES.filter((category) => category.source.some((source) => populated.has(source)));
 }
-const COST_COLORS = {
-  1: "rgb(175, 175, 175)",
-  2: "rgb(28, 195, 152)",
-  3: "rgb(7, 165, 241)",
-  4: "rgb(213, 105, 230)",
-  5: "rgb(255, 183, 1)",
-  7: "rgb(255, 183, 1)",
-};
 const TRAIT_STYLE_INDEX = { bronze: 1, silver: 2, gold: 3, prismatic: 4 };
 const TRAIT_STYLE_COLORS = {
   0: "#667080",
@@ -101,7 +93,10 @@ const elements = {
   unitCount: document.querySelector("#unitCount"),
   totalCost: document.querySelector("#totalCost"),
   boardStatus: document.querySelector("#boardStatus"),
+  boardSettings: document.querySelector("#boardSettings"),
+  boardSettingsLabel: document.querySelector("#boardSettingsLabel"),
   boardOptions: document.querySelector("#boardOptions"),
+  touchActions: document.querySelector("#touchActions"),
   activeTraitCount: document.querySelector("#activeTraitCount"),
   traitSummary: document.querySelector("#traitSummary"),
   componentSummary: document.querySelector("#componentSummary"),
@@ -960,7 +955,9 @@ function coveredCells() {
 
 function renderBoardOptions() {
   const controls = [];
+  const labels = new Set();
   const selected = state.touchUnit ? state.board.indexOf(state.touchUnit) : -1;
+  elements.touchActions.innerHTML = "";
   if (selected >= 0) {
     const slot = state.touchUnit, hero = state.championById.get(slot.championId);
     const name = variantFor(hero, slot)?.name || hero.boardName || hero.name;
@@ -968,13 +965,13 @@ function renderBoardOptions() {
       const item = state.itemById.get(id);
       return `<button type="button" data-action="unequip" data-item-id="${escapeHtml(id)}" data-item-index="${itemIndex}" aria-label="卸下${escapeHtml(item.name)}"><img src="${escapeHtml(item.icon)}" alt="" />×</button>`;
     }).join("");
-    controls.push(`<div class="touch-actions" data-touch-index="${selected}">
+    elements.touchActions.innerHTML = `<div class="touch-actions" data-touch-index="${selected}">
       <strong>${escapeHtml(name)}</strong>
       ${hero.isBoardUnit ? "" : `<button type="button" data-action="carry" aria-pressed="${Boolean(slot.isCarry)}">${slot.isCarry ? "取消主C" : "设为主C"}</button>
       <button type="button" data-action="star">${unitStars(slot) === 4 ? "回到1星" : "升星"}</button>`}
       <button type="button" data-action="remove">移除</button>
       ${removeItems}
-    </div>`);
+    </div>`;
   }
   state.board.forEach((slot, index) => {
     if (!slot) return;
@@ -984,7 +981,8 @@ function renderBoardOptions() {
     const options = guest ? hero.guestTraitIds.map(id => state.traitById.get(id)) : hero.variants;
     const current = guest ? slot.guestTraitId : slot.variantId;
     const icon = variantFor(hero, slot)?.icon || hero.icon;
-    const label = guest ? `${hero.name}客串` : `${hero.name} · ${index + 1} 格`;
+    labels.add(guest ? "客串" : hero.id === "ocean-song-instrument" ? "乐器" : "形态");
+    const label = guest ? `${hero.name}客串` : `${hero.name} · 第${index + 1}格`;
     controls.push(`<label class="board-choice"><img src="${escapeHtml(icon)}" alt="" />${escapeHtml(label)}
       <select data-unit-choice="${index}">${guest ? '<option value="">选择乐队</option>' : ""}
         ${options.map(option => `<option value="${escapeHtml(option.id)}" ${option.id === current ? "selected" : ""}>${escapeHtml(option.name)}</option>`).join("")}
@@ -994,7 +992,9 @@ function renderBoardOptions() {
     const missing = boardUnitAllowance(unit) - countPlacedUnit(unit.id);
     if (missing > 0) controls.push(`<button type="button" class="text-button" data-restore-unit="${escapeHtml(unit.id)}">补放${escapeHtml(unit.name)} ×${missing}</button>`);
   }
-  elements.boardOptions.hidden = !controls.length;
+  elements.boardSettings.hidden = !controls.length;
+  if (!controls.length) elements.boardSettings.open = false;
+  elements.boardSettingsLabel.textContent = [...labels].join("与") || "补放单位";
   elements.boardOptions.innerHTML = controls.join("");
 }
 
@@ -1049,10 +1049,10 @@ function boardSlotHtml(slot, index, covered = false) {
   const variant = variantFor(hero, slot);
   const boardName = variant?.name || hero.boardName || hero.name;
   const longNameClass = [...boardName].length > 7 ? " is-long" : "";
-  return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
+  return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" style="--unit-color:${costColor(hero.cost)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
     <span class="hex-floor"></span>
-    <span class="unit-portrait" style="--unit-color:${costColor(hero.cost)}"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.icon)}" alt="" /></span></span>
-    ${slot.isCarry ? '<span class="carry-mark">主C</span>' : ""}
+    <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.icon)}" alt="" /></span></span>
+    ${slot.isCarry ? '<span class="carry-mark" aria-hidden="true"></span>' : ""}
     <span class="unit-items">${items}</span>
     <span class="unit-name${longNameClass}">${escapeHtml(boardName)}</span>
     ${!hero.isBoardUnit ? unitStarsHtml(slot, index) : ""}
@@ -1169,7 +1169,8 @@ function updateSelectedItemStatus() {
 }
 
 function costColor(cost) {
-  return COST_COLORS[cost] || COST_COLORS[5];
+  const tier = Number(cost);
+  return `var(--cost-${[1, 2, 3, 4, 5, 7].includes(tier) ? tier : 5})`;
 }
 
 function firstEmptySlot() {
@@ -1249,7 +1250,7 @@ function addChampion(championId, requestedIndex = null) {
   const hero = state.championById.get(championId);
   if (!hero) return;
   if (hero.guestTraitIds?.length && countPlacedUnit(hero.id)) {
-    return showToast(`${hero.name}已上阵，可在棋盘下方切换客串乐队`);
+    return showToast(`${hero.name}已上阵，可在棋盘右上角切换客串乐队`);
   }
   if (hero.uniqueChoice && state.board.some(slot => slot && state.championById.get(slot.championId)?.baseChampionId === hero.baseChampionId)) {
     return showToast("该弈子已上阵，请在特殊规则中切换乐队");
@@ -2433,7 +2434,15 @@ elements.traitFilterClear.addEventListener("click", () => {
 
 document.addEventListener("pointerdown", (event) => {
   if (!elements.traitFilterPicker.contains(event.target)) setTraitFilterMenu(false);
+  closeOtherBoardMenus(event.target);
 });
+
+function closeOtherBoardMenus(target) {
+  for (const menu of document.querySelectorAll(".board-tools details[open]")) {
+    if (!menu.contains(target)) menu.open = false;
+  }
+}
+document.addEventListener("focusin", event => closeOtherBoardMenus(event.target));
 
 elements.itemTabs.addEventListener("click", (event) => {
   const button = event.target.closest("[data-item-category]");
@@ -2489,6 +2498,8 @@ elements.boardOptions.addEventListener("change", event => {
 elements.boardOptions.addEventListener("click", event => {
   const restore = event.target.closest("[data-restore-unit]");
   if (restore) addChampion(restore.dataset.restoreUnit);
+});
+elements.touchActions.addEventListener("click", event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
   const index = Number(event.target.closest("[data-touch-index]").dataset.touchIndex);
@@ -2790,6 +2801,14 @@ window.addEventListener("resize", () => {
   if (elements.posterExportDialog.open) fitPosterPreview();
 });
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    const menu = document.querySelector(".board-tools details[open]");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus({preventScroll: true});
+      return;
+    }
+  }
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { event.preventDefault(); elements.heroSearch.focus(); }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); applyHistory(state.historyIndex + (event.shiftKey ? 1 : -1)); }
   if (event.key === "Escape") { state.selectedItemId = null; setTraitFilterMenu(false); syncLibrarySelectionState(); hidePopover(); }

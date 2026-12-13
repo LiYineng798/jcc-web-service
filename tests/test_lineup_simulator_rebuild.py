@@ -221,9 +221,13 @@ def test_simulator_uses_flat_hex_board_and_requested_cost_colors():
     assert '--cost-3: rgb(7, 165, 241)' in css
     assert '--cost-4: rgb(213, 105, 230)' in css
     assert '--cost-5: rgb(255, 183, 1)' in css
-    assert '--cost-7: rgb(255, 183, 1)' in css
+    assert '--cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%)' in css
     assert 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)' in css
     assert '--col-step: calc(var(--hex-w) + var(--hex-gap))' in css
+    assert '--hex-h: calc(var(--hex-w) * 1.15470054)' in css
+    assert '--row-step: calc(var(--col-step) * .8660254)' in css
+    assert css.count('--row-step:') == 1  # The poster and wide export use the same grid.
+    assert '.hex-floor, .unit-portrait { position: absolute; inset: 0;' in css
     assert 'grid-template-columns: 220px minmax(640px, 1fr) 248px' in css
     assert 'container-type: inline-size' in css
     assert '--hex-w: min(105px, calc(13.333cqw - 6.933px))' in css
@@ -231,6 +235,15 @@ def test_simulator_uses_flat_hex_board_and_requested_cost_colors():
     assert '@container (max-width: 700px)' in css
     assert '.hex-board-wrap { width: 100%; min-width: 0;' in css
     assert '@media (max-width: 600px)' in css
+
+
+def test_simulator_places_optional_settings_and_shortcuts_in_toolbar():
+    html = Path('templates/lineup_simulator.html').read_text(encoding='utf-8')
+    toolbar = html.split('class="board-toolbar"', 1)[1].split('class="hex-board-wrap"', 1)[0]
+    assert '<details id="boardSettings"' in toolbar
+    assert 'id="boardOptions"' in toolbar
+    assert 'aria-label="棋盘操作说明"' in toolbar
+    assert 'board-shortcuts' in toolbar
 
 
 def test_simulator_item_library_has_no_redundant_clear_button():

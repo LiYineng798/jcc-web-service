@@ -248,6 +248,10 @@ for (const expected of [2,6,18,54]) {
   a.cycleUnitStars(0);
 }
 a.toggleCarry(0);
+assert.match(a.boardSlotHtml(s.board[1],1), /--unit-color:var\(--cost-7\)/);
+assert.match(a.boardSlotHtml(s.board[0],0), /aria-label="[^"]+ 主C"/);
+assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark"/);
+assert.doesNotMatch(a.boardSlotHtml(s.board[2],2), /class="carry-mark"/);
 assert.equal(a.defaultPosterChampionId(),'919117');
 a.moveUnit(0,8);
 assert.equal(s.board[8].isCarry,true);
@@ -269,8 +273,11 @@ s.board=a.hydrateBoard([]);
 const instruments=()=>s.board.filter(v=>v?.championId===auto.id);
 const addOcean=i=>a.addChampion(oceanTeam[i].championId,i+7);
 addOcean(0); addOcean(1); assert.equal(instruments().length,0);
+assert.equal(a.elements.boardSettings.hidden,true);
 addOcean(2);
 assert.equal(instruments().length,1);
+assert.equal(a.elements.boardSettings.hidden,false);
+assert.match(a.elements.boardOptions.innerHTML,/data-unit-choice="0"/);
 assert.equal(s.board[0].variantId,'0');
 assert.deepEqual([...a.coveredCells()].sort(),[1,7]);
 assert.deepEqual([...a.adjacentCells(27)].sort(),[20,26]);
@@ -289,8 +296,12 @@ a.removeUnit(13);a.removeUnit(12);a.removeUnit(11);
 assert.equal(instruments().length,1);
 a.removeUnit(0);a.cycleUnitStars(7);
 assert.equal(instruments().length,0,'manual deletion is respected');
+assert.match(a.elements.boardOptions.innerHTML,/data-restore-unit="ocean"/);
+a.elements.boardSettings.open=true;
 a.addChampion(auto.id,0);
 a.removeUnit(10);a.removeUnit(9);assert.equal(instruments().length,0);
+assert.equal(a.elements.boardSettings.hidden,true);
+assert.equal(a.elements.boardSettings.open,false);
 a.applyHistory(s.historyIndex-1);assert.equal(instruments().length,1);
 
 const titan = a.normalizeItem({name:'泰坦',id:'t',stats:{raw:'+20护甲',values:[{source_label:'护甲',value:20}]},
