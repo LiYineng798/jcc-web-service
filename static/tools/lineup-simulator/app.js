@@ -739,18 +739,111 @@ function heroButtonHtml(hero) {
   </button>`;
 }
 
+function recipeParts(item) {
+  return (item.recipe?.component_ids || []).map(id => state.itemById.get(String(id))).filter(Boolean);
+}
+
+function recipeKey(first, second) {
+  return JSON.stringify([first.id, second.id].sort());
+}
+
+function normalRecipes(items) {
+  const parts = items.filter(item => item.category === "component");
+  const recipes = new Map();
+  const extra = [];
+  for (const item of items) {
+    if (item.category !== "completed" && item.category !== "emblem") continue;
+    const pair = recipeParts(item);
+    if (item.recipe?.component_ids?.length !== 2 || pair.length !== 2 || pair.some(part => part.category !== "component")) {
+      if (item.category === "completed") extra.push(item);
+      continue;
+    }
+    const key = recipeKey(...pair);
+    // A season can publish more than one result for the same pair.
+    if (recipes.has(key)) extra.push(item);
+    else recipes.set(key, item);
+  }
+  return { parts, recipes, extra };
+}
+
+function itemButtonHtml(item, { row, column, showRecipe = false } = {}) {
+  const inMatrix = row != null;
+  const header = inMatrix && (!row || !column);
+  const selected = state.selectedItemId === item.id;
+  const parts = recipeParts(item);
+  const formula = parts.map(part => part.name).join(" + ");
+  const label = `选择 ${item.name}${formula ? `，${formula}` : ""}`;
+  const coords = inMatrix ? `data-row="${row}" data-column="${column}" tabindex="${row === 0 && column === 1 ? 0 : -1}"` : "";
+  return `<button class="item-button${header ? " recipe-part" : ""}${showRecipe ? " recipe-result" : ""}${selected ? " is-selected" : ""}" type="button" draggable="true"
+    data-item-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(label)}" aria-pressed="${selected}" ${coords}>
+    <img src="${escapeHtml(item.icon)}" alt="" draggable="false" loading="lazy" decoding="async" />
+    ${showRecipe ? `<strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formula || (item.category === "component" ? "散件" : ""))}</span>` : ""}
+  </button>`;
+}
+
+function normalItemsHtml(query) {
+  const { parts, recipes, extra } = normalRecipes(state.items);
+  const results = [...recipes.values(), ...extra];
+  if (query) {
+    const matches = [...parts, ...results].filter(item =>
+      [item, ...recipeParts(item)].some(entry => normalizeText(entry.name).includes(query)));
+    return matches.map(item => itemButtonHtml(item, { showRecipe: true })).join("");
+  }
+  if (!recipes.size) return results.map(item => itemButtonHtml(item)).join("");
+  const cells = ['<span class="recipe-corner" aria-hidden="true">+</span>'];
+  parts.forEach((part, index) => cells.push(itemButtonHtml(part, { row: 0, column: index + 1 })));
+  parts.forEach((first, i) => {
+    cells.push(itemButtonHtml(first, { row: i + 1, column: 0 }));
+    parts.forEach((second, j) => {
+      const result = recipes.get(recipeKey(first, second));
+      cells.push(result ? itemButtonHtml(result, { row: i + 1, column: j + 1 })
+        : '<span class="recipe-unavailable" aria-hidden="true">·</span>');
+    });
+  });
+  const emblems = results.filter(item => item.category === "emblem").length;
+  return `<div class="recipe-matrix" role="group" aria-label="装备合成表，方向键移动，回车选择" style="--parts:${parts.length}">${cells.join("")}</div>
+    <div class="recipe-caption">
+      <span>${parts.length} 件散件　·　${results.length - emblems} 件成装${emblems ? `　·　${emblems} 枚纹章` : ""}</span>
+      <strong></strong>
+    </div>
+    ${extra.map(item => itemButtonHtml(item, { showRecipe: true })).join("")}`;
+}
+
 function renderItems() {
+  if (detailAnchor && elements.itemGrid.contains(detailAnchor)) hidePopover();
   const categories = availableItemCategories();
   const category = categories.find((item) => item.id === state.itemCategory) || categories[0];
   const query = normalizeText(state.itemSearch);
-  const items = category
-    ? state.items.filter((item) => category.source.includes(item.category) && (!query || normalizeText(item.name).includes(query)))
-    : [];
-  elements.itemGrid.innerHTML = items.length ? items.map((item) => `
-    <button class="item-button ${state.selectedItemId === item.id ? "is-selected" : ""}" type="button" draggable="true" data-item-id="${escapeHtml(item.id)}" aria-label="选择 ${escapeHtml(item.name)}">
-      <img src="${escapeHtml(item.icon)}" alt="" loading="lazy" decoding="async" />
-    </button>`).join("") : '<div class="empty-state">该分类暂无装备</div>';
+  const normal = category?.id === "normal";
+  const html = normal ? normalItemsHtml(query) : state.items
+    .filter(item => category?.source.includes(item.category) && normalizeText(item.name).includes(query))
+    .map(item => itemButtonHtml(item)).join("");
+  elements.itemSearch.placeholder = normal ? "搜索装备或散件" : "搜索装备";
+  elements.itemGrid.innerHTML = html || `<div class="empty-state">${query ? "没有匹配的装备" : "该分类暂无装备"}</div>`;
+  elements.itemGrid.scrollTop = 0;
   updateSelectedItemStatus();
+}
+
+function highlightRecipe(button) {
+  const grid = elements.itemGrid;
+  const caption = grid.querySelector(".recipe-caption strong");
+  if (!caption) return;
+  grid.querySelectorAll(".is-ingredient").forEach(cell => cell.classList.remove("is-ingredient"));
+  button ||= grid.querySelector(".recipe-matrix .is-selected");
+  const item = state.itemById.get(button?.dataset.itemId);
+  if (!item) {
+    caption.textContent = "";
+    return;
+  }
+  const axes = [];
+  for (const axis of ["row", "column"]) {
+    const index = button?.dataset[axis];
+    if (!Number(index)) continue;
+    const part = grid.querySelector(`.recipe-part[data-${axis}="${index}"]`);
+    part.classList.add("is-ingredient");
+    axes.push(state.itemById.get(part.dataset.itemId));
+  }
+  caption.textContent = axes.length === 2 ? `${axes.map(part => part.name).join(" + ")} → ${item.name}` : item.name;
 }
 
 function syncLibrarySelectionState() {
@@ -1051,7 +1144,7 @@ function boardSlotHtml(slot, index, covered = false) {
   const longNameClass = [...boardName].length > 7 ? " is-long" : "";
   return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" style="--unit-color:${costColor(hero.cost)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
     <span class="hex-floor"></span>
-    <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.icon)}" alt="" /></span></span>
+    <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.posterIcon || hero.icon)}" data-fallback-src="${escapeHtml(hero.icon)}" alt="" /></span></span>
     ${slot.isCarry ? '<span class="carry-mark" aria-hidden="true"></span>' : ""}
     <span class="unit-items">${items}</span>
     <span class="unit-name${longNameClass}">${escapeHtml(boardName)}</span>
@@ -1154,7 +1247,8 @@ function renderComponentSummary() {
   const counts = new Map();
   state.board.filter(Boolean).flatMap((slot) => slot.items).forEach((itemId) => {
     const item = state.itemById.get(itemId);
-    (item?.recipe?.component_ids || []).forEach((componentId) => counts.set(String(componentId), (counts.get(String(componentId)) || 0) + 1));
+    const parts = item?.category === "component" ? [item.id] : item?.recipe?.component_ids || [];
+    parts.forEach((componentId) => counts.set(String(componentId), (counts.get(String(componentId)) || 0) + 1));
   });
   elements.componentSummary.innerHTML = counts.size ? [...counts].map(([itemId, count]) => {
     const item = state.itemById.get(itemId);
@@ -1164,6 +1258,7 @@ function renderComponentSummary() {
 
 function updateSelectedItemStatus() {
   const item = state.itemById.get(state.selectedItemId);
+  highlightRecipe();
   elements.selectedHelp.hidden = !item;
   elements.selectedHelp.textContent = item ? `待装备：${item.name}` : "";
 }
@@ -2280,7 +2375,7 @@ function itemEffectsHtml(item) {
 function showItemPopover(itemId, anchor) {
   const item = state.itemById.get(itemId);
   if (!item) return;
-  const components = (item.recipe?.component_ids || []).map(id => state.itemById.get(String(id))).filter(Boolean);
+  const components = recipeParts(item);
   const stats = itemStatsHtml(item);
   const effects = itemEffectsHtml(item);
   elements.popover.innerHTML = `<div class="item-detail">
@@ -2364,8 +2459,9 @@ function showPopover(anchor) {
   popover.scrollTop = 0;
   const rect = anchor.getBoundingClientRect();
   const { width, height } = popover.getBoundingClientRect();
-  const fitsRight = rect.right + width + 18 <= innerWidth;
-  const left = fitsRight ? rect.right + 8 : rect.left - width - 8;
+  const table = anchor.closest(".recipe-matrix")?.getBoundingClientRect();
+  const side = table && (table.left >= width + 18 || table.right + width + 18 <= innerWidth) ? table : rect;
+  const left = side.right + width + 18 <= innerWidth ? side.right + 8 : side.left - width - 8;
   const top = rect.top + height > innerHeight - 10 ? innerHeight - height - 10 : rect.top;
   popover.style.left = `${Math.max(10, Math.min(left, innerWidth - width - 10))}px`;
   popover.style.top = `${Math.max(10, top)}px`;
@@ -2474,11 +2570,34 @@ elements.heroGroups.addEventListener("click", (event) => {
   const button = event.target.closest("[data-hero-id]");
   if (button) addChampion(button.dataset.heroId);
 });
+elements.itemGrid.addEventListener("pointerover", event => {
+  if (event.pointerType !== "touch") highlightRecipe(event.target.closest("[data-row]"));
+});
+elements.itemGrid.addEventListener("pointerleave", () => highlightRecipe());
+elements.itemGrid.addEventListener("focusin", event => {
+  const cell = event.target.closest("[data-row]");
+  if (!cell) return;
+  const previous = elements.itemGrid.querySelector('[data-row][tabindex="0"]');
+  if (previous) previous.tabIndex = -1;
+  cell.tabIndex = 0;
+  highlightRecipe(cell);
+});
+elements.itemGrid.addEventListener("focusout", () => highlightRecipe());
+elements.itemGrid.addEventListener("keydown", event => {
+  const cell = event.target.closest("[data-row]");
+  if (!cell || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  const axis = event.key === "ArrowLeft" || event.key === "ArrowRight" ? "row" : "column";
+  const line = [...elements.itemGrid.querySelectorAll(`button[data-${axis}="${cell.dataset[axis]}"]`)];
+  const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+  line[line.indexOf(cell) + step]?.focus();
+});
 elements.itemGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-item-id]");
   if (!button) return;
   state.selectedItemId = state.selectedItemId === button.dataset.itemId ? null : button.dataset.itemId;
   syncLibrarySelectionState();
+  if (state.selectedItemId && button.hasAttribute("data-row")) highlightRecipe(button);
 });
 elements.augmentGroups.addEventListener("click", (event) => {
   const button = event.target.closest("[data-augment-id]");
@@ -2488,6 +2607,14 @@ elements.selectedAugmentList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-augment-id]");
   if (button) toggleAugment(button.dataset.removeAugmentId);
 });
+
+elements.board.addEventListener("error", event => {
+  const image = event.target;
+  if (!image.matches(".unit-portrait-image[data-fallback-src]")) return;
+  const fallback = image.dataset.fallbackSrc;
+  delete image.dataset.fallbackSrc;
+  if (fallback && fallback !== image.getAttribute("src")) image.src = fallback;
+}, true);
 
 elements.boardOptions.addEventListener("change", event => {
   const select = event.target.closest("[data-unit-choice]");

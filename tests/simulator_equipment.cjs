@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/tools/lineup-simulator/app.js', 'utf8');
-const functions = ['slotTraits', 'equipmentError', 'equipItem', 'positionFormId', 'hydrateBoard', 'getTraitCounts'];
+const functions = ['slotTraits', 'equipmentError', 'equipItem', 'positionFormId', 'hydrateBoard', 'getTraitCounts',
+  'recipeParts', 'recipeKey', 'normalRecipes', 'renderComponentSummary', 'escapeHtml'];
 const state = {
   championById: new Map([
     ['native', {id:'native', traitIds:['a'], traitContributions:[]}],
@@ -70,3 +71,26 @@ assert.deepEqual(items(hydrated[4]),[]);
 state.board = hydrated;
 assert.doesNotThrow(()=>context.getTraitCounts(), 'special board objects have no traitContributions');
 console.log('PASS: emblem contribution, native conflict, duplicate/alias rejection, distinct emblems, item limit, ordinary stacking and restored/imported boards');
+
+const part = id => ({id, name:id, category:'component', icon:id});
+const product = (id, pair, category='completed') => ({id, category, recipe:{component_ids:pair}});
+state.items = [
+  part('1'), part('2'), part('3'), product('double',[1,1]), product('reverse',['2','1']),
+  product('symbol',['1','3'],'emblem'), product('uncraftable',[],'emblem'),
+  product('missing',['4','2']), product('alternative',['1','2']), product('special',['2','3'],'radiant'),
+];
+state.itemById = new Map(state.items.map(item => [item.id,item]));
+const {parts, recipes, extra} = context.normalRecipes(state.items);
+assert.equal(parts.length,3);
+assert.equal(recipes.size,3);
+assert.equal(recipes.get(context.recipeKey(parts[0],parts[0])).id, 'double');
+assert.equal(recipes.get(context.recipeKey(parts[0],parts[1])).id, 'reverse');
+assert.equal(recipes.get(context.recipeKey(parts[1],parts[0])).id, 'reverse');
+assert.equal(recipes.get(context.recipeKey(parts[2],parts[0])).id, 'symbol');
+assert.deepEqual(Array.from(extra, item => item.id), ['missing','alternative']);
+state.board = [{items:['double','reverse','2']}];
+context.elements = {componentSummary:{}};
+context.renderComponentSummary();
+assert.match(context.elements.componentSummary.innerHTML,/alt="1" \/><b>3<\/b>/);
+assert.match(context.elements.componentSummary.innerHTML,/alt="2" \/><b>2<\/b>/);
+console.log('PASS: symmetric recipes, craftable emblems, missing recipes and direct component counts');

@@ -27,9 +27,55 @@ async function checkGrid(page) {
     };
   });
   assert.equal(layout.gaps.length, 63);
+  assert.ok(layout.width <= 88);
   assert.ok(Math.abs(layout.width * 2 / Math.sqrt(3) - layout.height) < .1);
   assert.ok(layout.gaps.every(gap => Math.abs(gap - layout.gap) < .1));
   assert.ok(Math.abs(layout.right) < .1 && Math.abs(layout.bottom) < .1);
+}
+
+async function checkRecipes(page, unit) {
+  const table = page.locator('#itemGrid .recipe-matrix');
+  const cell = (row, col) => table.locator(`[data-row="${row}"][data-column="${col}"]`);
+  const count = await table.locator('.recipe-part[data-row="0"]').count();
+  assert.ok(count > 1);
+  assert.equal(await table.locator('.recipe-part[data-column="0"]').count(), count);
+  const pairs = await table.locator('button:not(.recipe-part)').evaluateAll(cells =>
+    cells.map(({dataset: {row, column, itemId}}) => [row, column, itemId]));
+  for (const [row, col, id] of pairs) {
+    assert.ok(pairs.some(([r,c,i]) => r === col && c === row && i === id));
+  }
+  const titan = table.locator('[data-item-id="2012"]').first();
+  await titan.hover();
+  assert.equal(await table.locator('.recipe-part.is-ingredient').count(), 2);
+  assert.match(await page.locator('.recipe-caption').innerText(), /反曲之弓.*锁子甲.*泰坦的坚决/);
+  const popup = await page.locator('#detailPopover').boundingBox();
+  assert.ok(popup.x + popup.width <= (await table.boundingBox()).x);
+  await titan.click();
+  assert.equal(await table.locator('[data-item-id="2012"][aria-pressed="true"]').count(), 2);
+  await unit.click();
+  assert.equal(await unit.locator('.unit-item[data-item-id="2012"]').count(), 1);
+  await page.keyboard.press('Escape');
+  // The item button must own the drag. Native image dragging can send only a URL.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const from = await cell(0, 1).boundingBox(), to = await unit.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 1, from.y + from.height / 2, { steps: 4 });
+  await page.mouse.move(to.x + 40, to.y + 45, { steps: 20 });
+  await page.mouse.move(to.x + 42, to.y + 46);
+  await page.mouse.up();
+  await unit.locator('.unit-item').nth(1).waitFor({timeout: 5000});
+  assert.equal(await page.locator('#componentSummary .component-stack').count(), 3);
+  await cell(0, 1).focus();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await cell(1, 1).evaluate(el => el === document.activeElement));
+  const search = page.locator('#itemSearch');
+  await search.fill('反曲之弓');
+  const result = page.locator('#itemGrid [data-item-id="2012"]');
+  assert.equal(await result.count(), 1);
+  assert.match(await result.innerText(), /泰坦的坚决/);
+  await search.fill('');
+  await table.waitFor();
 }
 
 async function checkPreview(engine) {
@@ -52,9 +98,11 @@ async function checkPreview(engine) {
     await page.locator('#boardOptions select').waitFor();
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('#boardOptions').isHidden());
+    await checkRecipes(page, unit);
     for (const width of [1440, 320, 390, 600, 768, 1280]) {
       await page.setViewportSize({ width, height: 960 });
       await checkGrid(page);
+      assert.ok(await page.locator('.recipe-matrix').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
       const overlap = await unit.evaluate(cell => {
         const marker = cell.querySelector('.carry-mark').getBoundingClientRect();
         return [...cell.querySelectorAll('.unlock-mark, .unit-name, .unit-stars svg:not(.star-palette)')].some(el => {
@@ -70,7 +118,7 @@ async function checkPreview(engine) {
       await card.waitFor();
       assert.equal((await card.boundingBox()).width, width);
     }
-    console.log(`${engine.name()}: equal gaps, seven-cost border, carry, toolbar and detail widths passed`);
+    console.log(`${engine.name()}: board geometry, carry, recipes, toolbar and detail widths passed`);
   } finally {
     await browser.close();
   }

@@ -228,9 +228,10 @@ def test_simulator_uses_flat_hex_board_and_requested_cost_colors():
     assert '--row-step: calc(var(--col-step) * .8660254)' in css
     assert css.count('--row-step:') == 1  # The poster and wide export use the same grid.
     assert '.hex-floor, .unit-portrait { position: absolute; inset: 0;' in css
-    assert 'grid-template-columns: 220px minmax(640px, 1fr) 248px' in css
+    assert 'grid-template-columns: clamp(180px, 16vw, 212px) minmax(0, 1fr) clamp(316px, 26vw, 358px)' in css
     assert 'container-type: inline-size' in css
-    assert '--hex-w: min(105px, calc(13.333cqw - 6.933px))' in css
+    assert '--hex-w: min(88px, calc((100cqw - var(--hex-gap) * 6.5) / 7.5))' in css
+    assert css.count('--hex-w:') == 3  # One interactive width and two independent export sizes.
     assert 'width: calc(var(--col-step) * 6.5 + var(--hex-w))' in css
     assert '@container (max-width: 700px)' in css
     assert '.hex-board-wrap { width: 100%; min-width: 0;' in css
