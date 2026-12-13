@@ -368,6 +368,15 @@ def import_season(source_root: Path, catalog_entry: dict, *, official_only: bool
         traits_doc,
         load_json,
     )
+    extra_units = version_dir / "simulator_units.json"
+    if extra_units.is_file():
+        units = supplements["board_units"]
+        known = {unit["id"] for unit in units}
+        for unit in load_json(extra_units)["board_units"]:
+            if unit["id"] in known:
+                raise ValueError(f"重复的棋盘对象：{unit['id']}")
+            known.add(unit["id"])
+            units.append(unit)
     board_units_doc = {
         "version_id": version_meta["version_id"],
         "rich_text_version": 1,

@@ -75,14 +75,6 @@ function availableItemCategories() {
   const populated = new Set(state.items.map((item) => item.category));
   return ITEM_CATEGORIES.filter((category) => category.source.some((source) => populated.has(source)));
 }
-const COST_COLORS = {
-  1: "rgb(175, 175, 175)",
-  2: "rgb(28, 195, 152)",
-  3: "rgb(7, 165, 241)",
-  4: "rgb(213, 105, 230)",
-  5: "rgb(255, 183, 1)",
-  7: "rgb(255, 183, 1)",
-};
 const TRAIT_STYLE_INDEX = { bronze: 1, silver: 2, gold: 3, prismatic: 4 };
 const TRAIT_STYLE_COLORS = {
   0: "#667080",
@@ -101,6 +93,10 @@ const elements = {
   unitCount: document.querySelector("#unitCount"),
   totalCost: document.querySelector("#totalCost"),
   boardStatus: document.querySelector("#boardStatus"),
+  boardSettings: document.querySelector("#boardSettings"),
+  boardSettingsLabel: document.querySelector("#boardSettingsLabel"),
+  boardOptions: document.querySelector("#boardOptions"),
+  touchActions: document.querySelector("#touchActions"),
   activeTraitCount: document.querySelector("#activeTraitCount"),
   traitSummary: document.querySelector("#traitSummary"),
   componentSummary: document.querySelector("#componentSummary"),
@@ -317,6 +313,9 @@ function normalizeChampion(raw, traitsByName) {
     posterIcon: seasonAsset(raw.images?.icon?.local_path || raw.images?.icon?.optimized_local_path),
     splash: seasonAsset(raw.images?.splash?.local_path || raw.images?.icon?.local_path),
     skill: raw.skills?.[0] || null,
+    role: typeof raw.role === "string" ? raw.role : "",
+    statsByStar: raw.stats_by_star || {},
+    guestTraitIds: (raw.extensions?.simulator?.guest_trait_ids || []).map(String).filter(id => traitsByName.has(id)),
     stats: raw.stats_by_star?.["1"] || {},
     attackRange: Number(raw.stats_by_star?.["1"]?.attack_range || 0),
     unitSlots: simulatorRules.unitSlots,
@@ -363,9 +362,10 @@ function richTextHtml(text, importedTokens = null) {
   const tokens = Array.isArray(importedTokens) && importedTokens.some((token) => token.type === "stat")
     ? importedTokens
     : fallbackRichTextTokens(text);
-  if (!tokens.some((token) => token.type === "stat")) return escapeHtml(text);
+  const prose = value => escapeHtml(value).replace(/ {2,}/g, "\n");
+  if (!tokens.some((token) => token.type === "stat")) return prose(text);
   return tokens.map((token) => {
-    if (token.type === "text") return escapeHtml(token.value);
+    if (token.type === "text") return prose(token.value);
     const label = token.label || token.source_label || token.stat || "属性加成";
     const kind = token.kind || String(token.stat || "stat").replaceAll("_", "-");
     const iconName = STAT_ICON_OVERRIDES[token.stat] || token.icon;
@@ -399,6 +399,11 @@ function normalizeBoardUnit(raw) {
     canEquip: raw.can_equip === true,
     ...populationRules(simulator),
     copyItemsFrom: simulator.copy_items_from || null,
+    autoPlace: simulator.auto_place === true,
+    adjacent: simulator.adjacent === true,
+    variants: (simulator.variants || []).map(variant => ({
+      id: String(variant.id), name: variant.name, icon: seasonAsset(variant.image.local_path),
+    })),
   };
 }
 
@@ -436,6 +441,7 @@ function normalizeItem(raw) {
     description: raw.description || "",
     descriptionTokens: raw.description_tokens || null,
     stats: raw.stats?.raw || "",
+    statValues: Array.isArray(raw.stats?.values) ? raw.stats.values : [],
     effects: raw.effects || [],
     unique: Boolean(raw.unique),
     recipe: raw.recipe || { type: "none", component_ids: [] },
@@ -549,11 +555,9 @@ async function loadSeason(seasonId, importedPayload = null) {
     state.traitById = new Map(state.traits.map((item) => [item.id, item]));
     state.itemById = new Map(state.items.map((item) => [item.id, item]));
     state.augmentById = new Map(state.augments.map((item) => [item.id, item]));
-    state.tftCodeMap = {};
-    try {
-      const codebook = await fetchJson(`${seasonDataRoot}/tft-codebook.json?v=${stamp}`);
-      state.tftCodeMap = codebook.codes || {};
-    } catch { /* A season can be used before a TFT codebook is available. */ }
+    // Some seasons have no external codebook. Only request it for a TFT import.
+    state.tftCodeMap = null;
+    state.tftCodeUrl = `${seasonDataRoot}/tft-codebook.json?v=${stamp}`;
     let payload = readStoredFormation(seasonId);
     if (importedPayload?.season === seasonId) {
       payload = importedPayload.format === "JCC2" ? decodePayload(importedPayload.code) : importedPayload;
@@ -584,12 +588,18 @@ function hydrateBoard(rawBoard) {
     const championId = positionFormId(slot.championId, index);
     if (!state.championById.has(championId)) return;
     const hero = state.championById.get(championId);
-    if (hero.uniqueChoice) {
-      if (selectedFamilies.has(hero.baseChampionId)) return;
-      selectedFamilies.add(hero.baseChampionId);
+    if (hero.uniqueChoice || hero.guestTraitIds?.length) {
+      const family = hero.baseChampionId || hero.id;
+      if (selectedFamilies.has(family)) return;
+      selectedFamilies.add(family);
     }
     const hydrated = { championId, items: [] };
     if (!hero.isBoardUnit && Number(slot.stars ?? slot.star) > 1) hydrated.stars = unitStars(slot);
+    if (!hero.isBoardUnit && slot.isCarry === true) hydrated.isCarry = true;
+    if (hero.guestTraitIds?.includes(slot.guestTraitId)) hydrated.guestTraitId = slot.guestTraitId;
+    if (hero.variants?.length) {
+      hydrated.variantId = hero.variants.find(v => v.id === slot.variantId)?.id || nextVariant(hero, board);
+    }
     const itemIds = Array.isArray(slot.items) ? slot.items : [];
     itemIds.map(String).forEach((itemId) => {
       if (!equipmentError(hydrated, itemId)) hydrated.items.push(itemId);
@@ -656,7 +666,7 @@ function renderFilters() {
   }).join("");
   const selectedTraitId = [...state.traitFilters][0] || "all";
   const championCountByTrait = new Map();
-  state.champions.forEach((hero) => hero.traitIds.forEach((traitId) => {
+  state.champions.forEach((hero) => [...hero.traitIds, ...hero.guestTraitIds].forEach((traitId) => {
     championCountByTrait.set(traitId, (championCountByTrait.get(traitId) || 0) + 1);
   }));
   const selectedTrait = state.traitById.get(selectedTraitId) || null;
@@ -714,7 +724,7 @@ function renderHeroes() {
 }
 
 function heroButtonHtml(hero) {
-  const filterTraitIds = hero.isBoardUnit ? hero.boardUnitTraitIds : hero.traitIds;
+  const filterTraitIds = hero.isBoardUnit ? hero.boardUnitTraitIds : [...hero.traitIds, ...hero.guestTraitIds];
   const traitMismatch = state.traitFilters.size > 0 && ![...state.traitFilters].every((id) => filterTraitIds.includes(id));
   const unlocked = hero.availability?.type === "unlock";
   const allowance = hero.isBoardUnit ? boardUnitAllowance(hero) : null;
@@ -729,18 +739,111 @@ function heroButtonHtml(hero) {
   </button>`;
 }
 
+function recipeParts(item) {
+  return (item.recipe?.component_ids || []).map(id => state.itemById.get(String(id))).filter(Boolean);
+}
+
+function recipeKey(first, second) {
+  return JSON.stringify([first.id, second.id].sort());
+}
+
+function normalRecipes(items) {
+  const parts = items.filter(item => item.category === "component");
+  const recipes = new Map();
+  const extra = [];
+  for (const item of items) {
+    if (item.category !== "completed" && item.category !== "emblem") continue;
+    const pair = recipeParts(item);
+    if (item.recipe?.component_ids?.length !== 2 || pair.length !== 2 || pair.some(part => part.category !== "component")) {
+      if (item.category === "completed") extra.push(item);
+      continue;
+    }
+    const key = recipeKey(...pair);
+    // A season can publish more than one result for the same pair.
+    if (recipes.has(key)) extra.push(item);
+    else recipes.set(key, item);
+  }
+  return { parts, recipes, extra };
+}
+
+function itemButtonHtml(item, { row, column, showRecipe = false } = {}) {
+  const inMatrix = row != null;
+  const header = inMatrix && (!row || !column);
+  const selected = state.selectedItemId === item.id;
+  const parts = recipeParts(item);
+  const formula = parts.map(part => part.name).join(" + ");
+  const label = `选择 ${item.name}${formula ? `，${formula}` : ""}`;
+  const coords = inMatrix ? `data-row="${row}" data-column="${column}" tabindex="${row === 0 && column === 1 ? 0 : -1}"` : "";
+  return `<button class="item-button${header ? " recipe-part" : ""}${showRecipe ? " recipe-result" : ""}${selected ? " is-selected" : ""}" type="button" draggable="true"
+    data-item-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(label)}" aria-pressed="${selected}" ${coords}>
+    <img src="${escapeHtml(item.icon)}" alt="" draggable="false" loading="lazy" decoding="async" />
+    ${showRecipe ? `<strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formula || (item.category === "component" ? "散件" : ""))}</span>` : ""}
+  </button>`;
+}
+
+function normalItemsHtml(query) {
+  const { parts, recipes, extra } = normalRecipes(state.items);
+  const results = [...recipes.values(), ...extra];
+  if (query) {
+    const matches = [...parts, ...results].filter(item =>
+      [item, ...recipeParts(item)].some(entry => normalizeText(entry.name).includes(query)));
+    return matches.map(item => itemButtonHtml(item, { showRecipe: true })).join("");
+  }
+  if (!recipes.size) return results.map(item => itemButtonHtml(item)).join("");
+  const cells = ['<span class="recipe-corner" aria-hidden="true">+</span>'];
+  parts.forEach((part, index) => cells.push(itemButtonHtml(part, { row: 0, column: index + 1 })));
+  parts.forEach((first, i) => {
+    cells.push(itemButtonHtml(first, { row: i + 1, column: 0 }));
+    parts.forEach((second, j) => {
+      const result = recipes.get(recipeKey(first, second));
+      cells.push(result ? itemButtonHtml(result, { row: i + 1, column: j + 1 })
+        : '<span class="recipe-unavailable" aria-hidden="true">·</span>');
+    });
+  });
+  const emblems = results.filter(item => item.category === "emblem").length;
+  return `<div class="recipe-matrix" role="group" aria-label="装备合成表，方向键移动，回车选择" style="--parts:${parts.length}">${cells.join("")}</div>
+    <div class="recipe-caption">
+      <span>${parts.length} 件散件　·　${results.length - emblems} 件成装${emblems ? `　·　${emblems} 枚纹章` : ""}</span>
+      <strong></strong>
+    </div>
+    ${extra.map(item => itemButtonHtml(item, { showRecipe: true })).join("")}`;
+}
+
 function renderItems() {
+  if (detailAnchor && elements.itemGrid.contains(detailAnchor)) hidePopover();
   const categories = availableItemCategories();
   const category = categories.find((item) => item.id === state.itemCategory) || categories[0];
   const query = normalizeText(state.itemSearch);
-  const items = category
-    ? state.items.filter((item) => category.source.includes(item.category) && (!query || normalizeText(item.name).includes(query)))
-    : [];
-  elements.itemGrid.innerHTML = items.length ? items.map((item) => `
-    <button class="item-button ${state.selectedItemId === item.id ? "is-selected" : ""}" type="button" draggable="true" data-item-id="${escapeHtml(item.id)}" aria-label="选择 ${escapeHtml(item.name)}">
-      <img src="${escapeHtml(item.icon)}" alt="" loading="lazy" decoding="async" />
-    </button>`).join("") : '<div class="empty-state">该分类暂无装备</div>';
+  const normal = category?.id === "normal";
+  const html = normal ? normalItemsHtml(query) : state.items
+    .filter(item => category?.source.includes(item.category) && normalizeText(item.name).includes(query))
+    .map(item => itemButtonHtml(item)).join("");
+  elements.itemSearch.placeholder = normal ? "搜索装备或散件" : "搜索装备";
+  elements.itemGrid.innerHTML = html || `<div class="empty-state">${query ? "没有匹配的装备" : "该分类暂无装备"}</div>`;
+  elements.itemGrid.scrollTop = 0;
   updateSelectedItemStatus();
+}
+
+function highlightRecipe(button) {
+  const grid = elements.itemGrid;
+  const caption = grid.querySelector(".recipe-caption strong");
+  if (!caption) return;
+  grid.querySelectorAll(".is-ingredient").forEach(cell => cell.classList.remove("is-ingredient"));
+  button ||= grid.querySelector(".recipe-matrix .is-selected");
+  const item = state.itemById.get(button?.dataset.itemId);
+  if (!item) {
+    caption.textContent = "";
+    return;
+  }
+  const axes = [];
+  for (const axis of ["row", "column"]) {
+    const index = button?.dataset[axis];
+    if (!Number(index)) continue;
+    const part = grid.querySelector(`.recipe-part[data-${axis}="${index}"]`);
+    part.classList.add("is-ingredient");
+    axes.push(state.itemById.get(part.dataset.itemId));
+  }
+  caption.textContent = axes.length === 2 ? `${axes.map(part => part.name).join(" + ")} → ${item.name}` : item.name;
 }
 
 function syncLibrarySelectionState() {
@@ -897,6 +1000,97 @@ function cycleUnitStars(index) {
   mutate(() => { slot.stars = unitStars(slot) % 4 + 1; });
 }
 
+function toggleCarry(index) {
+  const slot = state.board[index];
+  if (!slot || state.championById.get(slot.championId)?.isBoardUnit) return;
+  mutate(() => {
+    if (slot.isCarry) delete slot.isCarry;
+    else slot.isCarry = true;
+  });
+}
+
+function unitCost(slot) {
+  const hero = state.championById.get(slot.championId);
+  return (hero?.cost || 0) * 3 ** (unitStars(slot) - 1);
+}
+
+function slotTraits(hero, slot) {
+  return slot?.guestTraitId ? [...hero.traitIds, slot.guestTraitId] : hero.traitIds;
+}
+
+function variantFor(hero, slot) {
+  return hero?.variants?.find(v => v.id === slot?.variantId);
+}
+
+function nextVariant(hero, board = state.board) {
+  const used = new Set(board.filter(s => s?.championId === hero.id).map(s => s.variantId));
+  return (hero.variants.find(v => !used.has(v.id)) || hero.variants[0]).id;
+}
+
+// Odd rows are shifted half a hex to the right. Never wrap across the board edges.
+function adjacentCells(index) {
+  const row = Math.floor(index / 7), column = index % 7;
+  const offset = row % 2 ? 1 : -1;
+  return [[0, -1], [0, 1], [-1, 0], [-1, offset], [1, 0], [1, offset]]
+    .filter(([dr, dc]) => row + dr >= 0 && row + dr < 4 && column + dc >= 0 && column + dc < 7)
+    .map(([dr, dc]) => index + dr * 7 + dc);
+}
+
+function coveredCells() {
+  const covered = new Set();
+  state.board.forEach((slot, index) => {
+    if (slot && state.championById.get(slot.championId)?.adjacent && specialPlacementIsValid(slot.championId, index)) {
+      adjacentCells(index).forEach(cell => covered.add(cell));
+    }
+  });
+  return covered;
+}
+
+function renderBoardOptions() {
+  const controls = [];
+  const labels = new Set();
+  const selected = state.touchUnit ? state.board.indexOf(state.touchUnit) : -1;
+  elements.touchActions.innerHTML = "";
+  if (selected >= 0) {
+    const slot = state.touchUnit, hero = state.championById.get(slot.championId);
+    const name = variantFor(hero, slot)?.name || hero.boardName || hero.name;
+    const removeItems = slot.items.map((id, itemIndex) => {
+      const item = state.itemById.get(id);
+      return `<button type="button" data-action="unequip" data-item-id="${escapeHtml(id)}" data-item-index="${itemIndex}" aria-label="卸下${escapeHtml(item.name)}"><img src="${escapeHtml(item.icon)}" alt="" />×</button>`;
+    }).join("");
+    elements.touchActions.innerHTML = `<div class="touch-actions" data-touch-index="${selected}">
+      <strong>${escapeHtml(name)}</strong>
+      ${hero.isBoardUnit ? "" : `<button type="button" data-action="carry" aria-pressed="${Boolean(slot.isCarry)}">${slot.isCarry ? "取消主C" : "设为主C"}</button>
+      <button type="button" data-action="star">${unitStars(slot) === 4 ? "回到1星" : "升星"}</button>`}
+      <button type="button" data-action="remove">移除</button>
+      ${removeItems}
+    </div>`;
+  }
+  state.board.forEach((slot, index) => {
+    if (!slot) return;
+    const hero = state.championById.get(slot.championId);
+    const guest = hero.guestTraitIds?.length;
+    if (!guest && !hero.variants?.length) return;
+    const options = guest ? hero.guestTraitIds.map(id => state.traitById.get(id)) : hero.variants;
+    const current = guest ? slot.guestTraitId : slot.variantId;
+    const icon = variantFor(hero, slot)?.icon || hero.icon;
+    labels.add(guest ? "客串" : hero.id === "ocean-song-instrument" ? "乐器" : "形态");
+    const label = guest ? `${hero.name}客串` : `${hero.name} · 第${index + 1}格`;
+    controls.push(`<label class="board-choice"><img src="${escapeHtml(icon)}" alt="" />${escapeHtml(label)}
+      <select data-unit-choice="${index}">${guest ? '<option value="">选择乐队</option>' : ""}
+        ${options.map(option => `<option value="${escapeHtml(option.id)}" ${option.id === current ? "selected" : ""}>${escapeHtml(option.name)}</option>`).join("")}
+      </select></label>`);
+  });
+  for (const unit of state.boardUnits.filter(unit => unit.autoPlace)) {
+    const missing = boardUnitAllowance(unit) - countPlacedUnit(unit.id);
+    if (missing > 0) controls.push(`<button type="button" class="text-button" data-restore-unit="${escapeHtml(unit.id)}">补放${escapeHtml(unit.name)} ×${missing}</button>`);
+  }
+  elements.boardSettings.hidden = !controls.length;
+  if (!controls.length) elements.boardSettings.open = false;
+  elements.boardSettingsLabel.textContent = [...labels].join("与") || "补放单位";
+  elements.boardOptions.innerHTML = controls.join("");
+}
+
 function removeUnit(index) {
   if (!state.board[index]) return;
   hidePopover();
@@ -909,12 +1103,15 @@ function unitStarsHtml(slot, index) {
 }
 
 function renderBoard() {
+  hidePopover();
   elements.board.classList.toggle("hide-names", !state.showNames);
-  elements.board.innerHTML = state.board.map((slot, index) => boardSlotHtml(slot, index)).join("");
+  const covered = coveredCells();
+  elements.board.innerHTML = state.board.map((slot, index) => boardSlotHtml(slot, index, covered.has(index))).join("");
+  renderBoardOptions();
   const units = state.board.filter(Boolean);
   const { population, populationIsLowerBound } = boardPopulation(units);
   elements.unitCount.textContent = populationIsLowerBound ? `≥${population}` : String(population);
-  elements.totalCost.textContent = String(units.reduce((total, slot) => total + (state.championById.get(slot.championId)?.cost || 0), 0));
+  elements.totalCost.textContent = String(units.reduce((total, slot) => total + unitCost(slot), 0));
   const invalidSpecials = state.board.filter((slot, index) => slot && !specialPlacementIsValid(slot.championId, index)).length;
   const status = units.length
     ? [`${populationIsLowerBound ? "至少 " : ""}${population} 人口`, `${units.length} 个单位已上阵`]
@@ -932,8 +1129,9 @@ function renderBoard() {
   elements.exportPoster.disabled = units.length === 0;
 }
 
-function boardSlotHtml(slot, index) {
-  if (!slot) return `<button class="hex-cell" type="button" role="gridcell" data-slot-index="${index}" aria-label="空棋格 ${index + 1}"><span class="hex-floor"></span></button>`;
+function boardSlotHtml(slot, index, covered = false) {
+  const area = covered ? " in-aura" : "";
+  if (!slot) return `<button class="hex-cell${area}" type="button" role="gridcell" data-slot-index="${index}" aria-label="空棋格 ${index + 1}"><span class="hex-floor"></span></button>`;
   const hero = state.championById.get(slot.championId);
   if (!hero) return `<button class="hex-cell" type="button" role="gridcell" data-slot-index="${index}"><span class="hex-floor"></span></button>`;
   const items = effectiveItems(slot).map((itemId, itemIndex) => {
@@ -941,11 +1139,13 @@ function boardSlotHtml(slot, index) {
     return item ? `<span class="unit-item" data-item-id="${escapeHtml(item.id)}" data-slot-index="${index}" data-item-index="${itemIndex}"><img src="${escapeHtml(item.icon)}" alt="${escapeHtml(item.name)}" /></span>` : "";
   }).join("");
   const validSpecial = !hero.isBoardUnit || specialPlacementIsValid(hero.id, index);
-  const boardName = hero.boardName || hero.name;
+  const variant = variantFor(hero, slot);
+  const boardName = variant?.name || hero.boardName || hero.name;
   const longNameClass = [...boardName].length > 7 ? " is-long" : "";
-  return `<div class="hex-cell has-unit ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" aria-label="${escapeHtml(hero.name)}">
+  return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" style="--unit-color:${costColor(hero.cost)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
     <span class="hex-floor"></span>
-    <span class="unit-portrait" style="--unit-color:${costColor(hero.cost)}"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(hero.icon)}" alt="" /></span></span>
+    <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.posterIcon || hero.icon)}" data-fallback-src="${escapeHtml(hero.icon)}" alt="" /></span></span>
+    ${slot.isCarry ? '<span class="carry-mark" aria-hidden="true"></span>' : ""}
     <span class="unit-items">${items}</span>
     <span class="unit-name${longNameClass}">${escapeHtml(boardName)}</span>
     ${!hero.isBoardUnit ? unitStarsHtml(slot, index) : ""}
@@ -967,7 +1167,8 @@ function getTraitCounts() {
   state.board.filter(Boolean).forEach((slot) => {
     const hero = state.championById.get(slot.championId);
     const contributorId = hero?.baseChampionId || hero?.id;
-    hero?.traitIds.forEach((traitId) => addContributor(traitId, contributorId,
+    if (!hero) return;
+    slotTraits(hero, slot).forEach((traitId) => addContributor(traitId, contributorId,
       state.traitById.get(traitId)?.counting?.count_mode === "star_sum" ? slot.stars || 1 : 1));
     hero?.traitContributions?.forEach(({ traitId, count }) => addContributor(traitId, hero.id, count));
     slot.items.forEach((itemId) => {
@@ -1034,7 +1235,7 @@ function renderTraitSummary() {
     if (trait.counting?.sides?.length) breakpointText = `${state.traitModes?.[trait.id] || "A"}面 · ${[...new Set(selectedTraitBreakpoints(trait).map(p => p.min_units))].join(" > ")}`;
     if (trait.counting?.count_mode === "star_sum") breakpointText += " 星";
     const background = status.styleIndex === "unique" ? `${UI_ROOT}/unique.svg` : `${UI_ROOT}/${status.styleIndex}.svg`;
-    return `<div class="trait-row" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}" data-trait-id="${escapeHtml(trait.id)}" data-tier-rank="${traitTierRank(status)}">
+    return `<div class="trait-row" tabindex="0" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}" data-trait-id="${escapeHtml(trait.id)}" data-tier-rank="${traitTierRank(status)}">
       <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${trait.icon ? `<img class="trait-badge-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
       <span class="trait-copy"><strong>${escapeHtml(trait.name)}</strong><small>${escapeHtml(breakpointText)}</small></span>
       <span class="trait-count">${count}</span>
@@ -1046,22 +1247,25 @@ function renderComponentSummary() {
   const counts = new Map();
   state.board.filter(Boolean).flatMap((slot) => slot.items).forEach((itemId) => {
     const item = state.itemById.get(itemId);
-    (item?.recipe?.component_ids || []).forEach((componentId) => counts.set(String(componentId), (counts.get(String(componentId)) || 0) + 1));
+    const parts = item?.category === "component" ? [item.id] : item?.recipe?.component_ids || [];
+    parts.forEach((componentId) => counts.set(String(componentId), (counts.get(String(componentId)) || 0) + 1));
   });
   elements.componentSummary.innerHTML = counts.size ? [...counts].map(([itemId, count]) => {
     const item = state.itemById.get(itemId);
-    return item ? `<span class="component-stack" data-item-id="${escapeHtml(item.id)}"><img src="${escapeHtml(item.icon)}" alt="${escapeHtml(item.name)}" /><b>${count}</b></span>` : "";
+    return item ? `<span class="component-stack" tabindex="0" data-item-id="${escapeHtml(item.id)}"><img src="${escapeHtml(item.icon)}" alt="${escapeHtml(item.name)}" /><b>${count}</b></span>` : "";
   }).join("") : '<span class="muted">暂无装备</span>';
 }
 
 function updateSelectedItemStatus() {
   const item = state.itemById.get(state.selectedItemId);
+  highlightRecipe();
   elements.selectedHelp.hidden = !item;
   elements.selectedHelp.textContent = item ? `待装备：${item.name}` : "";
 }
 
 function costColor(cost) {
-  return COST_COLORS[cost] || COST_COLORS[5];
+  const tier = Number(cost);
+  return `var(--cost-${[1, 2, 3, 4, 5, 7].includes(tier) ? tier : 5})`;
 }
 
 function firstEmptySlot() {
@@ -1140,6 +1344,9 @@ function specialPlacementIsValid(unitId, index) {
 function addChampion(championId, requestedIndex = null) {
   const hero = state.championById.get(championId);
   if (!hero) return;
+  if (hero.guestTraitIds?.length && countPlacedUnit(hero.id)) {
+    return showToast(`${hero.name}已上阵，可在棋盘右上角切换客串乐队`);
+  }
   if (hero.uniqueChoice && state.board.some(slot => slot && state.championById.get(slot.championId)?.baseChampionId === hero.baseChampionId)) {
     return showToast("该弈子已上阵，请在特殊规则中切换乐队");
   }
@@ -1151,7 +1358,60 @@ function addChampion(championId, requestedIndex = null) {
   }
   const index = requestedIndex ?? automaticSlot(hero);
   if (index < 0) return showToast("棋盘已满");
-  mutate(() => { state.board[index] = { championId, items: [] }; });
+  mutate(() => { state.board[index] = newUnitSlot(hero); });
+}
+
+function newUnitSlot(hero) {
+  const slot = { championId: hero.id, items: [] };
+  if (hero.variants?.length) slot.variantId = nextVariant(hero);
+  return slot;
+}
+
+function setUnitChoice(index, value) {
+  const slot = state.board[index];
+  if (!slot) return;
+  const hero = state.championById.get(slot.championId);
+  if (hero.variants?.some(v => v.id === value)) {
+    mutate(() => { slot.variantId = value; });
+  } else if (hero.guestTraitIds?.includes(value) || (hero.guestTraitIds?.length && !value)) {
+    if (value && slot.items.some(id => state.itemById.get(id)?.grantedTraitId === value)) {
+      showToast("请先移除对应的纹章");
+      renderBoardOptions();
+      return;
+    }
+    mutate(() => {
+      if (value) slot.guestTraitId = value;
+      else delete slot.guestTraitId;
+    });
+  }
+}
+
+// Only new unlocks are added. A deliberate removal stays removed until a new
+// threshold is reached, and reloading a draft never rearranges the board.
+function syncAutomaticUnits(previous) {
+  for (const [unit, before] of previous) {
+    const after = boardUnitAllowance(unit);
+    if (after === before) continue;
+    let placed = countPlacedUnit(unit.id);
+    if (after < before) {
+      for (let i = state.board.length - 1; i >= 0 && placed > after; i--) {
+        if (state.board[i]?.championId === unit.id) {
+          state.board[i] = null;
+          placed--;
+        }
+      }
+      continue;
+    }
+    const amount = Math.min(after - before, after - placed);
+    for (let n = 0; n < amount; n++) {
+      const index = firstEmptySlot();
+      if (index < 0) {
+        showToast(`棋盘已满，腾出空格后可补放${unit.name}`);
+        break;
+      }
+      state.board[index] = newUnitSlot(unit);
+    }
+  }
 }
 
 function equipmentError(slot, itemId) {
@@ -1161,7 +1421,7 @@ function equipmentError(slot, itemId) {
   if (hero.canEquip === false) return "棋盘对象不能携带装备";
   if (item.category === "emblem") {
     const traitId = item.grantedTraitId;
-    if (traitId && hero.traitIds.includes(traitId)) {
+    if (traitId && slotTraits(hero, slot).includes(traitId)) {
       return "该弈子已拥有此羁绊，不能佩戴对应纹章";
     }
     if (slot.items.some((id) => id === itemId || (
@@ -1192,10 +1452,12 @@ function moveUnit(fromIndex, toIndex) {
 }
 
 function mutate(callback) {
+  const previous = state.boardUnits.filter(unit => unit.autoPlace).map(unit => [unit, boardUnitAllowance(unit)]);
   callback();
   state.board.forEach((slot, index) => {
     if (slot) slot.championId = positionFormId(slot.championId, index);
   });
+  syncAutomaticUnits(previous);
   pushHistory();
   renderBoard();
   syncLibrarySelectionState();
@@ -1314,7 +1576,9 @@ function normalizeFormationCode(value) {
 function encodePayload(payload = formationPayload()) {
   // Keep existing JCC2 codes unchanged. Extended preview settings use the
   // already supported JSON envelope so sharing never silently drops stars/sides.
-  if (state.simulatorControls || payload.board?.some(slot => unitStars(slot) > 1)) return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  if (state.simulatorControls || payload.board?.some(slot => unitStars(slot) > 1 || slot?.isCarry || slot?.variantId || slot?.guestTraitId)) {
+    return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  }
   const codebook = formationCodebook();
   const bytes = new Uint8Array(FORMATION_TOTAL_BYTES);
   const view = new DataView(bytes.buffer);
@@ -1462,10 +1726,18 @@ async function handleCodeConfirm() {
     const rawCode = normalizeFormationCode(elements.code.value);
     if (isTftTeamCode(rawCode)) {
       const seasonMatch = rawCode.match(/TFTSet([0-9]+(?:\.[0-9]+)?)/i);
-      const targetSeason = seasonMatch ? ({ "16.5": "s16_5", "16": "s16_5", "17": "s17", "18": "s18" }[seasonMatch[1]] || state.season.season_id) : state.season.season_id;
+      const targetSeason = seasonMatch ? ({ "16.5": "s16_5", "16": "s16_5" }[seasonMatch[1]] || `s${seasonMatch[1]}`) : state.season.season_id;
       if (targetSeason !== state.season.season_id && state.catalog.some((item) => item.season_id === targetSeason)) await loadSeason(targetSeason);
+      if (!state.tftCodeMap) {
+        const source = state.tftCodeUrl;
+        const codebook = await fetchJson(source).catch(() => null);
+        if (source !== state.tftCodeUrl || !elements.dialog.open) return;
+        if (!codebook?.codes) throw new Error("当前赛季的云顶阵容码映射不可用");
+        state.tftCodeMap = codebook.codes;
+      }
       const payload = decodeTftTeamCode(rawCode);
       state.board = hydrateBoard(payload.board);
+      syncAutomaticUnits(state.boardUnits.filter(unit => unit.autoPlace).map(unit => [unit, 0]));
       state.traitModes = hydrateTraitModes(payload.traitModes);
       state.selectedAugmentIds = [];
       pushHistory();
@@ -1617,6 +1889,8 @@ function posterChampionCandidates() {
 }
 
 function defaultPosterChampionId() {
+  const carry = state.board.find(slot => slot?.isCarry);
+  if (carry) return carry.championId;
   return posterChampionCandidates()
     .sort((a, b) => b.hero.cost - a.hero.cost || a.index - b.index)[0]?.hero.id || null;
 }
@@ -1684,7 +1958,7 @@ function posterBoardClone() {
     const portrait = cell.querySelector(".unit-portrait-image");
     if (hero && portrait) {
       portrait.dataset.fallbackSrc = hero.icon;
-      portrait.src = hero.posterIcon || hero.icon;
+      portrait.src = variantFor(hero, state.board[Number(cell.dataset.slotIndex)])?.icon || hero.posterIcon || hero.icon;
     }
   });
   return board;
@@ -1972,40 +2246,142 @@ async function sharePosterResult() {
   }
 }
 
+function skillTone(label) {
+  if (/生命|治疗|回复/.test(label)) return "health";
+  if (/攻击速度|攻速|护盾/.test(label)) return "gold";
+  if (/物理|攻击力/.test(label)) return "physical";
+  return "magic";
+}
+
+function skillDescriptionHtml(skill, selectedStar) {
+  const byStar = skill.extensions?.description_by_star;
+  if (selectedStar && byStar && !byStar[selectedStar]) return `暂无${selectedStar}星技能描述`;
+  const text = byStar?.[selectedStar] || skill.description || "";
+  // Only pair numeric runs if all non-numeric text is identical. For skills
+  // with different mechanics by star, show the actual text for the chosen star.
+  const versions = [1, 2, 3, 4].map(star => byStar?.[star]).filter(Boolean);
+  const split = value => value.split(/(\d+(?:\.\d+)?%?)/g);
+  const chunks = split(text);
+  const rows = versions.map(split);
+  if (rows.length < 2 || !rows.every(row => row.length === chunks.length &&
+      row.every((part, i) => i % 2 || part === chunks[i]))) {
+    return text === skill.description ? richTextHtml(skill.description, skill.description_tokens) : richTextHtml(text);
+  }
+  return chunks.map((part, i) => {
+    if (i % 2 === 0) return richTextHtml(part);
+    const sequence = rows.map(row => row[i]);
+    if (new Set(sequence).size < 2) return escapeHtml(part);
+    const after = chunks[i + 1].replace(/^\(?【[^】]+】\)?/, "");
+    const label = after.match(/^.{0,6}?(攻击速度|生命值|护盾|物理伤害|魔法伤害)/)?.[1] || chunks[i - 1].slice(-6);
+    return `<b class="skill-${skillTone(label)}">${escapeHtml(selectedStar ? part : sequence.join("/"))}</b>`;
+  }).join("");
+}
+
+function skillValuesHtml(skill, star) {
+  const rawValues = String(skill.raw_values || "").split("|");
+  const rows = (skill.variables || []).map(variable => {
+    const values = Object.entries(variable.values || {}).filter(([, value]) => value != null && value !== "");
+    if (!values.length) return "";
+    const label = String(variable.label || "").split(/[:：]/)[0];
+    const levelShown = star || (variable.values[2] != null ? 2 : 1);
+    const series = values.map(([level, value]) => level === String(levelShown)
+      ? `<b>${escapeHtml(value)}</b>` : escapeHtml(value)).join("/");
+    const current = variable.values[levelShown];
+    const raw = rawValues.find(line => line.split(/[:：]/)[0].trim() === label) || "";
+    const marker = raw.match(/【[^】]+】/)?.[0];
+    const icon = marker ? richTextHtml(marker) : "";
+    // A few skills list a bonus series but display base + bonus in prose.
+    // Only show a formula when both the source expression and star total agree.
+    const base = raw.match(/=\s*(\d+)%\s*\+\s*\d+%/)?.[1];
+    const total = Number(base) + Number.parseFloat(current);
+    const formula = base && /^\d+%$/.test(current) && skill.extensions?.description_by_star?.[levelShown]?.includes(`${total}%`)
+      ? `<b class="skill-${skillTone(label)}">${total}%</b>${icon} = ${base}% + ` : "";
+    const tone = formula ? "magic" : skillTone(label);
+    return `<div class="skill-value"><span>${escapeHtml(label)}${current != null ? `：${formula}<b class="skill-${tone}">${escapeHtml(current)}</b>${icon}` : ""}</span><span>[${series}]</span></div>`;
+  }).join("");
+  return rows ? `<div class="skill-values">${rows}</div>` : "";
+}
+
 function showHeroPopover(heroId, anchor) {
   const hero = state.championById.get(heroId);
   if (!hero) return;
+  const slot = state.board[Number(anchor.dataset.slotIndex)];
+  const star = slot ? unitStars(slot) : null;
+  const variant = variantFor(hero, slot);
+  const traits = (hero.isBoardUnit ? hero.boardUnitTraitIds : slotTraits(hero, slot))
+    .map(id => state.traitById.get(id)).filter(Boolean);
+  const stats = hero.statsByStar?.[star] || hero.stats || {};
   const skill = hero.skill;
-  const traits = hero.traitIds.map((id) => state.traitById.get(id)).filter(Boolean);
-  const stats = hero.stats || {};
+  const skillIcon = skill?.image?.optimized_local_path || skill?.image?.local_path;
+  const range = Number(stats.attack_range);
+  const color = hero.isBoardUnit ? "#409d9b" : costColor(hero.cost);
+  const cost = hero.isBoardUnit ? (hero.populationUnverified ? "人口待核定" : `${hero.unitSlots} 人口`)
+    : `<img src="${UI_ROOT}/gold.png" alt="费用" />${hero.cost}${star > 1 ? ` × ${3 ** (star - 1)} = ${unitCost(slot)}` : ""}`;
+  const mana = stats.max_mana > 0
+    ? `<span class="mana">${richTextHtml("【法力值】")}${escapeHtml(stats.initial_mana ?? 0)}/${escapeHtml(stats.max_mana)}</span>` : "";
   elements.popover.innerHTML = `
-    <div class="hero-detail-cover" style="--splash:url(&quot;${escapeHtml(hero.splash)}&quot;)">
-      <h3>${escapeHtml(hero.name)}</h3>
-      <div class="hero-detail-traits">${traits.map((trait) => `<span>${trait.icon ? `<img src="${escapeHtml(trait.icon)}" alt="" />` : ""}${escapeHtml(trait.name)}</span>`).join("")}</div>
-      <span class="hero-detail-cost"><img src="${UI_ROOT}/gold.png" alt="" />${hero.cost}</span>
+    <div class="hero-detail-cover${hero.isBoardUnit ? " is-object" : ""}" style="--hero-cost:${color}">
+      <img class="hero-splash" src="${escapeHtml(variant?.icon || hero.splash)}" alt="" />
+      <div class="hero-detail-top">
+        <h3>${escapeHtml(variant?.name || hero.name)}${star && !hero.isBoardUnit ? `<small>${star}星${slot.isCarry ? " · 主C" : ""}</small>` : ""}</h3>
+        <div class="hero-role">${escapeHtml(hero.role)}
+          ${range > 0 ? `<div class="hero-range" role="img" aria-label="射程 ${range} 格">${Array.from({length: 5}, (_, i) => i < range ? "<i></i>" : '<i class="empty"></i>').join("")}${range > 5 ? `<small>${range}</small>` : ""}</div>` : ""}
+        </div>
+      </div>
+      <div class="hero-detail-traits">${traits.map(trait => `<span>${trait.icon ? `<img src="${escapeHtml(trait.icon)}" alt="" />` : ""}${escapeHtml(trait.name)}</span>`).join("")}</div>
+      <span class="hero-detail-cost">${cost}</span>
     </div>
     <div class="hero-detail-body">
-      ${skill ? `<div class="skill-heading">${skill.image?.optimized_local_path || skill.image?.local_path ? `<img src="${escapeHtml(seasonAsset(skill.image.optimized_local_path || skill.image.local_path))}" alt="" />` : "<span></span>"}<strong>${escapeHtml(skill.name)}</strong><span class="mana">${stats.initial_mana ?? 0} / ${stats.max_mana ?? 0}</span></div>
-      <p class="skill-description">${richTextHtml(skill.description, skill.description_tokens)}</p>
-      <div class="skill-values">${(skill.variables || []).map((variable) => `<div class="skill-value"><span>${escapeHtml(variable.label)}</span><span>${escapeHtml(Object.values(variable.values || {}).join(" / "))}</span></div>`).join("")}</div>` : '<p class="skill-description">暂无技能资料</p>'}
-      ${hero.availability?.type === "unlock" ? `<div class="unlock-box"><img src="${UI_ROOT}/unlock.png" alt="" /><div><strong>解锁条件</strong><p>${escapeHtml(hero.availability.description || "满足赛季解锁条件")}</p></div></div>` : ""}
+      ${skill ? `<div class="skill-heading">${skillIcon ? `<img src="${escapeHtml(seasonAsset(skillIcon))}" alt="" />` : ""}<strong>${escapeHtml(skill.name)}</strong>${mana}</div>
+      <p class="skill-description">${skillDescriptionHtml(skill, star)}</p>
+      ${skillValuesHtml(skill, star)}` : '<p class="skill-description">暂无技能资料</p>'}
+      ${hero.availability?.type === "unlock" ? `<div class="unlock-box"><img src="${UI_ROOT}/unlock.png" alt="" /><strong>解锁条件</strong><p>${escapeHtml(hero.availability.description || "满足赛季解锁条件")}</p></div>` : ""}
+      ${hero.isBoardUnit ? `<div class="object-rule">${escapeHtml(boardUnitAllowance(hero) ? `已放置 ${countPlacedUnit(hero.id)} / ${boardUnitAllowance(hero)}` : boardUnitRequirementText(hero))}${!hero.canEquip ? " · 不能携带装备" : ""}</div>` : ""}
+      ${hero.variants?.length ? `<div class="variant-list">${hero.variants.map(v => `<img src="${escapeHtml(v.icon)}" alt="${escapeHtml(v.name)}" />`).join("")}</div>` : ""}
     </div>`;
   showPopover(anchor);
+}
+
+function itemStatsHtml(item) {
+  const stats = item.statValues;
+  if (!stats.length || stats.some(stat => !stat || !Object.hasOwn(STAT_MARKERS, stat.source_label) || stat.value == null)) {
+    return richTextHtml(item.stats);
+  }
+  const order = (item.recipe.component_ids || []).flatMap(id =>
+    state.itemById.get(String(id))?.statValues?.map(value => value.stat) || []);
+  const rank = stat => order.includes(stat.stat) ? order.indexOf(stat.stat) : order.length;
+  return [...stats].sort((a, b) => rank(a) - rank(b)).map(stat => {
+    const number = `${Number(stat.value) >= 0 ? "+" : ""}${stat.value}${stat.unit === "percent" ? "%" : ""}`;
+    return `<span>${richTextHtml(`【${stat.source_label}】`)}${escapeHtml(number)}</span>`;
+  }).join("");
+}
+
+function itemEffectsHtml(item) {
+  const stats = item.stats.trim();
+  let description = item.description.trim();
+  if (stats && description.startsWith(stats)) description = description.slice(stats.length).trim();
+  const lines = [];
+  if (description) lines.push(richTextHtml(description, description === item.description ? item.descriptionTokens : null));
+  const seen = new Set([description]);
+  for (const effect of item.effects) {
+    const text = (typeof effect === "string" ? effect : effect.description || effect.text || "").trim();
+    if (!text || seen.has(text) || description.includes(text)) continue;
+    seen.add(text);
+    lines.push(richTextHtml(text, effect.description_tokens || effect.text_tokens));
+  }
+  return lines.join("<br>");
 }
 
 function showItemPopover(itemId, anchor) {
   const item = state.itemById.get(itemId);
   if (!item) return;
-  const components = (item.recipe?.component_ids || []).map((id) => state.itemById.get(String(id))).filter(Boolean);
-  const effects = item.effects.map((effect) => {
-    if (typeof effect === "string") return richTextHtml(effect);
-    const text = effect.description || effect.text || "";
-    return text ? richTextHtml(text, effect.description_tokens || effect.text_tokens) : "";
-  }).filter(Boolean);
+  const components = recipeParts(item);
+  const stats = itemStatsHtml(item);
+  const effects = itemEffectsHtml(item);
   elements.popover.innerHTML = `<div class="item-detail">
-    <div class="item-detail-heading"><img src="${escapeHtml(item.icon)}" alt="" /><div><h3>${escapeHtml(item.name)}</h3>${components.length ? `<div class="item-recipe">${components.map((component, index) => `${index ? "<b>+</b>" : ""}<img src="${escapeHtml(component.icon)}" alt="${escapeHtml(component.name)}" />`).join("")}</div>` : ""}</div></div>
-    ${item.stats ? `<p class="item-stats">${escapeHtml(item.stats)}</p>` : ""}
-    <p class="item-description">${[richTextHtml(item.description, item.descriptionTokens), ...effects].filter(Boolean).join("<br>") || "暂无装备说明"}</p>
+    <div class="item-detail-heading"><img src="${escapeHtml(item.icon)}" alt="" /><div><h3>${escapeHtml(item.name)}</h3>${components.length ? `<div class="item-recipe">${components.map(component => `<img src="${escapeHtml(component.icon)}" alt="${escapeHtml(component.name)}" />`).join("<b>+</b>")}</div>` : ""}</div></div>
+    ${stats ? `<div class="item-stats">${stats}</div>` : ""}
+    ${effects || !stats ? `<p class="item-description">${effects || "暂无装备说明"}</p>` : ""}
   </div>`;
   showPopover(anchor);
 }
@@ -2023,43 +2399,79 @@ function showAugmentPopover(augmentId, anchor) {
   showPopover(anchor);
 }
 
+function traitMembersHtml(traitId) {
+  const placed = new Set(state.board.filter(Boolean).map(slot => slot.championId));
+  const seen = new Set();
+  const members = state.champions.filter(hero => {
+    const family = hero.baseChampionId || hero.id;
+    if (seen.has(family) || !(hero.traitIds.includes(traitId) ||
+        state.board.some(slot => slot?.championId === hero.id && slot.guestTraitId === traitId))) return false;
+    seen.add(family);
+    return true;
+  });
+  if (!members.length) return "";
+  return `<div class="trait-members">${members.map(hero => `<span class="trait-member${placed.has(hero.id) ? " is-placed" : ""}" style="--member-color:${costColor(hero.cost)}">
+    <img src="${escapeHtml(hero.icon)}" alt="${escapeHtml(hero.name)}" />
+    ${hero.availability?.type === "unlock" ? `<img class="member-unlock" src="${UI_ROOT}/unlock.png" alt="解锁弈子" />` : ""}
+  </span>`).join("")}</div>`;
+}
+
 function showTraitPopover(traitId, anchor) {
   const trait = state.traitById.get(traitId);
   if (!trait) return;
   const count = getTraitCounts().get(traitId) || 0;
   const status = traitState(trait, count);
   const breakpoints = selectedTraitBreakpoints(trait);
+  const description = trait.description.trim();
+  const showIntro = description && !description.startsWith("(" + breakpoints[0]?.min_units + ")");
+  const tiers = breakpoints.map((point, index) => {
+    const raw = (point.effect || point.description || "").trim();
+    if (!raw || (showIntro && raw === description)) return "";
+    const text = raw.replace(/^[（(]\d+[）)]\s*/, "")
+      .replace(/\s+属性：(?:0%?(?:【[^】]+】)+[，, ]*)+$/, "")
+      .replace(/(%(?:【[^】]+】)+)%/g, "$1");
+    const color = TRAIT_STYLE_COLORS[TRAIT_STYLE_INDEX[point.style] || Math.min(index + 1, 4)];
+    return `<div class="trait-detail-tier${point === status.active ? " is-active" : ""}" style="--level-color:${color}">
+      <strong>${escapeHtml(point.min_units)}</strong><span>${richTextHtml(text, text === raw ? point.effect_tokens || point.description_tokens : null)}</span>
+    </div>`;
+  }).join("");
   elements.popover.innerHTML = `<div class="trait-detail">
     <div class="trait-detail-heading">
       ${trait.icon ? `<img src="${escapeHtml(trait.icon)}" alt="" />` : ""}
-      <div><span class="trait-detail-kicker">羁绊详情</span><h3>${escapeHtml(trait.name)}</h3></div>
-      <strong class="trait-detail-count">${count}</strong>
+      <h3>${escapeHtml(trait.name)}</h3>
+      ${count ? `<small>已上阵 ${count}${escapeHtml(trait.counting?.count_label || "")}</small>` : ""}
     </div>
-    ${trait.description ? `<p class="trait-detail-description">${richTextHtml(trait.description, trait.descriptionTokens)}</p>` : ""}
-    <div class="trait-detail-tiers">${breakpoints.length ? breakpoints.map((point) => {
-      const active = count > 0 && Number(point.min_units) <= count;
-      return `<div class="trait-detail-tier ${active ? "is-active" : ""}">
-        <strong>${escapeHtml(point.min_units)} ${escapeHtml(trait.counting?.count_label || "人")}</strong><span>${richTextHtml(point.effect || point.description || "", point.effect_tokens || point.description_tokens)}</span>
-      </div>`;
-    }).join("") : `<p class="muted">独特羁绊 · ${status.active ? "已激活" : "未激活"}</p>`}</div>
+    ${showIntro ? `<p class="trait-detail-description">${richTextHtml(trait.description, trait.descriptionTokens)}</p>` : ""}
+    ${tiers ? `<div class="trait-detail-tiers">${tiers}</div>` : ""}
+    ${traitMembersHtml(traitId)}
   </div>`;
   showPopover(anchor);
 }
 
+let detailAnchor = null;
+
 function showPopover(anchor) {
-  elements.popover.hidden = false;
+  if (detailAnchor !== anchor) hidePopover();
+  detailAnchor = anchor;
+  const popover = elements.popover;
+  anchor.setAttribute("aria-describedby", popover.id);
+  popover.hidden = false;
+  popover.scrollTop = 0;
   const rect = anchor.getBoundingClientRect();
-  const popoverRect = elements.popover.getBoundingClientRect();
-  let left = rect.right + 10;
-  if (left + popoverRect.width > innerWidth - 10) left = rect.left - popoverRect.width - 10;
-  left = Math.max(10, Math.min(left, innerWidth - popoverRect.width - 10));
-  let top = rect.top;
-  if (top + popoverRect.height > innerHeight - 10) top = innerHeight - popoverRect.height - 10;
-  elements.popover.style.left = `${Math.max(10, left)}px`;
-  elements.popover.style.top = `${Math.max(10, top)}px`;
+  const { width, height } = popover.getBoundingClientRect();
+  const table = anchor.closest(".recipe-matrix")?.getBoundingClientRect();
+  const side = table && (table.left >= width + 18 || table.right + width + 18 <= innerWidth) ? table : rect;
+  const left = side.right + width + 18 <= innerWidth ? side.right + 8 : side.left - width - 8;
+  const top = rect.top + height > innerHeight - 10 ? innerHeight - height - 10 : rect.top;
+  popover.style.left = `${Math.max(10, Math.min(left, innerWidth - width - 10))}px`;
+  popover.style.top = `${Math.max(10, top)}px`;
 }
 
-function hidePopover() { elements.popover.hidden = true; }
+function hidePopover() {
+  detailAnchor?.removeAttribute("aria-describedby");
+  detailAnchor = null;
+  elements.popover.hidden = true;
+}
 
 function showToast(message, variant = 'warning') {
   window.jccNotify.show(message, { variant, title: message.includes('复制') && variant === 'success' ? '复制成功' : undefined });
@@ -2118,7 +2530,15 @@ elements.traitFilterClear.addEventListener("click", () => {
 
 document.addEventListener("pointerdown", (event) => {
   if (!elements.traitFilterPicker.contains(event.target)) setTraitFilterMenu(false);
+  closeOtherBoardMenus(event.target);
 });
+
+function closeOtherBoardMenus(target) {
+  for (const menu of document.querySelectorAll(".board-tools details[open]")) {
+    if (!menu.contains(target)) menu.open = false;
+  }
+}
+document.addEventListener("focusin", event => closeOtherBoardMenus(event.target));
 
 elements.itemTabs.addEventListener("click", (event) => {
   const button = event.target.closest("[data-item-category]");
@@ -2150,11 +2570,34 @@ elements.heroGroups.addEventListener("click", (event) => {
   const button = event.target.closest("[data-hero-id]");
   if (button) addChampion(button.dataset.heroId);
 });
+elements.itemGrid.addEventListener("pointerover", event => {
+  if (event.pointerType !== "touch") highlightRecipe(event.target.closest("[data-row]"));
+});
+elements.itemGrid.addEventListener("pointerleave", () => highlightRecipe());
+elements.itemGrid.addEventListener("focusin", event => {
+  const cell = event.target.closest("[data-row]");
+  if (!cell) return;
+  const previous = elements.itemGrid.querySelector('[data-row][tabindex="0"]');
+  if (previous) previous.tabIndex = -1;
+  cell.tabIndex = 0;
+  highlightRecipe(cell);
+});
+elements.itemGrid.addEventListener("focusout", () => highlightRecipe());
+elements.itemGrid.addEventListener("keydown", event => {
+  const cell = event.target.closest("[data-row]");
+  if (!cell || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  const axis = event.key === "ArrowLeft" || event.key === "ArrowRight" ? "row" : "column";
+  const line = [...elements.itemGrid.querySelectorAll(`button[data-${axis}="${cell.dataset[axis]}"]`)];
+  const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+  line[line.indexOf(cell) + step]?.focus();
+});
 elements.itemGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-item-id]");
   if (!button) return;
   state.selectedItemId = state.selectedItemId === button.dataset.itemId ? null : button.dataset.itemId;
   syncLibrarySelectionState();
+  if (state.selectedItemId && button.hasAttribute("data-row")) highlightRecipe(button);
 });
 elements.augmentGroups.addEventListener("click", (event) => {
   const button = event.target.closest("[data-augment-id]");
@@ -2163,6 +2606,44 @@ elements.augmentGroups.addEventListener("click", (event) => {
 elements.selectedAugmentList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-augment-id]");
   if (button) toggleAugment(button.dataset.removeAugmentId);
+});
+
+elements.board.addEventListener("error", event => {
+  const image = event.target;
+  if (!image.matches(".unit-portrait-image[data-fallback-src]")) return;
+  const fallback = image.dataset.fallbackSrc;
+  delete image.dataset.fallbackSrc;
+  if (fallback && fallback !== image.getAttribute("src")) image.src = fallback;
+}, true);
+
+elements.boardOptions.addEventListener("change", event => {
+  const select = event.target.closest("[data-unit-choice]");
+  if (!select) return;
+  setUnitChoice(Number(select.dataset.unitChoice), select.value);
+  elements.boardOptions.querySelector(`[data-unit-choice="${select.dataset.unitChoice}"]`)?.focus({preventScroll: true});
+});
+elements.boardOptions.addEventListener("click", event => {
+  const restore = event.target.closest("[data-restore-unit]");
+  if (restore) addChampion(restore.dataset.restoreUnit);
+});
+elements.touchActions.addEventListener("click", event => {
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (!action) return;
+  const index = Number(event.target.closest("[data-touch-index]").dataset.touchIndex);
+  if (action === "star") cycleUnitStars(index);
+  if (action === "carry") toggleCarry(index);
+  if (action === "remove") removeUnit(index);
+  if (action === "unequip") {
+    const itemIndex = Number(event.target.closest("[data-item-index]").dataset.itemIndex);
+    mutate(() => { state.board[index].items.splice(itemIndex, 1); });
+  }
+});
+
+let lastTap = null;
+elements.board.addEventListener("dblclick", event => {
+  if (state.selectedItemId || event.target.closest("button, .unit-item") || window.matchMedia("(hover: none)").matches) return;
+  const cell = event.target.closest(".has-unit");
+  if (cell) toggleCarry(Number(cell.dataset.slotIndex));
 });
 
 elements.board.addEventListener("click", (event) => {
@@ -2178,8 +2659,25 @@ elements.board.addEventListener("click", (event) => {
   const itemChip = event.target.closest(".unit-item");
   if (itemChip) return;
   const cell = event.target.closest("[data-slot-index]");
-  if (!cell || !state.selectedItemId) return;
+  if (cell && !state.selectedItemId && window.matchMedia("(hover: none)").matches) {
+    const index = Number(cell.dataset.slotIndex);
+    const slot = state.board[index];
+    state.touchUnit = slot;
+    if (slot && lastTap?.slot === slot && event.timeStamp - lastTap.time < 420) {
+      lastTap = null;
+      toggleCarry(index);
+    } else {
+      lastTap = slot ? {slot, time: event.timeStamp} : null;
+      renderBoardOptions();
+    }
+    return;
+  }
+  if (!cell || !state.selectedItemId || event.detail > 1) return;
   equipItem(Number(cell.dataset.slotIndex), state.selectedItemId);
+  if (window.matchMedia("(hover: none)").matches) {
+    state.selectedItemId = null;
+    syncLibrarySelectionState();
+  }
 });
 
 elements.board.addEventListener("contextmenu", (event) => {
@@ -2234,6 +2732,11 @@ elements.board.addEventListener("keydown", event => {
   if (!event.target.matches(".hex-cell.has-unit")) return;
   const index = Number(event.target.dataset.slotIndex);
   if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); removeUnit(index); }
+  else if (event.key.toLowerCase() === "c" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+    event.preventDefault();
+    toggleCarry(index);
+    elements.board.querySelector(`.hex-cell[data-slot-index="${index}"]`)?.focus({preventScroll: true});
+  }
   else if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     if (state.selectedItemId) equipItem(index, state.selectedItemId);
@@ -2257,25 +2760,81 @@ elements.board.addEventListener("drop", (event) => {
   finishUnitDrag();
 });
 
-document.addEventListener("pointerover", (event) => {
+function detailTarget(node) {
+  if (!(node instanceof Element) || node.closest(".unit-remove, .unit-stars, dialog, .lineup-image-capture, .lineup-poster-capture")) return null;
+  return node.closest("[data-hero-id], [data-item-id], [data-trait-id], [data-trait-filter], [data-augment-id]");
+}
+
+function openDetail(anchor) {
+  if (!anchor || anchor === detailAnchor || state.dragging || !state.hoverDetails) return;
+  const { itemId, heroId, augmentId, traitId, traitFilter } = anchor.dataset;
+  if (itemId) showItemPopover(itemId, anchor);
+  else if (heroId) showHeroPopover(heroId, anchor);
+  else if (augmentId) showAugmentPopover(augmentId, anchor);
+  else if (traitId || traitFilter) showTraitPopover(traitId || traitFilter, anchor);
+}
+
+document.addEventListener("pointerover", event => {
   if (!state.hoverDetails) return;
   if (event.pointerType === "touch" || window.matchMedia("(hover: none)").matches) return;
-  if (state.dragging || event.target.closest(".unit-remove, .unit-stars")) return;
-  const hero = event.target.closest("[data-hero-id]");
-  const item = event.target.closest("[data-item-id]");
-  const trait = event.target.closest("[data-trait-id]");
-  const augment = event.target.closest("[data-augment-id]");
-  if (item) showItemPopover(item.dataset.itemId, item);
-  else if (hero) showHeroPopover(hero.dataset.heroId, hero);
-  else if (augment) showAugmentPopover(augment.dataset.augmentId, augment);
-  else if (trait) showTraitPopover(trait.dataset.traitId, trait);
+  openDetail(detailTarget(event.target));
 });
-document.addEventListener("pointerout", (event) => {
-  if (!event.target.closest("[data-hero-id], [data-item-id], [data-trait-id], [data-augment-id]")) return;
-  const related = event.relatedTarget;
-  if (related instanceof Element && related.closest("[data-hero-id], [data-item-id], [data-trait-id], [data-augment-id]") === event.target.closest("[data-hero-id], [data-item-id], [data-trait-id], [data-augment-id]")) return;
+document.addEventListener("pointerout", event => {
+  if (event.pointerType === "touch" || !detailAnchor) return;
+  if (detailTarget(event.relatedTarget) !== detailAnchor) hidePopover();
+});
+document.addEventListener("focusin", event => {
+  if (event.target.matches(":focus-visible")) openDetail(detailTarget(event.target));
+});
+document.addEventListener("focusout", event => {
+  if (event.target === detailAnchor) hidePopover();
+});
+document.addEventListener("wheel", event => {
+  const panel = elements.popover;
+  if (!detailAnchor || detailTarget(event.target) !== detailAnchor || panel.scrollHeight <= panel.clientHeight) return;
+  if ((event.deltaY > 0 && panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1)
+      || (event.deltaY < 0 && panel.scrollTop > 0)) {
+    event.preventDefault();
+    panel.scrollTop += event.deltaY * (event.deltaMode === 1 ? 18 : 1);
+  }
+}, {passive: false});
+document.addEventListener("scroll", event => {
+  if (event.target !== elements.popover) hidePopover();
+}, true);
+window.addEventListener("resize", hidePopover);
+window.addEventListener("blur", hidePopover);
+
+// Touch: hold for a scrollable detail card. Suppress the synthetic click after
+// a hold so inspecting a unit never places or equips it.
+let holdTimer, heldAnchor;
+document.addEventListener("pointerdown", event => {
+  clearTimeout(holdTimer);
+  heldAnchor = null;
+  if (elements.popover.contains(event.target)) return;
   hidePopover();
+  if (event.pointerType !== "touch" || !state.hoverDetails) return;
+  const anchor = detailTarget(event.target);
+  if (anchor) holdTimer = setTimeout(() => {
+    heldAnchor = anchor;
+    openDetail(anchor);
+  }, 450);
 });
+for (const name of ["pointerup", "pointercancel", "touchmove"]) {
+  document.addEventListener(name, () => clearTimeout(holdTimer), {passive: true});
+}
+document.addEventListener("click", event => {
+  if (heldAnchor && heldAnchor.contains(event.target)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  heldAnchor = null;
+}, true);
+document.addEventListener("contextmenu", event => {
+  if (heldAnchor || (event.pointerType === "touch" && detailTarget(event.target))) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 elements.showNames.addEventListener("change", () => {
   state.showNames = elements.showNames.checked;
@@ -2333,7 +2892,7 @@ elements.export.addEventListener("click", () => openCodeDialog("export"));
 elements.confirmCode.addEventListener("click", () => handleCodeConfirm().catch(() => showToast("复制失败，请手动复制阵容码", "error")));
 elements.share.addEventListener("click", () => shareFormation().catch(() => showToast("复制失败", "error")));
 elements.exportImage.addEventListener("click", () => elements.exportImageDialog.showModal());
-elements.exportPoster.addEventListener("click", openPosterDialog);
+elements.exportPoster.addEventListener("click", () => openPosterDialog());
 elements.confirmExportImage.addEventListener("click", () => exportBoardImage(
   elements.exportIncludeTraits.checked,
   elements.exportTransparentBackground.checked,
@@ -2369,6 +2928,14 @@ window.addEventListener("resize", () => {
   if (elements.posterExportDialog.open) fitPosterPreview();
 });
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    const menu = document.querySelector(".board-tools details[open]");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus({preventScroll: true});
+      return;
+    }
+  }
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { event.preventDefault(); elements.heroSearch.focus(); }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); applyHistory(state.historyIndex + (event.shiftKey ? 1 : -1)); }
   if (event.key === "Escape") { state.selectedItemId = null; setTraitFilterMenu(false); syncLibrarySelectionState(); hidePopover(); }

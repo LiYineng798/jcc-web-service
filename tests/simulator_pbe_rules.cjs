@@ -18,6 +18,8 @@ vm.runInContext(source + `
 renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; hidePopover = () => {};
 showToast = message => { globalThis.message = message; };
 globalThis.api = {state, elements, renderBoard, addChampion, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
+toggleCarry, unitCost, defaultPosterChampionId, moveUnit, setUnitChoice, adjacentCells, coveredCells,
+normalizeItem, itemStatsHtml, itemEffectsHtml, skillDescriptionHtml,
 totalPopulation, traitState, hydrateBoard, hydrateTraitModes, effectiveItems, boardUnitAllowance,
 specialPlacementIsValid, encodePayload, decodePayload, formationPayload, pushHistory, applyHistory, posterTraitHtml, cycleUnitStars, removeUnit, unitStars, unitStarsHtml, boardSlotHtml};`, sandbox);
 const a = sandbox.api, s = a.state;
@@ -234,3 +236,79 @@ listeners.get('document:dragend')();assert.equal(s.dragging,null);
 const removeTarget={closest: selector => selector === '[data-remove-unit]' ? {dataset:{removeUnit:'0'}} : null};
 listeners.get('board:click')({...event,target:removeTarget});assert.equal(s.board[0],null);
 console.log('Right-click cycling, hover removal, drag deletion and cancellation passed');
+
+// Main carries belong to the placed copy. The cost is the price of all copies
+// needed to synthesize the marked star level, independent of sale price.
+s.board = a.hydrateBoard([slot('919117'),slot('919981'),slot('919117')]);
+s.history=[]; s.historyIndex=-1; a.pushHistory();
+for (const expected of [2,6,18,54]) {
+  assert.equal(a.unitCost(s.board[0]),expected);
+  a.renderBoard();
+  assert.equal(a.elements.totalCost.textContent,String(expected+7+2));
+  a.cycleUnitStars(0);
+}
+a.toggleCarry(0);
+assert.match(a.boardSlotHtml(s.board[1],1), /--unit-color:var\(--cost-7\)/);
+assert.match(a.boardSlotHtml(s.board[0],0), /aria-label="[^"]+ 主C"/);
+assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark"/);
+assert.doesNotMatch(a.boardSlotHtml(s.board[2],2), /class="carry-mark"/);
+assert.equal(a.defaultPosterChampionId(),'919117');
+a.moveUnit(0,8);
+assert.equal(s.board[8].isCarry,true);
+assert.equal(s.board[2].isCarry,undefined);
+assert.equal(a.hydrateBoard(a.decodePayload(a.encodePayload()).board)[8].isCarry,true);
+a.toggleCarry(8);
+assert.match(a.encodePayload(),/^JCC2-/);
+a.applyHistory(s.historyIndex-1);
+assert.equal(s.board[8].isCarry,true);
+
+const auto = a.normalizeBoardUnit({
+  id:'ocean',name:'海之歌乐器',trait_ids:[oceanSong],placement_rules:instrument.placementRules,
+  extensions:{simulator:{unit_slots:0,auto_place:true,adjacent:true,variants:
+    ['砂槌','邦戈鼓','雨棍','尤克里里','钢鼓','排箫'].map((name,id)=>({id:String(id),name,image:{local_path:'test.jpg'}}))}},
+});
+s.boardUnits.push(auto);
+s.championById.set(auto.id,auto);
+s.board=a.hydrateBoard([]);
+const instruments=()=>s.board.filter(v=>v?.championId===auto.id);
+const addOcean=i=>a.addChampion(oceanTeam[i].championId,i+7);
+addOcean(0); addOcean(1); assert.equal(instruments().length,0);
+assert.equal(a.elements.boardSettings.hidden,true);
+addOcean(2);
+assert.equal(instruments().length,1);
+assert.equal(a.elements.boardSettings.hidden,false);
+assert.match(a.elements.boardOptions.innerHTML,/data-unit-choice="0"/);
+assert.equal(s.board[0].variantId,'0');
+assert.deepEqual([...a.coveredCells()].sort(),[1,7]);
+assert.deepEqual([...a.adjacentCells(27)].sort(),[20,26]);
+assert.equal(a.adjacentCells(8).length,6);
+a.setUnitChoice(0,'5'); a.toggleCarry(0);
+assert.equal(s.board[0].isCarry,undefined);
+assert.equal(a.unitCost(s.board[0]),0);
+addOcean(3); addOcean(4);
+assert.equal(instruments().length,2);
+assert.equal(a.totalPopulation(),5);
+assert.equal(count('海之歌'),5);
+assert.equal(a.hydrateBoard(a.decodePayload(a.encodePayload()).board)[0].variantId,'5');
+a.addChampion(auto.id,6);assert.equal(s.board[6],null);
+addOcean(5);addOcean(6);assert.equal(instruments().length,2);
+a.removeUnit(13);a.removeUnit(12);a.removeUnit(11);
+assert.equal(instruments().length,1);
+a.removeUnit(0);a.cycleUnitStars(7);
+assert.equal(instruments().length,0,'manual deletion is respected');
+assert.match(a.elements.boardOptions.innerHTML,/data-restore-unit="ocean"/);
+a.elements.boardSettings.open=true;
+a.addChampion(auto.id,0);
+a.removeUnit(10);a.removeUnit(9);assert.equal(instruments().length,0);
+assert.equal(a.elements.boardSettings.hidden,true);
+assert.equal(a.elements.boardSettings.open,false);
+a.applyHistory(s.historyIndex-1);assert.equal(instruments().length,1);
+
+const titan = a.normalizeItem({name:'泰坦',id:'t',stats:{raw:'+20护甲',values:[{source_label:'护甲',value:20}]},
+  description:'+20护甲 攻击时叠加',effects:[{description:'攻击时叠加'}]});
+assert.equal(a.itemEffectsHtml(titan),'攻击时叠加');
+assert.match(a.itemStatsHtml(titan),/armor.png/);
+const skill = {description:'造成10点伤害',extensions:{description_by_star:{1:'造成10点伤害',2:'造成20点伤害'}}};
+assert.match(a.skillDescriptionHtml(skill,null),/10\/20/);
+assert.doesNotMatch(a.skillDescriptionHtml(skill,2),/10/);
+console.log('Costs, carry state, automatic objects, adjacent hexes and tooltip values passed');

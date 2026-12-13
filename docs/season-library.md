@@ -73,6 +73,8 @@ python scripts/season_library/import_from_archive.py --source instance/season-ar
 - `placement_rules` 可按 trait_id 或 champion_id 解锁和限量。人数区间包含 `min_units` 和 `max_units` 两端，未指定上限时持续生效。装备默认禁止，仅 can_equip=true 可装备。
 - 弈子和棋盘对象可用 `extensions.simulator.unit_slots` 指定人口，取值为 0 至 28 的整数。`0` 表示只占棋格。未指定时，弈子沿用羁绊文本中的栏位规则，缺少规则的弈子和普通棋盘对象默认占 1 人口。
 - 人口未核定时只填 `extensions.simulator.population_unverified: true`，不能同时指定 `unit_slots`。此类单位计入上阵数量，棋盘和创作者海报只显示已知人口下限。
+- 可选源文件 `simulator_units.json` 的 `board_units` 数组补充自动发现之外的棋盘对象，ID 不能重复。对象的 `extensions.simulator.variants` 是包含 id、name、image.local_path 的外观列表，共用同一个单位 ID 和数量上限。`adjacent` 显示六边形邻格范围。`auto_place` 仅用于有解锁条件、零人口、无装备和羁绊贡献的对象，档位增加时放入空格，降低时移除超额部分。手动删除后可在棋盘下方补放。
+- 弈子的 `extensions.simulator.guest_trait_ids` 提供可切换的客串选项。一个弈子只占一个字典条目，已选择的羁绊随棋盘位置保存，换队时校验纹章冲突。
 - `availability.type=unlock` 表示解锁弈子；装备 recipe 与 emblem 的 trait_id/fetter_id 驱动合成需求和羁绊贡献。
 - 新玩法展示优先用已支持模板；新模拟器行为仍需代码适配，不承诺任意未来赛季直接可用。
 
@@ -87,6 +89,14 @@ python scripts/season_library/import_from_archive.py --source instance/season-ar
 洛克隆体动态复制主体装备；多个主体时优先星级最高、其次装备最多、最后棋盘顺序。
 洛克隆体仅供站位与装备复制预览，人口未核定时显示人口下限。
 
+### S19 正式档案的模拟器补充
+
+同补丁修订使用 `scripts/season_library/prepare_s19_simulator.py`。参数 `--source` 指向已按历史 ID 对齐的正式源档案，
+`--previous` 指向含洛复制体和海之歌站位标记的上一修订 ZIP，`--har` 指向本地模拟器录制，`--output-root` 使用新制作目录。
+脚本在临时副本转换，输出赛季目录和 provenance.json，随后按维护流程使用完整打包器。HAR 仅用于弈子定位、
+乐器名称和头像以及费用交叉核对。官方技能和解锁条件优先，不能用云顶的任务数值覆盖金铲铲。
+费用仅在 S19 的五费分组、一星售价 7 且录制记录同为 7 时修订。请核对同补丁的 ID 集合、字典及规则后再发布。
+
 ## 图片与分享兼容
 
 导入器通过 Pillow 生成弈子卡图及 `assets/optimized/<version_id>/` 小图。
@@ -99,7 +109,10 @@ JSON 和图片必须完整交付。缓存/代理设置见 [运维](operations.md
 新分享码 `JCC2-` 固定 321 字符，含赛季/字典哈希与校验和；兼容旧 Base64 JSON 封装。
 资料字典变化可能使旧码失效，必须检查样例。最多六个强化符文保存在本地、撤销/重做和海报中，
 不写入固定 JCC2 结构。JCC2 不是游戏内可直接使用的金铲铲阵容码。
-HAR 预览或含升星弈子的阵容使用已有 JSON 阵容码封装，保存星级、A/B 面和强化符文；
-其余单星阵容保持固定 JCC2 格式。预览规则包需要同时部署支持这些字段的 Web 代码。
+HAR 预览或含升星、主C、乐器外观、客串选择的阵容使用已有 JSON 阵容码封装，保留这些字段、A/B 面和强化符文。
+其余单星阵容保持固定 JCC2 格式。旧码中的无外观乐器按棋格顺序依次分配外观。新规则包需先部署支持这些字段的 Web 代码。
+
+总费用按单价乘以 1、3、9、27 张计算，不使用卖价。双击或聚焦棋格按 C 切换主C，允许标记多个，
+海报默认选棋盘顺序第一位主C。触屏点选弈子后可升星、标记主C、卸装和移除，双点也可标记主C，长按查看详情。
 
 页面及图片导出兼容约束见 [前端维护](ui.md)。旧构建器仍保留供兼容核查，不用于日常更新。

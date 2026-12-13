@@ -61,12 +61,33 @@
         <section class="board-stage" id="boardCapture">
           <div class="board-toolbar">
             <div class="board-stat"><i data-lucide="users"></i><strong id="unitCount">0</strong><span>/ 28</span></div>
-            <div class="board-stat gold-stat"><img src="/static/tools/lineup-simulator/ui/gold.png" alt="费用" /><strong id="totalCost">0</strong><span>总费用</span></div>
+            <div class="board-stat gold-stat" title="按合成所需张数计算，一至四星分别为 1、3、9、27 张"><img src="/static/tools/lineup-simulator/ui/gold.png" alt="费用" /><strong id="totalCost">0</strong><span>总费用</span></div>
             <div class="board-hint"><i data-lucide="layout-grid"></i><span id="boardStatus" role="status">阵容未配置</span></div>
+            <div class="board-tools">
+              <details id="boardSettings" name="board-tools" hidden>
+                <summary><i data-lucide="sliders-horizontal"></i><span id="boardSettingsLabel">上阵设置</span><i data-lucide="chevron-down"></i></summary>
+                <div id="boardOptions" class="board-menu board-options"></div>
+              </details>
+              <details name="board-tools" class="board-help">
+                <summary aria-label="棋盘操作说明"><i data-lucide="circle-help"></i></summary>
+                <div class="board-menu board-shortcuts">
+                  <div class="desktop-guide">
+                    <span><b>标记或取消主C</b>双击弈子或聚焦后按 <kbd>C</kbd></span>
+                    <span><b>调整星级</b>点击星标或右键弈子</span>
+                  </div>
+                  <div class="touch-guide">
+                    <span><b>标记或取消主C</b>双点弈子</span>
+                    <span><b>调整星级</b>点选弈子后点「升星」</span>
+                    <span><b>查看详情</b>长按弈子、装备或羁绊</span>
+                  </div>
+                </div>
+              </details>
+            </div>
           </div>
           <div class="hex-board-wrap">
             <div class="hex-board" id="boardGrid" role="grid" aria-label="4 行 7 列阵容棋盘"></div>
           </div>
+          <div id="touchActions"></div>
           <section class="selected-augments-panel" id="selectedAugmentsPanel" aria-label="已选强化符文" hidden>
             <div class="selected-augments-heading">
               <span>强化符文推荐</span>
@@ -86,12 +107,12 @@
         <aside class="item-rail tool-panel" aria-label="装备库">
           <div class="panel-title-row">
             <div><span class="panel-kicker">ITEMS</span><h2>装备库</h2></div>
+            <label class="search-field compact-search">
+              <i data-lucide="search"></i>
+              <input id="itemSearch" type="search" placeholder="搜索装备或散件" aria-label="搜索装备" autocomplete="off" />
+            </label>
           </div>
           <div class="item-tabs" id="itemTabs" role="tablist"></div>
-          <label class="search-field compact-search">
-            <i data-lucide="search"></i>
-            <input id="itemSearch" type="search" placeholder="搜索装备" autocomplete="off" />
-          </label>
           <div class="item-grid" id="itemGrid"></div>
         </aside>
       </section>
