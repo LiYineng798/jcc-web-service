@@ -95,12 +95,16 @@ def test_avatar_save_updates_only_self_and_public_lineup_payloads(client):
 def test_avatar_rejects_unsupported_input(client, payloads):
     data = register_user(client).get_json()
     headers = {'X-CSRF-Token': data['csrf_token']}
-    for payload in payloads:
-        result = client.put('/api/me/avatar', json=payload, headers=headers)
-        assert result.status_code == 400, payload
+    bodies = [{'json': payload} for payload in payloads]
+    if None in payloads:
+        # Flask's json=None sends an empty body. Check literal JSON null as well.
+        bodies.append({'data': 'null', 'content_type': 'application/json'})
+    for body in bodies:
+        result = client.put('/api/me/avatar', headers=headers, **body)
+        assert result.status_code == 400, body
         user = client.get('/api/me').get_json()['user']
-        assert user['avatar_color'] == data['user']['avatar_color'], payload
-        assert user['avatar_config'] == data['user']['avatar_config'], payload
+        assert user['avatar_color'] == data['user']['avatar_color'], body
+        assert user['avatar_config'] == data['user']['avatar_config'], body
 
 
 def test_avatar_requires_session_csrf_and_active_account(client):
@@ -156,9 +160,9 @@ def test_avatar_accepts_all_bounded_combinations(client, preset):
         payload = {'color': '#012aEF', 'preset': preset, 'expression': expression}
         response = client.put('/api/me/avatar', headers=headers, json=payload)
         assert response.status_code == 200, payload
-        assert response.get_json()['user']['avatar_config'] == {
-            'version': 1, 'color': '#012aef', 'preset': preset, 'expression': expression,
-        }, payload
+        expected = {'version': 1, 'color': '#012aef', 'preset': preset, 'expression': expression}
+        assert response.get_json()['user']['avatar_config'] == expected, payload
+        assert client.get('/api/me').get_json()['user']['avatar_config'] == expected, payload
 
 
 def test_partial_avatar_backfill_only_changes_null_fields():

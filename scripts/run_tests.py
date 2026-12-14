@@ -16,7 +16,8 @@ MODULES = {
                 'user_avatars avatar_source notification_center',
     'admin': 'admin admin_audit_service admin_audit_workspace admin_dashboard_service '
              'admin_user_service admin_report_service admin_lineup_service admin_pagination '
-             'admin_score_order admin_season_display admin_live_season_display settings',
+             'admin_score_order admin_season_display admin_live_season_display admin_live_tools '
+             'admin_live_comp_service admin_patch_notes notice notice_targets settings',
     'library': 'season_reference season_visibility admin_season_display',
     'simulator': 'lineup_simulator_rebuild s19_simulator simulator_data_builder settings '
                  'season_visibility simulator_blur_images simulator_webp_images',
@@ -25,20 +26,21 @@ MODULES = {
     'automation': 'automation automation_live_upload automation_live_images notice_targets',
     'lineups': 'lineup_permissions lineup_moderation lineup_read_service lineup_write_service '
                'lineup_interaction_service lineup_account_service lineups_query lineups_serialization '
-               'lineups_utils lineup_detail_ui interactions',
+               'lineups_utils lineup_detail_ui interactions add_lineup_bug lineup_bridge_service scoring',
     'decks': 'orange_decks orange_deck_data_schema deck_codes_permissions deck_lineup_codes '
              'deck_copies deck_submissions deck_query_cost deck_analytics',
     'live': 'live_comps live_comp_versions live_comp_upload_admin live_comp_manual_codes '
             'admin_live_tools admin_live_comp_service admin_live_season_display '
             'automation_live_upload automation_live_images',
-    'db': 'db_adapter db_connection_modes db_pool_lifecycle db_migrations_module '
+    'db': 'config db_adapter db_connection_modes db_pool_lifecycle db_migrations_module '
           'db_schema_module schema migration_bug orange_deck_data_schema backup_database',
 }
 CORE = (
     QUICK, MODULES['accounts'], MODULES['db'], MODULES['library'], MODULES['simulator'],
     MODULES['automation'],
-    'admin admin_user_service lineup_permissions lineup_moderation '
-    'lineup_write_service deck_codes_permissions deck_submissions deck_copies live_comp_versions '
+    'admin admin_user_service admin_audit_workspace admin_live_season_display '
+    'lineup_permissions lineup_moderation lineup_write_service deck_codes_permissions '
+    'deck_lineup_codes deck_submissions deck_copies live_comp_versions '
     'live_comp_upload_admin season_packages repository_safety suite_runner',
 )
 

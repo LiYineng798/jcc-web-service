@@ -36,12 +36,14 @@ git diff --check
 
 ### 测试隔离
 
+`tests/conftest.py` 在收集前把默认应用的实例目录重定向到临时目录，首次导入时阻止后台线程启动。`--collect-only` 也走这条路径。
+测试进程暂时隔离外部的 `JCC_*`、`RESEND_API_KEY` 和 `RESEND_FROM_EMAIL` 配置。验证配置覆盖时在用例内通过 `monkeypatch` 设置。
+
 通用 `app` fixture 每轮从空库初始化一次 SQLite 模板，使用 SQLite 备份接口生成快照。
-每个用例在独立临时目录中使用快照副本和独立的赛季、榜单文件，重新创建 Flask 应用，仍执行启动迁移。
+每个用例使用独立的 Flask 实例目录、快照副本和赛季、榜单文件，重新创建应用，仍执行启动迁移。
 需要验证首次建表时使用 `fresh_app`，旧库升级测试自行构造对应的旧结构。密码处理与权限校验沿用应用实现。
 
-`app.py` 在导入时仍创建默认应用，`--collect-only` 也可能触发导入。
-同一目录不能同时启动两轮 pytest，也不应在带珍贵 `instance/` 的目录直接测试。
+直接运行预览脚本或工具时，导入 `app.py` 仍可能初始化项目的 `instance/`。同一目录只运行一轮 pytest。
 使用干净的临时副本或独立 worktree；包含正在验证的未提交改动，排除运行数据与凭据。
 不要靠改 SQLite URL 来隔离文件，见 [已知边界](architecture.md#保留的技术债)。
 

@@ -1,3 +1,9 @@
+from pathlib import Path
+from zipfile import ZipFile
+
+from werkzeug.http import parse_options_header
+
+
 def test_avatar_source_page_is_public_and_not_indexed(client):
     response = client.get('/avatar-source')
     assert response.status_code == 200
@@ -7,9 +13,18 @@ def test_avatar_source_page_is_public_and_not_indexed(client):
 
 
 def test_avatar_source_download_uses_fixed_filename(client):
-    response = client.get('/avatar-source/download')
-    assert response.status_code in (200, 404)
-    if response.status_code == 200:
-        assert 'attachment' in response.headers['Content-Disposition']
-        assert response.data.startswith(b'PK')
+    instance = Path(client.application.instance_path)
+    assert instance == Path(client.application.config['DATABASE']).parent
+    assert client.get('/avatar-source/download').status_code == 404
+
+    archive = instance / 'avatar-source' / 'source.zip'
+    archive.parent.mkdir()
+    with ZipFile(archive, 'w') as bundle:
+        bundle.writestr('README.txt', 'avatar source')
+    with client.get('/avatar-source/download') as response:
+        assert response.status_code == 200
+        disposition, options = parse_options_header(response.headers['Content-Disposition'])
+        assert disposition == 'attachment'
+        assert options['filename'] == 'jcc-avatar-corresponding-source.zip'
+        assert response.data == archive.read_bytes()
     assert client.get('/avatar-source/download/../../config.py').status_code == 404

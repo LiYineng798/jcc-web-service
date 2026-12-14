@@ -1,17 +1,42 @@
-﻿import sqlite3
+﻿import os
+import sqlite3
 import sys
 from contextlib import closing
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pytest
+from flask import Flask
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import create_app
-from db import get_db
+
+def pytest_configure(config):
+    # app.py creates the default app on import, even during --collect-only.
+    # Fixtures run too late to isolate that database and the background workers.
+    instance = TemporaryDirectory(prefix='jcc-pytest-')
+    config.add_cleanup(instance.cleanup)
+    sandbox = pytest.MonkeyPatch()
+    config.add_cleanup(sandbox.undo)
+    for name in tuple(os.environ):
+        if name.startswith('JCC_') or name in {'RESEND_API_KEY', 'RESEND_FROM_EMAIL'}:
+            sandbox.delenv(name)
+
+    default_path = Flask.auto_find_instance_path
+
+    def instance_path(application):
+        if application.import_name == 'app':
+            return instance.name
+        return default_path(application)
+
+    sandbox.setattr(Flask, 'auto_find_instance_path', instance_path)
+    with pytest.MonkeyPatch.context() as startup:
+        startup.setenv('JCC_PROCESS_ROLE', 'season-worker')
+        import_module('app')
 
 
 def _app_config(directory):
@@ -50,11 +75,24 @@ def _app_config(directory):
     }
 
 
+def _create_test_app(directory, snapshot=None):
+    from app import create_app
+
+    config = _app_config(directory)
+    if snapshot is not None:
+        Path(config['DATABASE']).write_bytes(snapshot)
+    # Some endpoints (e.g. avatar downloads) read instance_path directly.
+    with patch.object(Flask, 'auto_find_instance_path', lambda _: str(directory)):
+        return create_app(config)
+
+
 @pytest.fixture(scope='session')
 def _database_template(tmp_path_factory):
     """Bootstrap an empty database once. SQLite backup includes committed WAL pages."""
+    from db import get_db
+
     root = tmp_path_factory.mktemp('bootstrap')
-    seed = create_app(_app_config(root))
+    seed = _create_test_app(root)
     snapshot = root / 'snapshot.sqlite3'
     with seed.app_context(), closing(sqlite3.connect(snapshot)) as destination:
         get_db().connection.backup(destination)
@@ -64,16 +102,14 @@ def _database_template(tmp_path_factory):
 @pytest.fixture()
 def fresh_app(tmp_path):
     """Exercise first startup without using the prepared test database."""
-    return create_app(_app_config(tmp_path))
+    return _create_test_app(tmp_path)
 
 
 @pytest.fixture()
 def app(_database_template):
     # Every test still starts the real app with its own DB, sessions and file stores.
     with TemporaryDirectory(prefix='jcc-test-') as directory:
-        config = _app_config(Path(directory))
-        Path(config['DATABASE']).write_bytes(_database_template)
-        yield create_app(config)
+        yield _create_test_app(Path(directory), _database_template)
 
 
 @pytest.fixture()
