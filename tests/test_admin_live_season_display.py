@@ -77,10 +77,10 @@ def test_legacy_manifest_read_keeps_files_and_data_seasons_separate(client, app)
     assert client.get('/api/admin/season-display/library').get_json() == data_seasons
 
 
-@pytest.mark.parametrize('payload', [{'status': 'unknown'}, {'order': 'bad'}, {'status': 'hidden', 'order': 1}])
-def test_invalid_update_does_not_change_manifest(client, app, payload):
+def test_invalid_update_does_not_change_manifest(client, app):
     headers = login_admin(client)
     path = Path(app.config['LIVE_COMPS_SEASON_MANIFEST_PATH'])
     before = path.read_bytes()
-    assert client.put(f'{ENDPOINT}/s17-star-god', headers=headers, json=payload).status_code == 400
-    assert path.read_bytes() == before
+    for payload in ({'status': 'unknown'}, {'order': 'bad'}, {'status': 'hidden', 'order': 1}):
+        assert client.put(f'{ENDPOINT}/s17-star-god', headers=headers, json=payload).status_code == 400, payload
+        assert path.read_bytes() == before, payload

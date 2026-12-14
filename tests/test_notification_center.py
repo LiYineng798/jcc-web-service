@@ -131,13 +131,22 @@ def test_notification_filters_pagination_and_moderation_compatibility(people):
     assert mark(reader,moderation).status_code==409
 
 
-@pytest.mark.parametrize('payload', [None,{}, {'status':'bad','revision':1}, {'status':'resolved','body':'','revision':1}, {'status':'resolved','body':'x'*1001,'revision':1}, {'status':'in_progress','revision':True}])
-def test_reply_validation_and_csrf(people,payload):
-    owner, _, _, admin, _=people
-    key=post(owner,'/api/guestbook',{'content':'建议'}).get_json()['feedback_id']
-    assert post(admin,f'/api/admin/feedback/{key}/reply',payload).status_code==400
-    assert admin.post(f'/api/admin/feedback/{key}/reply',json={'status':'in_progress','revision':1}).status_code==403
-    assert owner.get(f'/api/me/feedback/{key}').get_json()['revision']==1
+def test_reply_validation_and_csrf(people):
+    owner, _, _, admin, _ = people
+    key = post(owner, '/api/guestbook', {'content': '建议'}).get_json()['feedback_id']
+    url = f'/api/admin/feedback/{key}/reply'
+    headers = auth_headers(admin)
+    # post() converts None to {}, so send JSON null explicitly.
+    assert admin.post(url, data='null', content_type='application/json', headers=headers).status_code == 400
+    assert owner.get(f'/api/me/feedback/{key}').get_json()['revision'] == 1
+    for payload in (
+        {}, {'status': 'bad', 'revision': 1}, {'status': 'resolved', 'body': '', 'revision': 1},
+        {'status': 'resolved', 'body': 'x' * 1001, 'revision': 1}, {'status': 'in_progress', 'revision': True},
+    ):
+        assert admin.post(url, json=payload, headers=headers).status_code == 400, payload
+        assert owner.get(f'/api/me/feedback/{key}').get_json()['revision'] == 1, payload
+    assert admin.post(url, json={'status': 'in_progress', 'revision': 1}).status_code == 403
+    assert owner.get(f'/api/me/feedback/{key}').get_json()['revision'] == 1
 
 
 def test_rollback_does_not_leave_reply_or_notifications(people,monkeypatch):

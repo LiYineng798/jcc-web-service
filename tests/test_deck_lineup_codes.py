@@ -1,6 +1,7 @@
 import pytest
 
 from db import get_db
+from test_auth import register_user
 from test_deck_codes_permissions import CODE
 from test_lineup_permissions import auth_headers
 from test_orange_decks import users, create, deck_body, moderate, LEGENDS, SEASON
@@ -82,15 +83,17 @@ def test_independent_optional_codes_roundtrip(users, plan, lineup):
     (RAW, NORMALIZED), (' ＃AbC123 ', '#AbC123'), ('【阵容码】##XYZ987', '#XYZ987'),
     ('#short 文案 #LONGEST1234', '#LONGEST1234'), ('  ', ''), (None, ''),
 ])
-def test_uses_existing_lineup_extractor(users, raw, expected):
-    assert create(users[0], lineup_code=raw).json['lineup_code'] == expected
+def test_uses_existing_lineup_extractor(client, raw, expected):
+    assert register_user(client).status_code == 201
+    assert create(client, lineup_code=raw).json['lineup_code'] == expected
 
 
-@pytest.mark.parametrize('raw', [123, [], {}, '无效阵容码', '#', 'a' * 20001])
-def test_rejects_invalid_lineup_code_without_saving(users, app, raw):
-    assert create(users[0], lineup_code=raw).status_code == 400
-    with app.app_context():
-        assert get_db().execute('SELECT COUNT(*) FROM orange_decks').fetchone()[0] == 0
+def test_rejects_invalid_lineup_code_without_saving(client, app):
+    assert register_user(client).status_code == 201
+    for raw in (123, [], {}, '无效阵容码', '#', 'a' * 20001):
+        assert create(client, lineup_code=raw).status_code == 400, repr(raw)[:60]
+        with app.app_context():
+            assert get_db().execute('SELECT COUNT(*) FROM orange_decks').fetchone()[0] == 0, repr(raw)[:60]
 
 
 def test_copy_types_validation_and_shared_deduplication(users, monkeypatch):

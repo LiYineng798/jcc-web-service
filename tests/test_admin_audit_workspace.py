@@ -1,7 +1,5 @@
 import json
 
-import pytest
-
 from audit import write_audit
 from db import get_db
 from test_admin import login_admin
@@ -52,10 +50,10 @@ def test_audit_date_boundaries_and_page_clamp(client):
     assert client.get('/api/admin/audit-logs?start=2026-09-12&end=2026-09-12').get_json()['total'] == 2
 
 
-@pytest.mark.parametrize('query', ['start=invalid', 'start=2026-09-13&end=2026-09-12', 'end=9999-12-31'])
-def test_audit_invalid_dates_are_client_errors(client, query):
+def test_audit_invalid_dates_are_client_errors(client):
     login_admin(client)
-    assert client.get('/api/admin/audit-logs?' + query).status_code == 400
+    for query in ('start=invalid', 'start=2026-09-13&end=2026-09-12', 'end=9999-12-31'):
+        assert client.get('/api/admin/audit-logs?' + query).status_code == 400, query
 
 
 def test_audit_detail_is_on_demand_redacted_and_not_cached(client):
