@@ -3,10 +3,27 @@
 启动命令见 [README](../README.md)。Python 依赖在 `requirements.txt`；
 React 依赖与锁文件在 `frontend/`。仓库没有统一 lint 配置或独立 typecheck 命令，类型检查包含在前端 build 中。
 
-## 日常检查
+## 选择测试范围
+
+在 Web 仓库根目录执行。按改动选择合适的范围，全量已经包含其余三档。
+
+| 场景 | 命令 | 覆盖范围 |
+| --- | --- | --- |
+| 日常小改 | `python scripts/run_tests.py quick` | 首页与工具页面、登录、安全、站点配置、建表和基础路由 |
+| 针对功能验证 | `python scripts/run_tests.py module library simulator` | 示例同时检查资料库与模拟器，共有文件只运行一次 |
+| 跨模块改动、合并前 | `python scripts/run_tests.py core` | 快速检查及账号、访问控制、阵容审核、并发投稿、上传、版本回滚、数据库适配等核心路径 |
+| 发布前、重大重构、迁移或公共测试环境变更 | `python -m pytest -q` 或 `python scripts/run_tests.py full` | pytest 默认发现的所有测试，含工具目录和完整赛季发布演练 |
+
+模块可选 `home`、`accounts`、`admin`、`library`、`simulator`、`seasons`、`automation`、`lineups`、`decks`、`live`、`db`。
+`seasons` 包含使用完整素材的发布和回滚演练。`db` 只覆盖 Web 仓库的数据库相关用例，独立 DB 仓库仍单独验证。
+
+快捷命令使用 [文件清单](../scripts/run_tests.py)，加 `--collect-only` 可查看选中的用例。新增测试文件时检查它是否应加入清单。
+快速和核心回归均有未覆盖的模块，按改动补跑相关文件，例如 `python -m pytest -q tests/test_patch_notes.py`。
+排查慢项可用 `python -m pytest -q --durations=20`，分别查看准备、执行与清理耗时。
+
+## 其他检查
 
 ```powershell
-python -m pytest -q
 npm run build --prefix frontend
 python scripts/maintenance/check_deploy_safety.py
 git diff --check
@@ -19,8 +36,14 @@ git diff --check
 
 ### 测试隔离
 
-`app.py` 在导入时创建默认应用；通用 fixture 在仓库内使用固定临时文件。
-同一目录不能同时启动两轮 pytest，也不应在带珍贵 `instance/` 的目录直接测试。
+`tests/conftest.py` 在收集前把默认应用的实例目录重定向到临时目录，首次导入时阻止后台线程启动。`--collect-only` 也走这条路径。
+测试进程暂时隔离外部的 `JCC_*`、`RESEND_API_KEY` 和 `RESEND_FROM_EMAIL` 配置。验证配置覆盖时在用例内通过 `monkeypatch` 设置。
+
+通用 `app` fixture 每轮从空库初始化一次 SQLite 模板，使用 SQLite 备份接口生成快照。
+每个用例使用独立的 Flask 实例目录、快照副本和赛季、榜单文件，重新创建应用，仍执行启动迁移。
+需要验证首次建表时使用 `fresh_app`，旧库升级测试自行构造对应的旧结构。密码处理与权限校验沿用应用实现。
+
+直接运行预览脚本或工具时，导入 `app.py` 仍可能初始化项目的 `instance/`。同一目录只运行一轮 pytest。
 使用干净的临时副本或独立 worktree；包含正在验证的未提交改动，排除运行数据与凭据。
 不要靠改 SQLite URL 来隔离文件，见 [已知边界](architecture.md#保留的技术债)。
 

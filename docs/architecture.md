@@ -79,7 +79,7 @@ Session Cookie 为签名数据；密码变化、禁用/删除账号会使旧认�
 这些问题经代码核对保留，避免在文档整理中改变数据兼容性：
 
 - SQLite 连接使用 `config['DATABASE']`，而 `JCC_DATABASE_URL` 在 SQLite 模式只参与类型判断；改 URL 路径不会重定位本地数据库。若需程序化隔离，传入 `create_app({'DATABASE': ...})`；模块 import 仍会先初始化默认应用。
-- 通用 pytest fixture 使用固定文件名；部分预览脚本虽配置了临时应用，首次 import 仍有上述副作用。测试应在无运行数据的副本执行，后续可专门整理应用工厂与 fixture。
+- Web pytest 收集时使用临时实例目录，通用 fixture 按用例隔离文件和数据库。独立运行的预览脚本和工具仍可能在首次导入应用时初始化项目实例，应在无运行数据的副本执行。
 - `scripts/maintenance/backup_database.py` 使用文件复制，不是 SQLite 在线备份 API；WAL 模式下不能把它当作可靠的在线一致备份。
 - DB 的旧 SQLite 导入名单未覆盖所有表，详见 [DB 运维](../../jcc-db-service/docs/operations.md)。
 - 旧模拟器生成器及 `static/tools/lineup-simulator/{data,webp,blur}` 已不被当前页面加载，但仍有工具/测试依赖；外部使用者不明，暂留。

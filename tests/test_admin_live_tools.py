@@ -1,4 +1,4 @@
-import time
+import os
 
 from test_admin import login_admin
 from test_auth import register_user
@@ -62,8 +62,11 @@ def test_admin_can_touch_live_comps_season_updated_at(client):
     write_live_comps_seed(client, sample_live_comps_payload())
     headers = login_admin(client)
 
+    # The API rounds mtime to seconds. Age the seed instead of waiting for a clock tick.
+    path = client.application.config['LIVE_COMPS_DATA_PATH']
+    previous = os.stat(path).st_mtime - 60
+    os.utime(path, (previous, previous))
     before = client.get('/api/live-comps/summary?season=s17-star-god').get_json()['updated_at']
-    time.sleep(1.1)
     response = client.post('/api/admin/live-comps/seasons/s17-star-god/touch-updated-at', headers=headers)
     assert response.status_code == 200
     touched = response.get_json()

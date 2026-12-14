@@ -39,13 +39,22 @@ npm run build --prefix frontend
 
 ## 验证
 
+日常快速检查和按模块验证可使用以下命令。
+
+```powershell
+python scripts/run_tests.py quick
+python scripts/run_tests.py module library simulator
+```
+
+合并前用 `python scripts/run_tests.py core` 做核心回归。发布前执行完整检查。
+
 ```powershell
 python -m pytest -q
 python scripts/maintenance/check_deploy_safety.py
 git diff --check
 ```
 
-测试会导入应用并初始化默认 instance；已有运行数据时先使用干净副本。
+Web pytest 使用临时实例目录。独立预览脚本仍可能写入项目的 `instance/`，有运行数据时先使用干净副本。
 浏览器测试、构建边界和已知验证限制见 [开发与验证](docs/development.md)。
 
 ## 按任务阅读

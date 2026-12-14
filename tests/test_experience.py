@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import date, timedelta
 import pytest
+from flask import Flask
 from test_admin import login_admin
 
 PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1'
@@ -67,10 +68,10 @@ def test_private_admin_and_bot_searches_do_not_issue_receipts(client):
 
 
 @pytest.mark.parametrize('ua,expected',[(PHONE,'mobile'),(DESKTOP,'desktop'),('Mozilla/5.0 (iPad; CPU OS 18_0)','tablet'),('Mozilla/5.0 (Macintosh) Mobile/15E148 Safari','tablet'),('Mozilla/5.0 (Linux; Android 14) Safari','tablet'),('Mozilla/5.0 (Linux; Android 14) Mobile Safari','mobile'),('','unknown'),('curl/8','unknown')])
-def test_device_categories(app,ua,expected):
+def test_device_categories(ua, expected):
     from device_type import request_device_type
-    with app.test_request_context(headers={'User-Agent':ua}):
-        assert request_device_type()==expected
+    with Flask(__name__).test_request_context(headers={'User-Agent': ua}):
+        assert request_device_type() == expected
 
 
 def test_device_backfill_is_idempotent_and_does_not_guess_old_devices():

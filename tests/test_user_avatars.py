@@ -71,24 +71,40 @@ def test_avatar_save_updates_only_self_and_public_lineup_payloads(client):
     assert next(item for item in admin_items if item['id'] == lineup_id)['owner_avatar_config'] == config
 
 
-@pytest.mark.parametrize('payload', [
-    {'color': '#fff'}, {'color': 'url(x)'}, {'color': '<svg/>'}, {'color': None}, {'color': 123},
-    {'color': '#123456', 'user_id': 1}, {'color': '#123456', 'style': 'other'}, [], None,
-    {'color': '#123456', 'preset': 'nova'}, {'color': '#123456', 'expression': 'happy'},
-    {'color': '#123456', 'preset': 'Nova', 'expression': 'happy'},
-    {'color': '#123456', 'preset': 'nova', 'expression': 'smile'},
-    {'color': '#123456', 'preset': ['nova'], 'expression': 'happy'},
-    {'color': '#123456', 'preset': 'nova', 'expression': None},
-    {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'version': 1},
-    {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'svg': '<svg/>'},
-    {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'url': 'https://example.com'},
-    {'color': '#123456\n'},
+@pytest.mark.parametrize('payloads', [
+    pytest.param([
+        {'color': '#fff'}, {'color': 'url(x)'}, {'color': '<svg/>'},
+        {'color': None}, {'color': 123}, {'color': '#123456\n'},
+    ], id='color'),
+    pytest.param([
+        [], None, {'color': '#123456', 'preset': 'nova'}, {'color': '#123456', 'expression': 'happy'},
+    ], id='incomplete'),
+    pytest.param([
+        {'color': '#123456', 'preset': 'Nova', 'expression': 'happy'},
+        {'color': '#123456', 'preset': 'nova', 'expression': 'smile'},
+        {'color': '#123456', 'preset': ['nova'], 'expression': 'happy'},
+        {'color': '#123456', 'preset': 'nova', 'expression': None},
+    ], id='style'),
+    pytest.param([
+        {'color': '#123456', 'user_id': 1}, {'color': '#123456', 'style': 'other'},
+        {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'version': 1},
+        {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'svg': '<svg/>'},
+        {'color': '#123456', 'preset': 'nova', 'expression': 'wink', 'url': 'https://example.com'},
+    ], id='extra-fields'),
 ])
-def test_avatar_rejects_unsupported_input(client, payload):
+def test_avatar_rejects_unsupported_input(client, payloads):
     data = register_user(client).get_json()
-    result = client.put('/api/me/avatar', json=payload, headers={'X-CSRF-Token': data['csrf_token']})
-    assert result.status_code == 400
-    assert client.get('/api/me').get_json()['user']['avatar_color'] == data['user']['avatar_color']
+    headers = {'X-CSRF-Token': data['csrf_token']}
+    bodies = [{'json': payload} for payload in payloads]
+    if None in payloads:
+        # Flask's json=None sends an empty body. Check literal JSON null as well.
+        bodies.append({'data': 'null', 'content_type': 'application/json'})
+    for body in bodies:
+        result = client.put('/api/me/avatar', headers=headers, **body)
+        assert result.status_code == 400, body
+        user = client.get('/api/me').get_json()['user']
+        assert user['avatar_color'] == data['user']['avatar_color'], body
+        assert user['avatar_config'] == data['user']['avatar_config'], body
 
 
 def test_avatar_requires_session_csrf_and_active_account(client):
@@ -137,15 +153,16 @@ def test_legacy_color_only_save_preserves_persisted_parameters(client):
 
 
 @pytest.mark.parametrize('preset', AVATAR_PRESETS)
-@pytest.mark.parametrize('expression', AVATAR_EXPRESSIONS)
-def test_avatar_accepts_all_bounded_combinations(client, preset, expression):
+def test_avatar_accepts_all_bounded_combinations(client, preset):
     data = register_user(client).get_json()
-    response = client.put('/api/me/avatar', headers={'X-CSRF-Token': data['csrf_token']},
-                          json={'color': '#012aEF', 'preset': preset, 'expression': expression})
-    assert response.status_code == 200
-    assert response.get_json()['user']['avatar_config'] == {
-        'version': 1, 'color': '#012aef', 'preset': preset, 'expression': expression,
-    }
+    headers = {'X-CSRF-Token': data['csrf_token']}
+    for expression in AVATAR_EXPRESSIONS:
+        payload = {'color': '#012aEF', 'preset': preset, 'expression': expression}
+        response = client.put('/api/me/avatar', headers=headers, json=payload)
+        assert response.status_code == 200, payload
+        expected = {'version': 1, 'color': '#012aef', 'preset': preset, 'expression': expression}
+        assert response.get_json()['user']['avatar_config'] == expected, payload
+        assert client.get('/api/me').get_json()['user']['avatar_config'] == expected, payload
 
 
 def test_partial_avatar_backfill_only_changes_null_fields():

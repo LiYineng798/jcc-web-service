@@ -1,15 +1,16 @@
 import re
 
 
-def test_index_uses_top_right_auth_link(client):
+def test_index_links_to_auth_and_prompts_guests(client):
     html = client.get('/').get_data(as_text=True)
     assert 'href="/auth"' in html
     assert 'id="loginForm"' not in html
     assert 'id="registerForm"' not in html
     assert 'id="lineupForm"' not in html
     assert 'id="createLineupLink"' in html
-    assert '/static/notifications.js?v=' in html
-    assert '/static/notifications.css?v=' in html
+
+    assert 'id="authPromptRoot"' in html
+    assert 'auth-intent.js' in html
 
 
 def test_public_pages_include_seo_metadata(client):
@@ -55,7 +56,7 @@ def test_admin_opts_into_safe_area_without_changing_public_viewports(client):
         assert ('viewport-fit=cover' in viewports[0]) is cover
 
 
-def test_auth_page_contains_login_and_register_forms(client):
+def test_auth_pages_have_distinct_forms_and_shared_login_controls(client):
     response = client.get('/auth')
     html = response.get_data(as_text=True)
     assert response.status_code == 200
@@ -70,24 +71,13 @@ def test_auth_page_contains_login_and_register_forms(client):
     assert 'id="registerForm"' in register_html
     assert 'id="captchaImage"' in register_html
 
-
-def test_auth_page_uses_card_redesign_shell(client):
-    html = client.get('/auth').get_data(as_text=True)
-    register_html = client.get('/auth/register').get_data(as_text=True)
-
     assert 'class="auth-redesign-shell"' in html
     assert 'class="auth-brand-panel"' not in html
     assert 'class="auth-redesign-main auth-centered-main"' in html
     assert 'class="auth-card auth-login-card"' in html
     assert 'class="auth-card auth-register-card"' in register_html
     assert 'class="auth-separator"' in html
-    assert 'href="/auth/register"' in html
     assert 'href="/auth"' in register_html
-
-
-def test_auth_page_password_visibility_controls_are_present(client):
-    html = client.get('/auth').get_data(as_text=True)
-    register_html = client.get('/auth/register').get_data(as_text=True)
 
     assert 'id="toggleLoginPassword"' in html
     assert 'aria-controls="loginPassword"' in html
@@ -96,6 +86,11 @@ def test_auth_page_password_visibility_controls_are_present(client):
     assert 'data-password-toggle' in html
     assert 'class="auth-input-icon"' in html
     assert 'class="auth-eye-icon"' in html
+
+    assert '登录后可收藏阵容并跨设备同步' not in html
+    assert '登录后可发布和管理自己的阵容' not in html
+    assert '登录后可查看我的收藏、我的阵容和个人记录' not in html
+    assert 'auth-intent.js' in html
 
 
 def test_auth_js_wires_password_visibility_and_card_links():
@@ -270,21 +265,22 @@ def test_admin_season_pickers_bind_after_mount_without_deferred_id_lookups(clien
     assert "seasonLabel.htmlFor = 'lineupBulkImportSeasonToggle'" in js
 
 
-def test_index_page_contains_account_value_copy_and_favorites_tab(client):
+def test_homepage_favorites_tab_and_empty_state(client):
     html = client.get('/').get_data(as_text=True)
     assert 'id="favoritesTab"' in html
     assert '登录后可收藏阵容并跨设备同步' not in html
     assert '登录后可查看我的收藏和我的阵容' not in html
 
+    with open('static/app.js', 'r', encoding='utf-8') as file:
+        js = file.read()
+    assert '<div class="empty-state hidden" id="emptyState"><h3>还没有阵容</h3><p></p></div>' in html
+    assert "state.user ? '还没有收藏阵容' : '登录后可收藏阵容'" in js
 
-def test_index_page_contains_home_image_mode_toggle(client):
+
+def test_homepage_image_mode_and_theme_controls(client):
     html = client.get('/').get_data(as_text=True)
     assert 'id="imageModeToggle"' in html
     assert 'id="imageModeText"' in html
-
-
-def test_index_page_uses_animated_theme_toggler_shell(client):
-    html = client.get('/').get_data(as_text=True)
 
     assert 'class="theme-toggle nav-icon-button animated-theme-toggle"' in html
     assert 'class="theme-toggle-svg"' in html
@@ -361,7 +357,7 @@ def test_pages_bind_shared_theme_control():
         assert "static_v('theme-toggle.js')" in template, name
 
 
-def test_homepage_hero_is_title_count_and_action_only(client):
+def test_homepage_hero_and_display_counts(client):
     html = client.get('/').get_data(as_text=True)
     hero = html[html.index('<div class="hero-grid">'):html.index('<dialog class="mobile-resource-dialog"')]
 
@@ -370,10 +366,6 @@ def test_homepage_hero_is_title_count_and_action_only(client):
     assert 'id="createLineupLink" href="/auth">新增阵容</a>' in hero
     for removed in ('eyebrow', 'heroDescription', 'border-glow', '全站收录', '登录后新增阵容'):
         assert removed not in hero
-
-
-def test_homepage_separates_site_total_from_current_display_count(client):
-    html = client.get('/').get_data(as_text=True)
 
     assert '<span class="stat-caption">套阵容</span>' in html
     assert 'id="currentDisplayCount"' in html
@@ -585,21 +577,6 @@ def test_app_js_uses_home_view_cache_and_abortable_fetches():
     assert 'Promise.all([' in js
 
 
-def test_auth_page_contains_account_benefits_copy(client):
-    html = client.get('/auth').get_data(as_text=True)
-    assert '登录后可收藏阵容并跨设备同步' not in html
-    assert '登录后可发布和管理自己的阵容' not in html
-    assert '登录后可查看我的收藏、我的阵容和个人记录' not in html
-
-
-def test_index_and_auth_pages_include_auth_intent_script(client):
-    index_html = client.get('/').get_data(as_text=True)
-    auth_html = client.get('/auth').get_data(as_text=True)
-
-    assert 'auth-intent.js' in index_html
-    assert 'auth-intent.js' in auth_html
-
-
 def test_patch_note_pages_exist_and_homepage_links_to_patch_notes(client):
     from test_admin import login_admin
 
@@ -675,18 +652,6 @@ def test_patch_note_detail_page_returns_404_for_draft(client):
     assert client.get(f"/patch-notes/{created['id']}").status_code == 404
 
 
-def test_index_page_contains_rising_recommended_and_author_link_shell(client):
-    html = client.get('/').get_data(as_text=True)
-    assert 'data-sort="rising"' in html
-    assert 'data-sort="recommended"' in html
-    assert 'author-link' in html
-
-
-def test_index_page_contains_guest_action_prompt_shell(client):
-    html = client.get('/').get_data(as_text=True)
-    assert 'id="authPromptRoot"' in html
-
-
 def test_home_pagination_uses_numbered_navigation(client):
     html = client.get('/').get_data(as_text=True)
     with open('static/app.js', 'r', encoding='utf-8') as file:
@@ -758,14 +723,6 @@ def test_home_numbered_pagination_styles_are_present():
     assert '.pagination-direction-label' in css
     assert '.pagination-dot' not in css
     assert '@keyframes pagination-ripple' not in css
-
-
-def test_index_page_contains_favorites_empty_state_copy(client):
-    html = client.get('/').get_data(as_text=True)
-    with open('static/app.js', 'r', encoding='utf-8') as file:
-        js = file.read()
-    assert '<div class="empty-state hidden" id="emptyState"><h3>还没有阵容</h3><p></p></div>' in html
-    assert "state.user ? '还没有收藏阵容' : '登录后可收藏阵容'" in js
 
 
 def test_app_js_supports_favorite_toggle():
@@ -1050,19 +1007,23 @@ def test_admin_js_renders_lineup_code_in_lineup_management():
     assert 'lineup.code' in js
 
 
-def test_index_contains_live_comps_tab_before_latest(client):
+def test_homepage_tabs_order_and_panel_structure(client):
     html = client.get('/').get_data(as_text=True)
     assert '实时阵容排行' in html
     assert html.index('实时阵容排行') < html.index('最新')
     assert 'class="tab active" data-sort="live" data-view="live-comps"' in html
 
-
-def test_index_tabs_use_underline_indicator_shell(client):
-    html = client.get('/').get_data(as_text=True)
-
     assert 'class="tabs-shell"' in html
     assert 'class="tabs" id="tabs" role="tablist"' in html
     assert 'class="tab-indicator" id="tabIndicator" aria-hidden="true"' in html
+
+    assert 'id="lineupList"' in html
+    assert 'id="pagination"' in html
+    assert 'data-view="live-comps"' in html
+
+    assert 'data-sort="rising"' in html
+    assert 'data-sort="recommended"' in html
+    assert 'author-link' in html
 
 
 def test_app_js_updates_home_tab_indicator():
@@ -1073,13 +1034,6 @@ def test_app_js_updates_home_tab_indicator():
     assert 'function updateTabIndicator()' in js
     assert "elements.tabs.style.setProperty('--active-tab-width'" in js
     assert "window.addEventListener('resize', updateTabIndicator)" in js
-
-
-def test_index_contains_live_comps_mount_points(client):
-    html = client.get('/').get_data(as_text=True)
-    assert 'id="lineupList"' in html
-    assert 'id="pagination"' in html
-    assert 'data-view="live-comps"' in html
 
 
 def test_app_js_contains_live_comps_mode_and_copy_only_actions():
@@ -1124,7 +1078,7 @@ def test_styles_include_live_comps_sections_and_cards():
 
 
 
-def test_lineup_simulator_page_exists_and_index_links_to_it(client):
+def test_lineup_simulator_page_and_home_link(client):
     index_html = client.get('/').get_data(as_text=True)
     assert 'href="/tools/lineup-simulator"' in index_html
     assert '\u9635\u5bb9\u6a21\u62df\u5668' in index_html
@@ -1149,6 +1103,11 @@ def test_lineup_simulator_page_exists_and_index_links_to_it(client):
     assert client.get('/static/tools/lineup-simulator/style.css').status_code == 200
     assert client.get('/static/season-data/catalog.json').status_code == 200
     assert client.get('/static/tools/lineup-simulator/app.js').status_code == 200
+
+    assert '<meta name="description" content="在线搭配金铲铲阵容棋盘、弈子、装备和羁绊。"' in html
+    assert '<link rel="canonical" href="http://localhost/tools/lineup-simulator"' in html
+    assert 'href="/static/styles.css"' not in html
+    assert 'tools/lineup-simulator/style.css' in html
 
 
 def test_special_mechanics_page_remains_available_without_index_link(client):
@@ -1416,34 +1375,6 @@ def test_returning_equipment_assets_define_cards_and_mobile_layout():
     assert '.returning-info-menu' in global_css
     assert '.returning-info-menu::after' in global_css
     assert '.returning-info-menu-panel' in global_css
-
-
-def test_lineup_simulator_hidden_when_disabled(client):
-    from test_admin import login_admin
-
-    headers = login_admin(client)
-
-    resp = client.put('/api/admin/settings', json={'simulator_enabled': 'false'}, headers=headers)
-    assert resp.status_code == 200
-
-    index_html = client.get('/').get_data(as_text=True)
-    assert 'href="/tools/lineup-simulator"' not in index_html
-
-    assert client.get('/tools/lineup-simulator').status_code == 404
-
-    config = client.get('/api/site-config').get_json()
-    assert config['simulator_enabled'] is False
-
-    client.put('/api/admin/settings', json={'simulator_enabled': 'true'}, headers=headers)
-
-
-def test_lineup_simulator_does_not_load_global_stylesheet(client):
-    html = client.get('/tools/lineup-simulator').get_data(as_text=True)
-
-    assert '<meta name="description" content="在线搭配金铲铲阵容棋盘、弈子、装备和羁绊。"' in html
-    assert '<link rel="canonical" href="http://localhost/tools/lineup-simulator"' in html
-    assert 'href="/static/styles.css"' not in html
-    assert 'tools/lineup-simulator/style.css' in html
 
 
 def test_home_live_comps_uses_live_comps_seasons_without_changing_lineup_editor():

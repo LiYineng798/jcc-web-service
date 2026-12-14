@@ -1,5 +1,3 @@
-import pytest
-
 from db import get_db
 from test_admin import login_admin
 from test_automation import create_account, login_bot, PREFIX
@@ -80,13 +78,13 @@ def test_tool_notice_clears_stale_targets_and_hides_unavailable_link(client):
     assert updated['link_url'] == updated['link_text'] == updated['jump_tab'] == ''
 
 
-@pytest.mark.parametrize('url', ['javascript:alert(1)', '//example.com', '/\\example.com', 'data:text/html,hello', 'https://', '/path\nnext'])
-def test_unsafe_notice_links_are_rejected(client, url):
+def test_unsafe_notice_links_are_rejected(client):
     headers = login_admin(client)
-    response = client.post('/api/admin/notices', headers=headers, json={
-        'title': '通知', 'message': '内容', 'target_kind': 'custom', 'link_url': url,
-    })
-    assert response.status_code == 400
+    for url in ('javascript:alert(1)', '//example.com', '/\\example.com', 'data:text/html,hello', 'https://', '/path\nnext'):
+        response = client.post('/api/admin/notices', headers=headers, json={
+            'title': '通知', 'message': '内容', 'target_kind': 'custom', 'link_url': url,
+        })
+        assert response.status_code == 400, url
 
 
 def test_lineup_target_requires_complete_selection_and_preserves_static_mode(client):

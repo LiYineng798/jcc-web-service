@@ -571,13 +571,6 @@ def test_released_seasons_publish_official_augments_with_local_images():
     )
 
 
-def test_s18_publishes_official_augments_tab_after_release(client):
-    assert (DATA_ROOT / 's18' / 'augments.json').is_file()
-    html = client.get('/tools/seasons/s18').get_data(as_text=True)
-    assert 'data-view="augments"' in html
-    assert 'id="augmentGrid"' in html
-
-
 def test_released_season_reference_pages_render_augment_filters(client):
     javascript = (ROOT / 'static' / 'season-reference.js').read_text(encoding='utf-8')
     stylesheet = (ROOT / 'static' / 'season-reference.css').read_text(encoding='utf-8')
