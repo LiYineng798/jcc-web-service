@@ -492,6 +492,8 @@
 }
 
 .champion-card {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
   border: 2px solid var(--cost-color);
@@ -511,6 +513,7 @@
 
 .champion-art {
   position: relative;
+  flex: none;
   aspect-ratio: 720 / 427;
   overflow: hidden;
   background: color-mix(in srgb, var(--cost-color) 16%, var(--surface-solid));
@@ -1698,17 +1701,106 @@
 .champion-unlock-badge {
   position: absolute;
   z-index: 3;
-  top: 11px;
-  right: 12px;
-  border: 1px solid rgba(212, 231, 255, 0.7);
-  border-radius: 6px;
-  background: rgba(38, 92, 167, 0.92);
-  color: #f3f8ff;
-  padding: 3px 7px;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: none;
+  top: 9px;
+  right: 9px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #121722;
+  box-shadow: 0 2px 6px #0004;
+}
+
+.champion-unlock-badge img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.champion-art:has(.champion-unlock-badge) .champion-name {
+  max-width: calc(100% - 50px);
+}
+
+.champion-unlock {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 5px;
+  margin: auto 10px 10px;
+  border: 1px solid color-mix(in srgb, #c19846 32%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, #c19846 8%, var(--surface-solid));
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.champion-unlock img {
+  width: 16px;
+  height: 16px;
+}
+
+.champion-unlock p {
+  grid-column: 1 / -1;
+  margin: 0;
+  white-space: pre-line;
+  text-wrap: balance;
+}
+
+/* Keep the condition readable without a second heading in the compact grid. */
+.skills-hidden .champion-unlock {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.skills-hidden .champion-unlock strong {
+  display: none;
+}
+
+.skills-hidden .champion-unlock p {
+  grid-column: 2;
+}
+
+.champion-card-link:has(.skills-hidden) {
+  height: fit-content;
+}
+
+@media (max-width: 640px) {
+  .champion-unlock-badge {
+    top: 6px;
+    right: 6px;
+  }
+
+  .champion-unlock-badge img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .champion-art:has(.champion-unlock-badge) .champion-name {
+    max-width: calc(100% - 38px);
+    font-size: clamp(12px, 3.8vw, 16px);
+  }
+
+  .champion-art:has(.champion-unlock-badge) .champion-new-badge {
+    top: 7px;
+    left: 7px;
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+
+  .champion-art.has-new:has(.champion-unlock-badge) .champion-name {
+    top: 7px;
+    left: 32px;
+    max-width: calc(100% - 62px);
+  }
+
+  .champion-unlock {
+    margin-inline: 6px;
+    margin-bottom: 6px;
+    padding: 6px 7px;
+    font-size: 11px;
+  }
 }
 
 .champion-art.has-new .champion-name {

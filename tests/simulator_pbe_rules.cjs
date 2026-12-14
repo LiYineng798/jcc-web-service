@@ -19,7 +19,7 @@ renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySel
 showToast = message => { globalThis.message = message; };
 globalThis.api = {state, elements, renderBoard, addChampion, normalizeTrait, expandChampionTraitChoices, normalizeBoardUnit, getTraitCounts,
 toggleCarry, unitCost, defaultPosterChampionId, moveUnit, setUnitChoice, adjacentCells, coveredCells,
-normalizeItem, itemStatsHtml, itemEffectsHtml, skillDescriptionHtml,
+normalizeItem, itemStatsHtml, itemEffectsHtml, skillDescriptionHtml, skillValuesHtml,
 totalPopulation, traitState, hydrateBoard, hydrateTraitModes, effectiveItems, boardUnitAllowance,
 specialPlacementIsValid, encodePayload, decodePayload, formationPayload, pushHistory, applyHistory, posterTraitHtml, cycleUnitStars, removeUnit, unitStars, unitStarsHtml, boardSlotHtml};`, sandbox);
 const a = sandbox.api, s = a.state;
@@ -311,4 +311,14 @@ assert.match(a.itemStatsHtml(titan),/armor.png/);
 const skill = {description:'造成10点伤害',extensions:{description_by_star:{1:'造成10点伤害',2:'造成20点伤害'}}};
 assert.match(a.skillDescriptionHtml(skill,null),/10\/20/);
 assert.doesNotMatch(a.skillDescriptionHtml(skill,2),/10/);
+const scaling = {variables: [
+  {label: '治疗', values: {1: '305', 2: '375', 3: '575', 4: '775'}},
+  {label: '伤害', values: {1: '120', 2: '180', 3: '270', 4: '460'}},
+]};
+const library = a.skillValuesHtml(scaling, null);
+assert.ok(library.includes('治疗：<b class="skill-health">305</b></span><span>[<b>305</b>/375/575/775]'));
+assert.ok(library.includes('伤害：<b class="skill-magic">120</b></span><span>[<b>120</b>/180/270/460]'));
+assert.equal(library, a.skillValuesHtml(scaling, 1));
+assert.ok(a.skillValuesHtml(scaling, 2).includes('治疗：<b class="skill-health">375</b></span><span>[305/<b>375</b>/575/775]'));
+assert.ok(a.skillValuesHtml(scaling, 3).includes('[120/180/<b>270</b>/460]'));
 console.log('Costs, carry state, automatic objects, adjacent hexes and tooltip values passed');

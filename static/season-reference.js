@@ -29,6 +29,7 @@ const content = document.querySelector('#seasonContent');
 const config = {
   seasonId: content.dataset.seasonId,
   assetRoot: content.dataset.assetRoot,
+  unlockIcon: content.dataset.unlockIcon,
   assetVersion: content.dataset.version || '',
   dataUrl: content.dataset.dataUrl,
 };
@@ -103,37 +104,14 @@ themeElements.themeToggle?.addEventListener('click', () => {
   setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
 
-// Hero spotlight: hovering or focusing a roster avatar cross-fades its splash in.
-// Only the first splash ships with a src; the rest load on demand or when the page is idle.
-function initSpotlight() {
-  const root = document.querySelector('[data-spotlight]');
-  if (!root) return;
-  const arts = Array.from(root.querySelectorAll('[data-spotlight-art]'));
-  const picks = Array.from(root.querySelectorAll('[data-spotlight-pick]'));
-  const name = root.querySelector('[data-spotlight-name]');
-  const cost = root.querySelector('[data-spotlight-cost]');
-  const load = (image) => {
-    if (image && !image.getAttribute('src') && image.dataset.src) image.src = image.dataset.src;
+const spotlightPicks = document.querySelectorAll('.lib-spotlight-pick');
+spotlightPicks.forEach((pick) => {
+  const show = () => {
+    spotlightPicks.forEach((item) => item.classList.toggle('is-active', item === pick));
   };
-  const show = (index) => {
-    load(arts[index]);
-    arts.forEach((image, i) => image.classList.toggle('is-active', i === index));
-    picks.forEach((pick, i) => pick.classList.toggle('is-active', i === index));
-    if (name) name.textContent = picks[index].dataset.name;
-    if (cost) cost.textContent = `${picks[index].dataset.cost} 费`;
-  };
-  picks.forEach((pick, index) => {
-    pick.addEventListener('pointerenter', () => show(index));
-    pick.addEventListener('focus', () => show(index));
-  });
-  // Phones hide the spotlight; skip the prefetch there.
-  if (!root.offsetParent) return;
-  const warm = () => arts.forEach(load);
-  if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 4000 });
-  else window.setTimeout(warm, 2000);
-}
-
-initSpotlight();
+  pick.addEventListener('pointerenter', show);
+  pick.addEventListener('focus', show);
+});
 
 function assetUrl(path) {
   if (!path) return '';
@@ -486,13 +464,6 @@ function createChampionCard(champion, index) {
     badge.textContent = '新';
     art.append(badge);
   }
-  if (champion.availability && champion.availability.type === 'unlock') {
-    const badge = document.createElement('span');
-    badge.className = 'champion-unlock-badge';
-    badge.textContent = '解锁';
-    if (champion.availability.description) badge.title = champion.availability.description;
-    art.append(badge);
-  }
   if (champion.availability && champion.availability.type === 'special') {
     const badge = document.createElement('span');
     badge.className = 'champion-special-badge';
@@ -530,6 +501,24 @@ function createChampionCard(champion, index) {
   skillClip.append(skillBody);
   skill.append(skillClip);
   card.append(art, skill);
+  if (champion.availability?.type === 'unlock') {
+    const badge = document.createElement('span');
+    badge.className = 'champion-unlock-badge';
+    badge.title = champion.availability.description || '解锁弈子';
+    badge.append(createImage(config.unlockIcon, '解锁弈子'));
+    art.append(badge);
+
+    const condition = document.createElement('div');
+    condition.className = 'champion-unlock';
+    condition.id = `championUnlock-${champion.id}`;
+    const title = document.createElement('strong');
+    title.textContent = '解锁条件';
+    const text = document.createElement('p');
+    text.textContent = champion.availability.description || '满足赛季解锁条件';
+    condition.append(createImage(config.unlockIcon, ''), title, text);
+    card.append(condition);
+    link.setAttribute('aria-describedby', condition.id);
+  }
   link.append(card);
   return link;
 }

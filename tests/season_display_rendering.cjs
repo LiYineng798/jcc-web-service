@@ -5,6 +5,35 @@ const readline = require('node:readline');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
+async function checkLibrary(page, base) {
+  await page.goto(base + '/tools/seasons/s16_5');
+  const picks = page.locator('.lib-spotlight-pick');
+  await picks.nth(1).hover();
+  assert(await picks.nth(1).evaluate(el => el.classList.contains('is-active')));
+  await picks.first().focus();
+  assert(await picks.first().evaluate(el => el.classList.contains('is-active')));
+  assert(await picks.locator('img').evaluateAll(images => images.every(img => img.src.includes('/card/'))));
+
+  const card = page.locator('.champion-card').filter({has: page.locator('.champion-name', {hasText: '约里克'})});
+  const condition = card.locator('.champion-unlock p');
+  await condition.waitFor();
+  assert.match(await condition.innerText(), /佛耶戈/);
+  assert.match(await card.locator('.champion-unlock-badge img').getAttribute('src'), /lineup-simulator\/ui\/unlock\.png/);
+  assert.equal(await page.locator('.champion-card:not(:has(.champion-unlock-badge)) .champion-unlock').count(), 0);
+  await page.locator('.skill-toggle').click();
+  assert.equal(await card.locator('.champion-skill').getAttribute('aria-hidden'), 'true');
+  assert(await condition.isVisible());
+  const viewport = page.viewportSize();
+  await page.setViewportSize({width:320, height:viewport.height});
+  assert(await page.locator('.lib-spotlight').isHidden());
+  assert(await page.locator('.champion-art:has(.champion-unlock-badge)').evaluateAll(arts => arts.every(art => {
+    const bounds = selector => art.querySelector(selector).getBoundingClientRect();
+    const name = bounds('.champion-name');
+    return name.right <= bounds('.champion-unlock-badge').left && name.bottom <= bounds('.champion-traits').top;
+  })));
+  await page.setViewportSize(viewport);
+}
+
 async function preview() {
   const child = spawn(process.env.PYTHON || 'python', ['tests/serve_season_display_preview.py', '--port', '0', '--stdio-control'], {stdio:['pipe','pipe','pipe']});
   let diagnostics = '';
@@ -42,6 +71,7 @@ async function preview() {
       page.setDefaultTimeout(15000);
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
+      await checkLibrary(page, server.url);
       await page.goto(server.url+'/admin');
       await page.locator('.admin-sidebar [data-admin-tab="season-display"]').click();
       const hub = page.locator('.admin-season-hub');
@@ -131,7 +161,7 @@ async function preview() {
       assert(await lib.locator('details').evaluate(n=>n.open));
       await page.setViewportSize({width:1440,height:1000});
       await page.getByRole('button',{name:'管理资料版本',exact:true}).click();
-      await page.locator('#seasonPackageRoot').getByText('上传赛季更新包',{exact:true}).waitFor();
+      await page.locator('#seasonPackageRoot').getByRole('button',{name:'上传更新包',exact:true}).waitFor();
       // A failed read is isolated to its own surface and offers a retry.
       await page.route('**/api/admin/season-display/library', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'演练：资料库暂时不可用'})}));
       await page.reload();
