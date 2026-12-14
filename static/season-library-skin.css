@@ -454,15 +454,6 @@
   font-weight: 700;
 }
 
-.champion-cost {
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--cost-color) 72%, rgba(0, 0, 0, 0.45));
-  padding: 2px 7px 2px 4px;
-  text-shadow: none;
-  backdrop-filter: blur(6px);
-}
-
 .champion-skill-name {
   display: flex;
   align-items: center;
@@ -496,7 +487,6 @@
   background: var(--s18-cost-7-frame);
 }
 
-.champion-card[data-cost="7"] .champion-cost,
 .champion-detail-cost[data-cost="7"] {
   background: var(--s18-cost-7-frame);
   color: #282137;
@@ -514,21 +504,20 @@
     top: 35px;
   }
 
-  .champion-traits {
+  .champion-traits,
+  .champion-cost {
     bottom: 10px;
+  }
+
+  .champion-traits {
     left: 11px;
     max-width: calc(100% - 64px);
     gap: 4px;
   }
 
   .champion-cost {
-    padding: 3px 9px 3px 5px;
-    font-size: 13px;
-  }
-
-  .champion-cost img {
-    width: 15px;
-    height: 15px;
+    right: 11px;
+    font-size: 15px;
   }
 
   .champion-skill-body {

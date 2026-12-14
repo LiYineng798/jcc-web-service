@@ -595,9 +595,12 @@
 .champion-cost {
   right: 12px;
   bottom: 12px;
+  gap: 4px;
   color: #fff;
   font-size: 14px;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 3px #000;
 }
 
 .champion-cost img,
@@ -605,6 +608,11 @@
   width: 17px;
   height: 17px;
   object-fit: contain;
+}
+
+.champion-cost img {
+  width: 18px;
+  filter: brightness(1.15) drop-shadow(0 1px 2px #000a);
 }
 
 .champion-skill {
@@ -1620,11 +1628,11 @@
     right: 7px;
     bottom: 7px;
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .champion-cost img {
-    width: 13px;
+    width: 14px;
     height: 13px;
   }
 
