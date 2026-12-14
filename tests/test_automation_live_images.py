@@ -7,13 +7,20 @@ from contextlib import nullcontext
 from unittest.mock import Mock
 
 import pytest
+from flask import Flask
 from PIL import Image
 
 import automation_live_images as images
 from automation_service import AutomationError
 
 
-def test_cached_image_is_readable_before_publication(app, tmp_path, monkeypatch):
+@pytest.fixture
+def image_app():
+    # These offline tests need only current_app.config.
+    return Flask(__name__)
+
+
+def test_cached_image_is_readable_before_publication(image_app, tmp_path, monkeypatch):
     encoded = io.BytesIO()
     Image.new('RGB', (1, 1)).save(encoded, format='JPEG')
     data = encoded.getvalue()
@@ -28,8 +35,8 @@ def test_cached_image_is_readable_before_publication(app, tmp_path, monkeypatch)
 
     monkeypatch.setattr(images.os, 'chmod', chmod)
     monkeypatch.setattr(images.os, 'replace', publish)
-    with app.app_context():
-        app.config.update(AUTOMATION_LIVE_IMAGE_SOURCES='https://images.example/art', LIVE_COMPS_ASSET_DIR=tmp_path)
+    with image_app.app_context():
+        image_app.config.update(AUTOMATION_LIVE_IMAGE_SOURCES='https://images.example/art', LIVE_COMPS_ASSET_DIR=tmp_path)
         url = images.ImageCache()('https://images.example/art/hero.jpg')
     cached = tmp_path / url.rsplit('/', 1)[1]
     assert cached.read_bytes() == data
@@ -41,9 +48,9 @@ def test_cached_image_is_readable_before_publication(app, tmp_path, monkeypatch)
     (302, b'', None, False), (200, b'abcd', '4', False),
     (200, b'abcd', None, False), (200, b'abc', None, True),
 ])
-def test_fetch_pins_peer_uses_tls_hostname_and_stream_limit(app, monkeypatch, status, body, length, allowed):
-    with app.app_context():
-        app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://images.example/units'
+def test_fetch_pins_peer_uses_tls_hostname_and_stream_limit(image_app, monkeypatch, status, body, length, allowed):
+    with image_app.app_context():
+        image_app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://images.example/units'
         parsed = images.image_target('https://images.example/units/hero.png')
     monkeypatch.setattr(images, 'public_address', lambda host: '192.0.2.1')
     raw, tls, context = Mock(), Mock(), Mock()
@@ -68,9 +75,9 @@ def test_fetch_pins_peer_uses_tls_hostname_and_stream_limit(app, monkeypatch, st
     conn.close.assert_called_once()
 
 
-def test_image_sources_reject_literal_and_unsafe_paths(app):
-    with app.app_context():
-        app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://192.0.2.1,https://images.example/art'
+def test_image_sources_reject_literal_and_unsafe_paths(image_app):
+    with image_app.app_context():
+        image_app.config['AUTOMATION_LIVE_IMAGE_SOURCES'] = 'https://192.0.2.1,https://images.example/art'
         for url in ('https://192.0.2.1/a', 'https://images.example/artifact/a', 'https://images.example/art/%2e/a',
                     'https://images.example/art/a?url=other', 'https://other.example/art/a',
                     'https://images.example:8443/art/a', 'file:///tmp/a'):
