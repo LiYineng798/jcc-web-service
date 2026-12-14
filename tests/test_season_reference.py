@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -622,6 +623,16 @@ def test_augment_classifier_keeps_inference_rules_explicit():
     assert build_change_report(previous, current)['summary']['changed'] == 0
 
 
+def test_champion_frames_match_simulator_cost_palette():
+    simulator = (ROOT / 'static/tools/lineup-simulator/style.css').read_text(encoding='utf-8')
+    library = (ROOT / 'static/season-reference.css').read_text(encoding='utf-8')
+    palette = dict(re.findall(r'--cost-(\d+):\s*([^;]+);', simulator))
+    for cost in ('1', '2', '3', '4', '5', '7'):
+        token = '7-frame' if cost == '7' else cost
+        assert f'--s18-cost-{token}: {palette[cost]};' in library
+    assert '--s18-cost-6: var(--s18-cost-5);' in library
+
+
 def test_season_page_context_lists_cover_champions_and_sibling_seasons(app):
     with app.test_request_context():
         context = season_page_context('s18')
@@ -633,7 +644,17 @@ def test_season_page_context_lists_cover_champions_and_sibling_seasons(app):
     assert [season['season_id'] for season in context['library_seasons']] == [season['season_id'] for season in catalog_seasons()]
 
 
-def test_cover_champions_skip_unlocks_and_accept_preview_availability(app):
+def test_cover_champions_prioritize_seven_cost_unlocks_and_fill_with_five_costs():
+    from season_reference_service import _hero_champions
+
+    champions = json.loads((DATA_ROOT / 's19/index.json').read_text(encoding='utf-8'))['champions']
+    picks = _hero_champions(champions)
+    assert [pick['cost'] for pick in picks] == [7, 7, 7, 7, 5]
+    assert [pick['id'] for pick in picks[:4]] == [c['id'] for c in champions if c['cost'] == 7]
+    assert _hero_champions(champions, limit=3) == picks[:3]
+
+
+def test_cover_champions_skip_lower_cost_unlocks_and_accept_preview_availability(app):
     with app.test_request_context():
         for season in catalog_seasons():
             picks = season_page_context(season['season_id'])['hero_champions']

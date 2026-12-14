@@ -158,21 +158,19 @@ def _season_full(season_id):
     return _full_at(str(data_directory(season_id)))
 
 
-HERO_EXCLUDED_AVAILABILITY = {'unlock', 'special'}
-
-
 def _hero_champions(champions, limit=5):
-    """Highest-cost regular champions with card art, one per name, for the page cover.
+    """Feature seven-cost champions first, then fill the cover with regular champions.
 
-    Preview seasons mark regular champions as ``unknown`` rather than ``shop``,
-    so only unlockable and special units are left out.
+    Seven-cost champions can require unlocking. Preview seasons also use
+    ``unknown`` for regular shop champions.
     """
     picks, seen = [], set()
     for champion in sorted(champions, key=lambda item: -int(item.get('cost') or 0)):
         art = champion.get('card') or champion.get('splash')
         if not art or champion.get('name') in seen:
             continue
-        if (champion.get('availability') or {}).get('type') in HERO_EXCLUDED_AVAILABILITY:
+        availability = (champion.get('availability') or {}).get('type')
+        if availability == 'special' or (availability == 'unlock' and int(champion.get('cost') or 0) != 7):
             continue
         seen.add(champion.get('name'))
         picks.append({

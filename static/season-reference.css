@@ -4,11 +4,12 @@
 
 /* Hover cards are mounted on body, outside the page shell. */
 :root {
-  --s18-cost-1: rgb(145, 145, 145);
-  --s18-cost-2: rgb(16, 166, 14);
-  --s18-cost-3: rgb(67, 156, 204);
-  --s18-cost-4: rgb(175, 25, 186);
-  --s18-cost-5: rgb(147, 130, 22);
+  --s18-cost-1: rgb(175, 175, 175);
+  --s18-cost-2: rgb(28, 195, 152);
+  --s18-cost-3: rgb(7, 165, 241);
+  --s18-cost-4: rgb(213, 105, 230);
+  --s18-cost-5: rgb(255, 183, 1);
+  --s18-cost-6: var(--s18-cost-5);
   --s18-cost-7: #74569c;
   --s18-cost-7-frame: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%);
 }

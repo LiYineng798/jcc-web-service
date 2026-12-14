@@ -363,7 +363,7 @@
   height: 36px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--cost-color) 60%, transparent);
+  border: 1px solid var(--cost-color);
   border-radius: 50%;
   color: var(--cost-color);
   content: attr(data-cost);
@@ -378,6 +378,10 @@
   height: 1px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cost-color) 45%, transparent), var(--line) 30%, transparent);
   content: "";
+}
+
+:root:not([data-theme="dark"]) .champion-cost-heading:not([data-cost="7"])::before {
+  color: color-mix(in srgb, var(--cost-color) 52%, var(--text));
 }
 
 .champion-cost-heading h2 {
@@ -410,11 +414,11 @@
 }
 
 .champion-card {
-  border: 1px solid var(--line);
+  border: 1px solid var(--cost-color);
   border-radius: 14px;
   background: var(--lib-card);
   box-shadow: var(--lib-shadow);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  transition: box-shadow 200ms ease;
 }
 
 :root[data-theme="dark"] .champion-card {
@@ -423,7 +427,6 @@
 
 .champion-card-link:hover .champion-card,
 .champion-card-link:focus-visible .champion-card {
-  border-color: color-mix(in srgb, var(--cost-color) 50%, var(--line));
   box-shadow: 0 14px 30px color-mix(in srgb, var(--cost-color) 14%, transparent);
 }
 
