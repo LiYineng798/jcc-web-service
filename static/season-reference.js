@@ -1,11 +1,3 @@
-const COST_COLORS = {
-  1: 'rgb(145, 145, 145)',
-  2: 'rgb(16, 166, 14)',
-  3: 'rgb(67, 156, 204)',
-  4: 'rgb(175, 25, 186)',
-  5: 'rgb(147, 130, 22)',
-  7: 'rgb(205, 82, 61)',
-};
 const CHARM_CATEGORY_LABELS = {
   champion: '弈子',
   item: '装备',
@@ -29,6 +21,7 @@ const content = document.querySelector('#seasonContent');
 const config = {
   seasonId: content.dataset.seasonId,
   assetRoot: content.dataset.assetRoot,
+  unlockIcon: content.dataset.unlockIcon,
   assetVersion: content.dataset.version || '',
   dataUrl: content.dataset.dataUrl,
 };
@@ -103,37 +96,14 @@ themeElements.themeToggle?.addEventListener('click', () => {
   setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
 
-// Hero spotlight: hovering or focusing a roster avatar cross-fades its splash in.
-// Only the first splash ships with a src; the rest load on demand or when the page is idle.
-function initSpotlight() {
-  const root = document.querySelector('[data-spotlight]');
-  if (!root) return;
-  const arts = Array.from(root.querySelectorAll('[data-spotlight-art]'));
-  const picks = Array.from(root.querySelectorAll('[data-spotlight-pick]'));
-  const name = root.querySelector('[data-spotlight-name]');
-  const cost = root.querySelector('[data-spotlight-cost]');
-  const load = (image) => {
-    if (image && !image.getAttribute('src') && image.dataset.src) image.src = image.dataset.src;
+const spotlightPicks = document.querySelectorAll('.lib-spotlight-pick');
+spotlightPicks.forEach((pick) => {
+  const show = () => {
+    spotlightPicks.forEach((item) => item.classList.toggle('is-active', item === pick));
   };
-  const show = (index) => {
-    load(arts[index]);
-    arts.forEach((image, i) => image.classList.toggle('is-active', i === index));
-    picks.forEach((pick, i) => pick.classList.toggle('is-active', i === index));
-    if (name) name.textContent = picks[index].dataset.name;
-    if (cost) cost.textContent = `${picks[index].dataset.cost} 费`;
-  };
-  picks.forEach((pick, index) => {
-    pick.addEventListener('pointerenter', () => show(index));
-    pick.addEventListener('focus', () => show(index));
-  });
-  // Phones hide the spotlight; skip the prefetch there.
-  if (!root.offsetParent) return;
-  const warm = () => arts.forEach(load);
-  if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 4000 });
-  else window.setTimeout(warm, 2000);
-}
-
-initSpotlight();
+  pick.addEventListener('pointerenter', show);
+  pick.addEventListener('focus', show);
+});
 
 function assetUrl(path) {
   if (!path) return '';
@@ -176,10 +146,6 @@ function wakePanelImages(panel) {
   panel?.querySelectorAll('img[loading="lazy"]').forEach((image) => {
     image.loading = 'eager';
   });
-}
-
-function costStyle(cost) {
-  return COST_COLORS[cost] || 'var(--accent)';
 }
 
 function championTraits(champion) {
@@ -324,11 +290,11 @@ function makeFilterSelect(container, options, stateKey, iconTraits = null) {
 
   const triggerValue = document.createElement('span');
   triggerValue.className = 's18-filter-select-value';
-  const chevron = document.createElement('span');
-  chevron.className = 's18-filter-select-chevron';
-  chevron.setAttribute('aria-hidden', 'true');
-  chevron.textContent = '⌄';
-  trigger.append(triggerValue, chevron);
+  trigger.append(triggerValue);
+  trigger.insertAdjacentHTML('beforeend', `
+    <svg class="s18-filter-select-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none">
+      <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>`);
 
   const menu = document.createElement('div');
   menu.className = 's18-filter-select-menu';
@@ -468,7 +434,7 @@ function createChampionCard(champion, index) {
   link.setAttribute('aria-label', `查看${champion.name}详情`);
   const card = document.createElement('article');
   card.className = `champion-card${state.showSkills ? '' : ' skills-hidden'}`;
-  card.style.setProperty('--cost-color', costStyle(champion.cost));
+  card.style.setProperty('--cost-color', window.JccSeasonChampionUi.costStyle(champion.cost));
   card.style.setProperty('--delay', `${Math.min(index, 10) * 28}ms`);
   card.dataset.cost = String(champion.cost);
 
@@ -484,13 +450,6 @@ function createChampionCard(champion, index) {
     const badge = document.createElement('span');
     badge.className = 'champion-new-badge';
     badge.textContent = '新';
-    art.append(badge);
-  }
-  if (champion.availability && champion.availability.type === 'unlock') {
-    const badge = document.createElement('span');
-    badge.className = 'champion-unlock-badge';
-    badge.textContent = '解锁';
-    if (champion.availability.description) badge.title = champion.availability.description;
     art.append(badge);
   }
   if (champion.availability && champion.availability.type === 'special') {
@@ -530,6 +489,24 @@ function createChampionCard(champion, index) {
   skillClip.append(skillBody);
   skill.append(skillClip);
   card.append(art, skill);
+  if (champion.availability?.type === 'unlock') {
+    const badge = document.createElement('span');
+    badge.className = 'champion-unlock-badge';
+    badge.title = champion.availability.description || '解锁弈子';
+    badge.append(createImage(config.unlockIcon, '解锁弈子'));
+    art.append(badge);
+
+    const condition = document.createElement('div');
+    condition.className = 'champion-unlock';
+    condition.id = `championUnlock-${champion.id}`;
+    const title = document.createElement('strong');
+    title.textContent = '解锁条件';
+    const text = document.createElement('p');
+    text.textContent = champion.availability.description || '满足赛季解锁条件';
+    condition.append(createImage(config.unlockIcon, ''), title, text);
+    card.append(condition);
+    link.setAttribute('aria-describedby', condition.id);
+  }
   link.append(card);
   return link;
 }
@@ -546,7 +523,7 @@ function renderChampions() {
     const section = document.createElement('section');
     section.className = 'champion-cost-section';
     section.dataset.cost = String(cost);
-    section.style.setProperty('--cost-color', costStyle(cost));
+    section.style.setProperty('--cost-color', window.JccSeasonChampionUi.costStyle(cost));
     section.setAttribute('aria-labelledby', `championCost${cost}`);
     const heading = document.createElement('div');
     heading.className = 'champion-cost-heading';

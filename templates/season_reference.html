@@ -38,22 +38,14 @@
 {% endif %}
         </div>
 {% if hero_champions %}
-        <div class="lib-spotlight" data-spotlight>
-          <div class="lib-spotlight-art" aria-hidden="true">
+        <nav class="lib-spotlight" aria-label="本赛季高费弈子">
 {% for champion in hero_champions %}
-            <img {% if loop.first %}src{% else %}data-src{% endif %}="{{ asset_root }}/{{ champion.splash }}?v={{ season.version_id|urlencode }}"{% if loop.first %} class="is-active"{% endif %} alt="" loading="lazy" decoding="async" data-spotlight-art />
+          <a class="lib-spotlight-pick{% if loop.first %} is-active{% endif %}" href="/tools/seasons/{{ season.season_id }}/champions/{{ champion.id }}{{ season_preview_suffix }}">
+            <img src="{{ asset_root }}/{{ champion.art }}?v={{ season.version_id|urlencode }}" alt="" loading="lazy" decoding="async" />
+            <span class="lib-spotlight-caption"><strong>{{ champion.name }}</strong><span>{{ champion.cost }} 费</span></span>
+          </a>
 {% endfor %}
-          </div>
-          <nav class="lib-spotlight-roster" aria-label="本赛季高费弈子">
-            <p class="lib-spotlight-caption" aria-hidden="true"><strong data-spotlight-name>{{ hero_champions[0].name }}</strong><span data-spotlight-cost>{{ hero_champions[0].cost }} 费</span></p>
-{% for champion in hero_champions %}
-            <a class="lib-spotlight-pick{% if loop.first %} is-active{% endif %}" href="/tools/seasons/{{ season.season_id }}/champions/{{ champion.id }}{{ season_preview_suffix }}" data-spotlight-pick data-name="{{ champion.name }}" data-cost="{{ champion.cost }}" style="--cost-color: var(--s18-cost-{{ champion.cost }}, var(--accent))">
-              <img src="{{ asset_root }}/{{ champion.icon }}?v={{ season.version_id|urlencode }}" alt="" decoding="async" />
-              <span class="sr-only">{{ champion.name }}</span>
-            </a>
-{% endfor %}
-          </nav>
-        </div>
+        </nav>
 {% endif %}
       </header>
 
@@ -74,6 +66,7 @@
       <main class="s18-preview-content" id="seasonContent" aria-live="polite" aria-busy="true"
             data-season-id="{{ season.season_id }}"
             data-asset-root="{{ asset_root }}"
+            data-unlock-icon="{{ static_v('tools/lineup-simulator/ui/unlock.png') }}"
             data-version="{{ season.version_id }}"
             data-data-url="{{ data_url }}">
         <section class="s18-view-panel active" id="championsPanel" data-panel="champions" role="tabpanel">

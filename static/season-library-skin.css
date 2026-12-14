@@ -1,4 +1,4 @@
-/* Season library skin a3f8c1 — editorial codex: hairline rules, a fanned cover, one typeface (the site font). */
+/* Season library */
 
 .s18-preview-page {
   --lib-card: var(--surface-solid);
@@ -12,6 +12,8 @@
 }
 
 .s18-preview-nav {
+  position: relative;
+  z-index: 2;
   gap: 20px;
   margin-bottom: 0;
 }
@@ -20,13 +22,7 @@
   flex: 0 0 auto;
 }
 
-/* ---- Hero: the title, the version and a splash spotlight; counts live in the tabs ---- */
-
-/* The spotlight art reaches up behind the nav, which therefore stacks above it. */
-.s18-preview-nav {
-  position: relative;
-  z-index: 2;
-}
+/* ---- Season heading ---- */
 
 .lib-hero {
   position: relative;
@@ -124,113 +120,82 @@
   font-weight: 700;
 }
 
-/*
- * Spotlight: one large splash fades into the page behind the hero, the way a
- * season banner does; the roster avatars cross-fade it. The art is a background
- * layer, so it adds no height and never sits on top of the title.
- */
+/* The face sits near the right third of the card art. Reveal the full scene on focus. */
 .lib-spotlight {
+  --portrait-height: clamp(58px, 7.5vw, 100px);
   display: flex;
-  align-self: flex-end;
   flex: 0 0 auto;
+  gap: clamp(5px, 0.6vw, 9px);
+  padding-inline: calc(var(--portrait-height) * 0.07);
 }
 
-.lib-spotlight-art {
-  position: absolute;
-  top: -96px;
-  right: 0;
-  bottom: 0;
-  z-index: -1;
-  width: min(68%, 900px);
-  pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(90deg, transparent 0, #000 45%, #000 90%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(90deg, transparent 0, #000 45%, #000 90%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
-  mask-composite: intersect;
+.lib-spotlight-pick {
+  position: relative;
+  width: calc(var(--portrait-height) * 0.68);
+  height: var(--portrait-height);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #25201e;
+  box-shadow: var(--lib-shadow);
+  transform: skewX(-8deg);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.lib-spotlight-art img {
+.lib-spotlight-pick.is-active {
+  width: calc(var(--portrait-height) * 2);
+}
+
+.lib-spotlight-pick img {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: calc(var(--portrait-height) * -0.08);
+  width: calc(100% + var(--portrait-height) * 0.16);
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
+  object-position: 80% center;
+  transform: skewX(8deg);
+}
+
+.lib-spotlight-pick::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(35deg, rgba(12, 9, 18, 0.9), transparent 75%);
   opacity: 0;
-  transform: scale(1.04);
-  transition: opacity 700ms ease, transform 1400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  content: "";
+  transition: opacity 180ms ease;
 }
 
-.lib-spotlight-art img.is-active {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.lib-spotlight-roster {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-solid) 76%, transparent);
-  box-shadow: 0 10px 28px rgba(55, 45, 31, 0.12);
-  padding: 5px 5px 5px 16px;
-  backdrop-filter: blur(14px);
-}
-
-:root[data-theme="dark"] .lib-spotlight-roster {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
-}
-
-/* The caption sits left of the avatars and grows leftward, so the avatars never move under the pointer. */
 .lib-spotlight-caption {
+  position: absolute;
+  z-index: 1;
+  bottom: 12%;
+  left: calc(var(--portrait-height) * 0.16);
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 6px 0 0;
+  flex-direction: column;
+  gap: 3px;
+  color: white;
+  font-size: clamp(13px, 1.2vw, 17px);
+  line-height: 1.2;
+  text-shadow: 0 1px 5px #0009;
   white-space: nowrap;
-}
-
-.lib-spotlight-caption strong {
-  font-size: 14px;
-  font-weight: 700;
+  opacity: 0;
+  transform: skewX(8deg);
+  transition: opacity 100ms ease;
 }
 
 .lib-spotlight-caption span {
-  color: var(--muted);
+  color: #ffdf99;
   font-size: 12px;
   font-weight: 600;
 }
 
-.lib-spotlight-pick {
-  display: block;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border: 2px solid var(--cost-color);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--cost-color) 20%, var(--surface-solid));
-  transition: transform 220ms ease, box-shadow 220ms ease;
+.lib-spotlight-pick.is-active::after,
+.lib-spotlight-pick.is-active .lib-spotlight-caption {
+  opacity: 1;
 }
 
-.lib-spotlight-pick img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.lib-spotlight-pick:hover {
-  transform: translateY(-2px);
-}
-
-.lib-spotlight-pick.is-active {
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--cost-color);
+.lib-spotlight-pick.is-active .lib-spotlight-caption {
+  transition: opacity 180ms ease 90ms;
 }
 
 /* ---- Sticky tab bar ---- */
@@ -316,7 +281,7 @@
 .charm-extra-heading > span:first-child,
 .mechanic-stage-title,
 .champion-new-badge,
-.champion-unlock-badge,
+.champion-unlock strong,
 .champion-special-badge,
 .champion-hover-cost,
 .champion-cost,
@@ -398,7 +363,7 @@
   height: 36px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--cost-color) 60%, transparent);
+  border: 1px solid var(--cost-color);
   border-radius: 50%;
   color: var(--cost-color);
   content: attr(data-cost);
@@ -413,6 +378,10 @@
   height: 1px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cost-color) 45%, transparent), var(--line) 30%, transparent);
   content: "";
+}
+
+:root:not([data-theme="dark"]) .champion-cost-heading:not([data-cost="7"])::before {
+  color: color-mix(in srgb, var(--cost-color) 52%, var(--text));
 }
 
 .champion-cost-heading h2 {
@@ -445,11 +414,11 @@
 }
 
 .champion-card {
-  border: 1px solid var(--line);
+  border: 1px solid var(--cost-color);
   border-radius: 14px;
   background: var(--lib-card);
   box-shadow: var(--lib-shadow);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  transition: box-shadow 200ms ease;
 }
 
 :root[data-theme="dark"] .champion-card {
@@ -458,7 +427,6 @@
 
 .champion-card-link:hover .champion-card,
 .champion-card-link:focus-visible .champion-card {
-  border-color: color-mix(in srgb, var(--cost-color) 50%, var(--line));
   box-shadow: 0 14px 30px color-mix(in srgb, var(--cost-color) 14%, transparent);
 }
 
@@ -489,15 +457,6 @@
   font-weight: 700;
 }
 
-.champion-cost {
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--cost-color) 72%, rgba(0, 0, 0, 0.45));
-  padding: 2px 7px 2px 4px;
-  text-shadow: none;
-  backdrop-filter: blur(6px);
-}
-
 .champion-skill-name {
   display: flex;
   align-items: center;
@@ -513,6 +472,29 @@
   transform: rotate(45deg);
 }
 
+/* Seven-cost units use the simulator's prismatic frame, with a solid ink for text and shadows. */
+.champion-card[data-cost="7"],
+.champion-hover-card[data-cost="7"],
+.champion-cost-heading[data-cost="7"]::before {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface-solid) 0 0) padding-box, var(--s18-cost-7-frame) border-box;
+}
+
+.trait-champion[data-cost="7"] img {
+  border-color: transparent;
+  background: var(--s18-cost-7-frame) border-box;
+}
+
+.champion-card[data-cost="7"] .champion-art::before,
+.champion-card[data-cost="7"] .champion-skill-name::before {
+  background: var(--s18-cost-7-frame);
+}
+
+.champion-detail-cost[data-cost="7"] {
+  background: var(--s18-cost-7-frame);
+  color: #282137;
+}
+
 /* Desktop card density; phones keep the compact sizes from season-reference.css. */
 @media (min-width: 641px) {
   .champion-name {
@@ -525,21 +507,20 @@
     top: 35px;
   }
 
-  .champion-traits {
+  .champion-traits,
+  .champion-cost {
     bottom: 10px;
+  }
+
+  .champion-traits {
     left: 11px;
     max-width: calc(100% - 64px);
     gap: 4px;
   }
 
   .champion-cost {
-    padding: 3px 9px 3px 5px;
-    font-size: 13px;
-  }
-
-  .champion-cost img {
-    width: 15px;
-    height: 15px;
+    right: 11px;
+    font-size: 15px;
   }
 
   .champion-skill-body {
@@ -679,10 +660,6 @@
   .lib-hero {
     gap: 20px;
   }
-
-  .lib-spotlight-art {
-    width: 78%;
-  }
 }
 
 /* Five filters do not fit one row between phone and desktop widths: search spans two columns. */
@@ -781,8 +758,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lib-spotlight-art img,
   .lib-spotlight-pick,
+  .lib-spotlight-pick::after,
+  .lib-spotlight-caption,
   .champion-card,
   .champion-art > img {
     transition: none !important;

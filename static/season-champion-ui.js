@@ -1,12 +1,4 @@
 (function initializeSeasonChampionUi() {
-  const COST_COLORS = {
-    1: 'rgb(145, 145, 145)',
-    2: 'rgb(16, 166, 14)',
-    3: 'rgb(67, 156, 204)',
-    4: 'rgb(175, 25, 186)',
-    5: 'rgb(147, 130, 22)',
-    7: 'rgb(205, 82, 61)',
-  };
   let seasonId = '';
   let assetRoot = '';
   let assetVersion = '';
@@ -26,7 +18,7 @@
   }
 
   function costStyle(cost) {
-    return COST_COLORS[cost] || 'var(--accent)';
+    return `var(--s18-cost-${Number(cost)}, var(--accent))`;
   }
 
   function image(src, alt, className = '') {
@@ -131,6 +123,7 @@
   function createHoverCard(champion) {
     const card = document.createElement('article');
     card.className = 'champion-hover-card';
+    card.dataset.cost = String(champion.cost);
     card.style.setProperty('--cost-color', costStyle(champion.cost));
 
     const art = document.createElement('div');
@@ -241,6 +234,7 @@
     link.className = 'trait-champion';
     link.href = championUrl(champion.id);
     link.dataset.championId = String(champion.id);
+    link.dataset.cost = String(champion.cost);
     link.setAttribute('aria-label', `查看${champion.name}详情`);
     link.style.setProperty('--cost-color', costStyle(champion.cost));
     const iconPath = champion.icon || champion.splash;

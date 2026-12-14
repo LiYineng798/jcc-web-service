@@ -2,12 +2,20 @@
   text-decoration: none;
 }
 
-.s18-preview-page {
-  --s18-cost-1: rgb(145, 145, 145);
-  --s18-cost-2: rgb(16, 166, 14);
-  --s18-cost-3: rgb(67, 156, 204);
-  --s18-cost-4: rgb(175, 25, 186);
-  --s18-cost-5: rgb(147, 130, 22);
+/* Hover cards are mounted on body, outside the page shell. */
+:root {
+  --s18-cost-1: rgb(175, 175, 175);
+  --s18-cost-2: rgb(28, 195, 152);
+  --s18-cost-3: rgb(7, 165, 241);
+  --s18-cost-4: rgb(213, 105, 230);
+  --s18-cost-5: rgb(255, 183, 1);
+  --s18-cost-6: var(--s18-cost-5);
+  --s18-cost-7: #74569c;
+  --s18-cost-7-frame: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%);
+}
+
+:root[data-theme="dark"] {
+  --s18-cost-7: #d8b5ff;
 }
 
 .s18-preview-page {
@@ -324,8 +332,6 @@
 .s18-filter-select-chevron {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
   transition: transform 180ms ease;
 }
 
@@ -492,6 +498,8 @@
 }
 
 .champion-card {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
   border: 2px solid var(--cost-color);
@@ -511,6 +519,7 @@
 
 .champion-art {
   position: relative;
+  flex: none;
   aspect-ratio: 720 / 427;
   overflow: hidden;
   background: color-mix(in srgb, var(--cost-color) 16%, var(--surface-solid));
@@ -587,9 +596,12 @@
 .champion-cost {
   right: 12px;
   bottom: 12px;
+  gap: 4px;
   color: #fff;
   font-size: 14px;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 3px #000;
 }
 
 .champion-cost img,
@@ -597,6 +609,11 @@
   width: 17px;
   height: 17px;
   object-fit: contain;
+}
+
+.champion-cost img {
+  width: 18px;
+  filter: brightness(1.15) drop-shadow(0 1px 2px #000a);
 }
 
 .champion-skill {
@@ -1612,11 +1629,11 @@
     right: 7px;
     bottom: 7px;
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .champion-cost img {
-    width: 13px;
+    width: 14px;
     height: 13px;
   }
 
@@ -1649,6 +1666,7 @@
   .trait-type-switch button,
   .skill-toggle-track,
   .skill-toggle-track span,
+  .s18-filter-select-chevron,
   .champion-filter-toggle-chevron,
   .champion-skill,
   .champion-card-link,
@@ -1669,10 +1687,6 @@
 }
 
 /* ---- Season library generic additions ---- */
-
-.s18-preview-page {
-  --s18-cost-7: rgb(205, 82, 61);
-}
 
 .champion-card {
   position: relative;
@@ -1698,17 +1712,106 @@
 .champion-unlock-badge {
   position: absolute;
   z-index: 3;
-  top: 11px;
-  right: 12px;
-  border: 1px solid rgba(212, 231, 255, 0.7);
-  border-radius: 6px;
-  background: rgba(38, 92, 167, 0.92);
-  color: #f3f8ff;
-  padding: 3px 7px;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: none;
+  top: 9px;
+  right: 9px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #121722;
+  box-shadow: 0 2px 6px #0004;
+}
+
+.champion-unlock-badge img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.champion-art:has(.champion-unlock-badge) .champion-name {
+  max-width: calc(100% - 50px);
+}
+
+.champion-unlock {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 5px;
+  margin: auto 10px 10px;
+  border: 1px solid color-mix(in srgb, #c19846 32%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, #c19846 8%, var(--surface-solid));
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.champion-unlock img {
+  width: 16px;
+  height: 16px;
+}
+
+.champion-unlock p {
+  grid-column: 1 / -1;
+  margin: 0;
+  white-space: pre-line;
+  text-wrap: balance;
+}
+
+/* Keep the condition readable without a second heading in the compact grid. */
+.skills-hidden .champion-unlock {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.skills-hidden .champion-unlock strong {
+  display: none;
+}
+
+.skills-hidden .champion-unlock p {
+  grid-column: 2;
+}
+
+.champion-card-link:has(.skills-hidden) {
+  height: fit-content;
+}
+
+@media (max-width: 640px) {
+  .champion-unlock-badge {
+    top: 6px;
+    right: 6px;
+  }
+
+  .champion-unlock-badge img {
+    width: 16px;
+    height: 16px;
+  }
+
+  .champion-art:has(.champion-unlock-badge) .champion-name {
+    max-width: calc(100% - 38px);
+    font-size: clamp(12px, 3.8vw, 16px);
+  }
+
+  .champion-art:has(.champion-unlock-badge) .champion-new-badge {
+    top: 7px;
+    left: 7px;
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+
+  .champion-art.has-new:has(.champion-unlock-badge) .champion-name {
+    top: 7px;
+    left: 32px;
+    max-width: calc(100% - 62px);
+  }
+
+  .champion-unlock {
+    margin-inline: 6px;
+    margin-bottom: 6px;
+    padding: 6px 7px;
+    font-size: 11px;
+  }
 }
 
 .champion-art.has-new .champion-name {

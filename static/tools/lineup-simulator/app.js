@@ -2283,7 +2283,7 @@ function skillValuesHtml(skill, star) {
     const values = Object.entries(variable.values || {}).filter(([, value]) => value != null && value !== "");
     if (!values.length) return "";
     const label = String(variable.label || "").split(/[:：]/)[0];
-    const levelShown = star || (variable.values[2] != null ? 2 : 1);
+    const levelShown = star ?? 1;
     const series = values.map(([level, value]) => level === String(levelShown)
       ? `<b>${escapeHtml(value)}</b>` : escapeHtml(value)).join("/");
     const current = variable.values[levelShown];
