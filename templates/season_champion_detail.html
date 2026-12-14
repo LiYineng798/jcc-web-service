@@ -24,7 +24,7 @@
       <header class="champion-detail-heading">
         <div class="lib-hero-copy">
           <h1>{{ champion.name }}</h1>
-          <p class="champion-detail-cost" style="--cost-color: var(--s18-cost-{{ champion.cost }}, var(--accent))">{{ champion.cost }} 费</p>
+          <p class="champion-detail-cost" data-cost="{{ champion.cost }}" style="--cost-color: var(--s18-cost-{{ champion.cost }}, var(--accent))">{{ champion.cost }} 费</p>
 {% if season.game_version %}
           <p class="lib-version" title="游戏版本 {{ season.game_version }}"><span class="sr-only">游戏版本 </span>{% if season.game_version[:1].isdigit() %}v{% endif %}{{ season.game_version }}</p>
 {% endif %}
@@ -33,7 +33,7 @@
 
       <main class="champion-detail-layout">
         <aside class="champion-detail-summary" aria-label="{{ champion.name }}弈子卡片">
-          <article class="champion-card champion-detail-card" style="--cost-color: var(--s18-cost-{{ champion.cost }})">
+          <article class="champion-card champion-detail-card" data-cost="{{ champion.cost }}" style="--cost-color: var(--s18-cost-{{ champion.cost }})">
             <div class="champion-art">
 {% if champion.splash or champion.icon %}
               <img src="{{ asset_root }}/{{ champion.splash or champion.icon }}?v={{ season.version_id }}" alt="{{ champion.name }}" />
@@ -163,7 +163,7 @@
               <h3>所属弈子 <span class="lib-tab-count">{{ trait.members|length }}</span></h3>
               <div class="trait-champions">
 {% for member in trait.members %}
-                <a class="trait-champion" href="{{ url_for('season_champion_detail_page', season_id=season.season_id, champion_id=member.id) }}{{ season_preview_suffix }}" data-champion-id="{{ member.id }}" style="--cost-color: var(--s18-cost-{{ member.cost }})" aria-label="查看{{ member.name }}详情">
+                <a class="trait-champion" href="{{ url_for('season_champion_detail_page', season_id=season.season_id, champion_id=member.id) }}{{ season_preview_suffix }}" data-champion-id="{{ member.id }}" data-cost="{{ member.cost }}" style="--cost-color: var(--s18-cost-{{ member.cost }})" aria-label="查看{{ member.name }}详情">
 {% if member.icon %}
                   <img src="{{ asset_root }}/{{ member.icon }}?v={{ season.version_id }}" alt="{{ member.name }}" />
 {% endif %}

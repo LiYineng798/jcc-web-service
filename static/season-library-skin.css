@@ -478,6 +478,30 @@
   transform: rotate(45deg);
 }
 
+/* Seven-cost units use the simulator's prismatic frame, with a solid ink for text and shadows. */
+.champion-card[data-cost="7"],
+.champion-hover-card[data-cost="7"],
+.champion-cost-heading[data-cost="7"]::before {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface-solid) 0 0) padding-box, var(--s18-cost-7-frame) border-box;
+}
+
+.trait-champion[data-cost="7"] img {
+  border-color: transparent;
+  background: var(--s18-cost-7-frame) border-box;
+}
+
+.champion-card[data-cost="7"] .champion-art::before,
+.champion-card[data-cost="7"] .champion-skill-name::before {
+  background: var(--s18-cost-7-frame);
+}
+
+.champion-card[data-cost="7"] .champion-cost,
+.champion-detail-cost[data-cost="7"] {
+  background: var(--s18-cost-7-frame);
+  color: #282137;
+}
+
 /* Desktop card density; phones keep the compact sizes from season-reference.css. */
 @media (min-width: 641px) {
   .champion-name {

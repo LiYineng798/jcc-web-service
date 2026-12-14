@@ -2,12 +2,19 @@
   text-decoration: none;
 }
 
-.s18-preview-page {
+/* Hover cards are mounted on body, outside the page shell. */
+:root {
   --s18-cost-1: rgb(145, 145, 145);
   --s18-cost-2: rgb(16, 166, 14);
   --s18-cost-3: rgb(67, 156, 204);
   --s18-cost-4: rgb(175, 25, 186);
   --s18-cost-5: rgb(147, 130, 22);
+  --s18-cost-7: #74569c;
+  --s18-cost-7-frame: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%);
+}
+
+:root[data-theme="dark"] {
+  --s18-cost-7: #d8b5ff;
 }
 
 .s18-preview-page {
@@ -324,8 +331,6 @@
 .s18-filter-select-chevron {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
   transition: transform 180ms ease;
 }
 
@@ -1652,6 +1657,7 @@
   .trait-type-switch button,
   .skill-toggle-track,
   .skill-toggle-track span,
+  .s18-filter-select-chevron,
   .champion-filter-toggle-chevron,
   .champion-skill,
   .champion-card-link,
@@ -1672,10 +1678,6 @@
 }
 
 /* ---- Season library generic additions ---- */
-
-.s18-preview-page {
-  --s18-cost-7: rgb(205, 82, 61);
-}
 
 .champion-card {
   position: relative;

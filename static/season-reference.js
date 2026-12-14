@@ -1,11 +1,3 @@
-const COST_COLORS = {
-  1: 'rgb(145, 145, 145)',
-  2: 'rgb(16, 166, 14)',
-  3: 'rgb(67, 156, 204)',
-  4: 'rgb(175, 25, 186)',
-  5: 'rgb(147, 130, 22)',
-  7: 'rgb(205, 82, 61)',
-};
 const CHARM_CATEGORY_LABELS = {
   champion: '弈子',
   item: '装备',
@@ -156,10 +148,6 @@ function wakePanelImages(panel) {
   });
 }
 
-function costStyle(cost) {
-  return COST_COLORS[cost] || 'var(--accent)';
-}
-
 function championTraits(champion) {
   return (champion.trait_ids || [])
     .map((traitId) => state.traitsById.get(traitId))
@@ -302,11 +290,11 @@ function makeFilterSelect(container, options, stateKey, iconTraits = null) {
 
   const triggerValue = document.createElement('span');
   triggerValue.className = 's18-filter-select-value';
-  const chevron = document.createElement('span');
-  chevron.className = 's18-filter-select-chevron';
-  chevron.setAttribute('aria-hidden', 'true');
-  chevron.textContent = '⌄';
-  trigger.append(triggerValue, chevron);
+  trigger.append(triggerValue);
+  trigger.insertAdjacentHTML('beforeend', `
+    <svg class="s18-filter-select-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none">
+      <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>`);
 
   const menu = document.createElement('div');
   menu.className = 's18-filter-select-menu';
@@ -446,7 +434,7 @@ function createChampionCard(champion, index) {
   link.setAttribute('aria-label', `查看${champion.name}详情`);
   const card = document.createElement('article');
   card.className = `champion-card${state.showSkills ? '' : ' skills-hidden'}`;
-  card.style.setProperty('--cost-color', costStyle(champion.cost));
+  card.style.setProperty('--cost-color', window.JccSeasonChampionUi.costStyle(champion.cost));
   card.style.setProperty('--delay', `${Math.min(index, 10) * 28}ms`);
   card.dataset.cost = String(champion.cost);
 
@@ -535,7 +523,7 @@ function renderChampions() {
     const section = document.createElement('section');
     section.className = 'champion-cost-section';
     section.dataset.cost = String(cost);
-    section.style.setProperty('--cost-color', costStyle(cost));
+    section.style.setProperty('--cost-color', window.JccSeasonChampionUi.costStyle(cost));
     section.setAttribute('aria-labelledby', `championCost${cost}`);
     const heading = document.createElement('div');
     heading.className = 'champion-cost-heading';
