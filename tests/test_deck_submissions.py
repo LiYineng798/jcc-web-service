@@ -1,6 +1,8 @@
 """Submission flow: two codes from a user, completion and publication by an admin."""
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 
 import pytest
 
@@ -32,6 +34,25 @@ def people(app):
 def submit(client, key=None, **overrides):
     body = {'request_key': key or str(uuid.uuid4()), 'plan_code': CODE, 'lineup_code': LINEUP, **overrides}
     return client.post('/api/deck-submissions', json=body, headers=auth_headers(client))
+
+
+def submission_totals(app):
+    with app.app_context():
+        row = get_db().execute("""
+            SELECT (SELECT COUNT(*) FROM orange_deck_submissions) AS submissions,
+                   (SELECT COUNT(*) FROM orange_deck_submission_events WHERE action = 'submit') AS events,
+                   (SELECT COALESCE(SUM(attempts), 0) FROM rate_limits WHERE scope = 'deck_submission_create') AS quota
+        """).fetchone()
+        return row['submissions'], row['events'], row['quota']
+
+
+def copy_session(client):
+    other = client.application.test_client()
+    with client.session_transaction() as source:
+        state = dict(source)
+    with other.session_transaction() as target:
+        target.update(state)
+    return other
 
 
 def act(client, submission, action, **extra):
@@ -90,6 +111,7 @@ def test_retries_and_duplicate_codes_get_clear_answers(people, app):
     # Same codes with a different name/plan label are the same codes (the label is not part of the fingerprint).
     again = submit(alice, plan_code='别的名字-大橘大利-' + CODE.rpartition('-大橘大利-')[2])
     assert again.status_code == 409 and again.json['submission_id'] == first.json['id']
+    assert submission_totals(app) == (1, 1, 1)
     # Another user may submit the same codes; attribution is decided by an admin, never transferred.
     assert submit(bob).status_code == 201
     assert submit(alice, plan_code=OTHER_CODE).status_code == 201
@@ -344,45 +366,108 @@ def test_old_publish_paths_cannot_forge_submission_attribution(people, app):
     assert extra['deck_detail']['status'] == 'draft' and extra['deck_detail']['origin'] == 'submission'
 
 
+@pytest.fixture
+def last_submission_slot(client, monkeypatch):
+    assert register_user(client).status_code == 201
+    # Keep this test in one window even if the hour changes mid-request.
+    monkeypatch.setattr('rate_limit._window_start', lambda minutes: '2026-01-01 00:00:00')
+    for i in range(9):
+        assert submit(client, lineup_code=f'#SEEDCODE{i}').status_code == 201
+    return client
+
+
+def test_retry_after_request_lookup_miss_replays_the_last_slot(last_submission_slot, app, monkeypatch):
+    client = last_submission_slot
+    key = str(uuid.uuid4())
+    missed, committed = Event(), Event()
+    lookup = deck_submission_service._existing_for_request
+
+    def pause_after_first_miss(*args, **kwargs):
+        existing = lookup(*args, **kwargs)
+        if existing is None and not missed.is_set():
+            missed.set()
+            assert committed.wait(timeout=10)
+        return existing
+
+    monkeypatch.setattr(deck_submission_service, '_existing_for_request', pause_after_first_miss)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        delayed = pool.submit(submit, copy_session(client), key)
+        try:
+            assert missed.wait(timeout=10)
+            winner = submit(client, key)
+        finally:
+            committed.set()
+        retry = delayed.result(timeout=10)
+
+    assert winner.status_code == 201
+    assert retry.status_code == 200 and retry.json['replayed'] is True
+    assert retry.json['id'] == winner.json['id']
+    assert submit(client, key, note='不同内容').status_code == 409
+    assert submit(client).status_code == 409
+    assert submit(client, lineup_code='#OVERLIMIT').status_code == 429
+    assert submission_totals(app) == (10, 10, 10)
+
+
+def test_distinct_concurrent_submissions_share_one_remaining_slot(last_submission_slot, app):
+    barrier = Barrier(2)
+    headers = auth_headers(last_submission_slot)
+
+    def send(client, code):
+        body = {'request_key': str(uuid.uuid4()), 'plan_code': CODE, 'lineup_code': code}
+        barrier.wait(timeout=10)
+        return client.post('/api/deck-submissions', json=body, headers=headers)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        clients = [last_submission_slot, copy_session(last_submission_slot)]
+        responses = list(pool.map(send, clients, ['#FINALCODE1', '#FINALCODE2']))
+    assert sorted(r.status_code for r in responses) == [201, 429]
+    assert submission_totals(app) == (10, 10, 10)
+
+
+def test_submit_event_failure_rolls_back_submission_and_quota(client, app, monkeypatch):
+    assert register_user(client).status_code == 201
+    record = deck_submission_service._event
+
+    def broken(*args, **kwargs):
+        record(*args, **kwargs)
+        raise RuntimeError('event unavailable')
+
+    monkeypatch.setattr(deck_submission_service, '_event', broken)
+    with pytest.raises(RuntimeError, match='event unavailable'):
+        submit(client)
+    assert submission_totals(app) == (0, 0, 0)
+
+
 def test_concurrent_submissions_and_first_draft_saves_create_one_row(people, app):
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Barrier
-    alice, bob, admin, _ = people
+    alice, _, admin, _ = people
     key, barrier = str(uuid.uuid4()), Barrier(3)
-    clients = [app.test_client() for _ in range(3)]
-    with alice.session_transaction() as source:
-        state = dict(source)
-    for client in clients:
-        with client.session_transaction() as target:
-            target.update(state)
+    headers = auth_headers(alice)
+    clients = [copy_session(alice) for _ in range(3)]
 
     def send(client):
         barrier.wait(timeout=10)
         return client.post('/api/deck-submissions', json={'request_key': key, 'plan_code': CODE, 'lineup_code': LINEUP},
-                           headers={'X-CSRF-Token': state['csrf_token']})
+                           headers=headers)
     with ThreadPoolExecutor(max_workers=3) as pool:
         responses = list(pool.map(send, clients))
     assert sorted(r.status_code for r in responses) == [200, 200, 201]
     assert len({r.json['id'] for r in responses}) == 1
+    assert submission_totals(app) == (1, 1, 1)
     sub = claim(admin, responses[0].json)
-    with admin.session_transaction() as source:
-        admin_state = dict(source)
-    admin_clients = [app.test_client() for _ in range(3)]
-    for client in admin_clients:
-        with client.session_transaction() as target:
-            target.update(admin_state)
+    admin_headers = auth_headers(admin)
+    admin_clients = [copy_session(admin) for _ in range(3)]
     barrier = Barrier(3)
 
     def save(client):
         barrier.wait(timeout=10)
         return client.put(f"/api/admin/deck-submissions/{sub['id']}/draft", json={'version': sub['version'], **editor_fields()},
-                          headers={'X-CSRF-Token': admin_state['csrf_token']})
+                          headers=admin_headers)
     with ThreadPoolExecutor(max_workers=3) as pool:
         saves = list(pool.map(save, admin_clients))
     assert sorted(r.status_code for r in saves) == [200, 409, 409]
     with app.app_context():
-        assert get_db().execute("SELECT COUNT(*) FROM orange_decks WHERE origin_type = 'submission'").fetchone()[0] == 1
-        assert get_db().execute('SELECT COUNT(*) FROM orange_deck_submissions').fetchone()[0] == 1
+        assert get_db().execute("SELECT COUNT(*) AS n FROM orange_decks WHERE origin_type = 'submission'").fetchone()['n'] == 1
+        assert get_db().execute('SELECT COUNT(*) AS n FROM orange_deck_submissions').fetchone()['n'] == 1
 
 
 @pytest.mark.parametrize('return_action', ['request_info', 'release'])

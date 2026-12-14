@@ -28,7 +28,7 @@ from orange_deck_service import (
     _fields,
     validate_plan_code,
 )
-from rate_limit import hit_limit
+from rate_limit import try_consume_quota
 
 ACTIVE = ('pending', 'processing', 'needs_info')
 RESOLVED = ('published', 'rejected', 'duplicate', 'withdrawn')
@@ -276,27 +276,34 @@ def create_submission(user, data):
     existing = _existing_for_request(db, user, request_key, fields, season_id, code_fingerprint)
     if existing:
         return serialize_submission(existing, user), True
-    _active_duplicate(db, user['id'], season_id, code_fingerprint)
-    if hit_limit('deck_submission_create', str(user['id']), 10, 60):
-        raise SubmissionError('提交过于频繁，请稍后再试', 429)
-    now = now_text()
-    try:
+
+    def insert(db):
+        # Let both unique indexes arbitrate concurrent creates before charging quota.
+        # A separate active-code check could reject a retry committed since the lookup.
+        now = now_text()
         cursor = db.execute(insert_returning_id_sql('''INSERT INTO orange_deck_submissions
             (submitter_user_id, season_id, name, plan_code, lineup_code, note, code_fingerprint, request_key, status, version, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?)''', db_kind()),
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?)
+            ON CONFLICT DO NOTHING''', db_kind()),
             (user['id'], season_id, fields['name'], fields['plan_code'], fields['lineup_code'], fields['note'],
              code_fingerprint, request_key, now, now))
+        if cursor.rowcount == 0:
+            return None
         submission_id = last_insert_id(cursor, db_kind())
+        if not try_consume_quota(db, 'deck_submission_create', str(user['id']), 10, 60):
+            raise SubmissionError('提交过于频繁，请稍后再试', 429)
         _event(db, submission_id, user['id'], 'submit', None, 'pending', 1, payload=fields)
-        db.commit()
-    except INTEGRITY_ERRORS:
-        # A concurrent retry or an identical active submission won the unique key.
-        db.rollback()
+        return submission_id
+
+    submission_id = _run(insert)
+    if submission_id is None:
+        # A matching request takes priority over duplicate codes.
         existing = _existing_for_request(db, user, request_key, fields, season_id, code_fingerprint)
         if existing:
             return serialize_submission(existing, user), True
         _active_duplicate(db, user['id'], season_id, code_fingerprint)
-        raise
+        # The conflicting active submission may have been resolved since the insert.
+        raise SubmissionError('投稿状态已变更，请重新提交', 409)
     return serialize_submission(_row(submission_id), user), False
 
 
