@@ -21,7 +21,8 @@
 
 ## 验证与交付
 
-- 业务行为改变补充聚焦测试，运行 `python -m pytest -q`；前端源码改变运行 `npm run build --prefix frontend`。其他检查见 [开发与验证](docs/development.md)。
+- 业务行为改变补充聚焦测试。日常小改运行 `python scripts/run_tests.py quick`，按改动加跑对应模块或文件。跨模块改动和合并前运行 `python scripts/run_tests.py core`。发布前、重大重构、数据库迁移或公共测试环境改变时运行全量 `python -m pytest -q`。全量已覆盖的测试无需重复运行。
+- 修改 `frontend/` 后运行 `npm run build --prefix frontend`。模块选择、浏览器验证及覆盖范围说明见 [开发与验证](docs/development.md)。
 - 同一目录只运行一个 pytest。当前应用在 import 时初始化默认 instance；有珍贵运行数据时使用干净的独立副本验证。
 - 不把本地 SQLite/浏览器验证称为生产 PostgreSQL 验收。部署按 [运维手册](docs/operations.md)，不根据历史记录推断当前线上状态。
 - 分别在服务仓库提交，沿用 `feat:/fix:/docs:/test:/chore:`。交付说明变更、验证与未解决风险。
