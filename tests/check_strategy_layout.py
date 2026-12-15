@@ -138,6 +138,9 @@ def check_ensemble(page):
 def check_sona(page):
     page.goto(f'{BASE}/tools/s19-smeech')
     page.locator('summary', has_text='选择弈子').click()
+    options = page.locator('#hero-options button:visible')
+    expect(options.first).to_be_visible()
+    total = options.count()
     page.locator('#hero-search').fill('琴女')
     page.locator('#hero-options button', has_text='娑娜').click()
     team = page.locator('.team').first
@@ -148,8 +151,67 @@ def check_sona(page):
     expect(team.locator('.member-detail')).to_contain_text('K/DA（客串）')
     expect(team.locator('.team-traits')).to_contain_text('K/DA（2）')
     page.locator('#conditions [type=reset]').click()
+    expect(options).to_have_count(total)
     expect(page.locator('.team').first).to_be_visible()
     expect(page.locator('.guest-band')).to_have_count(0)
+
+
+def check_badge_rows(teams, expected):
+    rows = teams.locator('.member-badges').evaluate_all("""groups => groups.map(group =>
+      [...group.children].map(icon => {
+        const box = icon.getBoundingClientRect();
+        return [box.left, box.right, box.top + box.height / 2];
+      }))""")
+    assert any(len(row) == expected for row in rows)
+    for row in rows:
+        for left, right in zip(row, row[1:]):
+            assert left[1] <= right[0] + .1 and abs(left[2] - right[2]) < 1, row
+
+
+def check_emblems(page):
+    page.goto(f'{BASE}/tools/s19-smeech')
+    page.locator('[name=excludeUnlocks]').check()
+    page.locator('summary', has_text='已有纹章').click()
+    add = page.get_by_role('button', name='添加真实伤害纹章')
+    add.click()
+    teams = page.locator('.team')
+    for index, name in enumerate(['妮蔻', '卡特琳娜']):
+        team = teams.nth(index)
+        portrait = team.locator('.team-heroes button', has_text=name).locator('.cost-frame')
+        icon = portrait.locator('.member-emblems img')
+        expect(icon).to_have_attribute('src', add.locator('img').get_attribute('src'))
+        expect(icon).to_have_attribute('alt', '真实伤害纹章')
+        expect(team.locator('.team-traits:last-child')).to_have_count(1)
+        icon.scroll_into_view_if_needed()
+        icon.evaluate('img => img.decode()')
+        item, hero = icon.bounding_box(), portrait.bounding_box()
+        assert item['x'] < hero['x'] < item['x'] + item['width'] < hero['x'] + hero['width'] / 2
+        if page.evaluate("matchMedia('(hover: hover)').matches"):
+            # Scrolling can center the next icon under the old pointer and dismiss the tooltip.
+            page.mouse.move(0, 0)
+            icon.hover()
+            expect(page.locator('.smeech-tooltip')).to_have_text(name + '佩戴真实伤害纹章')
+        icon.click()
+        expect(team.locator('.member-detail')).to_contain_text('真实伤害（纹章）')
+
+    check_badge_rows(teams, 4)
+    for name in ['爵士乐', '古典乐', 'K/DA', '真实伤害']:
+        page.get_by_role('button', name=f'添加{name}纹章').click()
+    expect(teams.first.locator('.member-emblems img')).to_have_count(5)
+    expect(teams.first.locator('.member-emblems:has([alt="真实伤害纹章"])')).to_have_count(2)
+    stacked = teams.first.locator('.member-emblems:has(img:nth-child(2)) img')
+    expect(stacked.first).to_be_visible()
+    first, second = stacked.first.bounding_box(), stacked.nth(1).bounding_box()
+    assert first['y'] + first['height'] < second['y']
+    check_badge_rows(teams, 5)
+    for name in ['爵士乐', '古典乐']:
+        page.get_by_role('button', name=f'添加{name}纹章').click()
+    expect(teams.first.locator('.member-emblems img')).to_have_count(7)
+    check_badge_rows(teams, 6)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('#conditions [type=reset]').click()
+    expect(teams.first).to_be_visible()
+    expect(page.locator('.member-emblems')).to_have_count(0)
 
 
 def check_solver(page):
@@ -188,7 +250,25 @@ def check_solver(page):
     # Require Rakan so the normally filtered seven-cost frame appears in a real result.
     page.locator('[data-hero="919497"]').click()
     expect(page.locator('.team-heroes [data-cost="7"]').first).to_be_visible()
-    expect(page.locator('.team-heroes [data-cost="7"] .unlock-mark').first).to_be_visible()
+    team = page.locator('.team').first
+    mark = team.locator('[data-cost="7"] .unlock-mark').first
+    expect(mark).to_be_visible()
+    condition = '达到8级后，连续获胜4场，并连续落败3场。'
+    if page.evaluate("matchMedia('(hover: hover)').matches"):
+        mark.scroll_into_view_if_needed()
+        page.mouse.move(0, 0)
+        mark.hover()
+        tip = page.locator('.smeech-tooltip .unlock-condition')
+        expect(tip.locator('strong')).to_have_text('洛 · 解锁条件')
+        expect(tip).to_contain_text(condition)
+        bounds = tip.bounding_box()
+        assert 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= page.viewport_size['width']
+        page.keyboard.press('Escape')
+        expect(tip).to_have_count(0)
+    mark.click()
+    expect(team.locator('.member-detail .unlock-condition')).to_contain_text(condition)
+    team.locator('.team-heroes button', has_text='洛').first.press('Enter')
+    expect(team.locator('.member-detail .unlock-condition')).to_have_count(0)
     for cost, paint in check_frames(page.locator('.team-heroes .cost-frame')).items():
         assert paint == palette[cost]
     assert check_frames(frames) == palette
@@ -211,5 +291,6 @@ if __name__ == '__main__':
                 assert abs(board['width'] - results['width']) < 1
                 check_ensemble(page)
                 check_sona(page)
+                check_emblems(page)
                 assert not errors, errors
                 print(f'{engine.name} {width}px passed')

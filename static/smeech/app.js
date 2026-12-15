@@ -45,13 +45,14 @@
     if (event.pointerType === 'touch') return;
     const target = event.target.closest('[data-tip]');
     if (!target) return hideTooltip();
-    tooltip.textContent = target.dataset.tip;
+    const unlock = target.dataset.unlock ? heroes.get(Number(target.dataset.unlock)) : null;
+    tooltip.replaceChildren(unlock ? unlockCard(unlock) : target.dataset.tip);
     (dialog.open ? dialog : root).append(tooltip);
-    const anchor = target.getBoundingClientRect();
+    const anchor = (unlock ? target.closest('button') : target).getBoundingClientRect();
     const { width, height } = tooltip.getBoundingClientRect();
     const left = anchor.left + (anchor.width - width) / 2;
     tooltip.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8)) + 'px';
-    tooltip.style.top = (anchor.top >= height + 12 ? anchor.top - height - 6 : anchor.bottom + 6) + 'px';
+    tooltip.style.top = (anchor.top >= height + 14 ? anchor.top - height - 6 : anchor.bottom + 6) + 'px';
   });
   root.addEventListener('pointerleave', hideTooltip);
   root.addEventListener('click', hideTooltip);
@@ -69,6 +70,18 @@
     img.alt = hero.cost + ' 费';
     frame.append(img);
     return frame;
+  }
+  function emblemIcon(trait) {
+    return picture('emblems/' + trait.emblem + '.webp');
+  }
+  function unlockCard(hero) {
+    const card = tag('span', null, 'unlock-condition');
+    const text = tag('span');
+    for (const part of hero.unlockDescription.split(/(【[^】]+】)/)) {
+      text.append(part.startsWith('【') ? tag('span', part, 'unlock-term') : part);
+    }
+    card.append(picture(simulatorUI + 'unlock.png'), tag('strong', hero.name + ' · 解锁条件'), text);
+    return card;
   }
   function traitBadge(id, tier) {
     const badge = tag('span', null, 'member-badge');
@@ -104,21 +117,35 @@
       detail.setAttribute('role', 'status');
       for (const id of result.heroes) {
         const hero = heroes.get(id);
+        const equipped = result.assignments.filter(a => a.hero === id).map(a => a.trait);
         const member = tag('li');
         const badges = tag('span', null, 'member-badges');
         const names = [];
         for (const trait of result.memberTraits[id]) {
           const badge = traitBadge(trait, result.tiers[trait]);
           if (result.guest?.hero === id && result.guest.trait === trait) badge.dataset.tip += '（客串）';
-          if (result.assignments.some(a => a.hero === id && a.trait === trait)) badge.dataset.tip += '（纹章）';
+          if (equipped.includes(trait)) badge.dataset.tip += '（纹章）';
           names.push(badge.dataset.tip);
           badges.append(badge);
         }
         const portrait = heroPortrait(hero);
+        if (equipped.length) {
+          const items = tag('span', null, 'member-emblems');
+          for (const traitId of equipped) {
+            const trait = traits.get(traitId);
+            const icon = emblemIcon(trait);
+            icon.alt = trait.name + '纹章';
+            icon.dataset.tip = hero.name + '佩戴' + icon.alt;
+            items.append(icon);
+            if (!result.memberTraits[id].includes(traitId)) names.push(icon.alt + '（未激活）');
+          }
+          portrait.append(items);
+        }
         if (hero.unlock) {
           const mark = picture(simulatorUI + 'unlock.png');
           mark.className = 'unlock-mark';
           mark.alt = mark.dataset.tip = '解锁弈子';
+          if (hero.unlockDescription) mark.dataset.unlock = id;
           portrait.append(mark);
         }
         if (result.guest?.hero === id && !result.traits.includes(result.guest.trait)) {
@@ -132,6 +159,7 @@
           lineup.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
           button.setAttribute('aria-pressed', show);
           detail.textContent = show ? description : '';
+          if (show && hero.unlockDescription) detail.append(unlockCard(hero));
         });
         button.setAttribute('aria-pressed', 'false');
         button.dataset.tip = hero.cost + ' 费 · ' + description;
@@ -151,10 +179,6 @@
       }
       groups.append(list);
       row.append(lineup, detail, groups);
-      if (result.assignments.length) {
-        const carriers = result.assignments.map(a => heroes.get(a.hero).name + ' · ' + traits.get(a.trait).name + '纹章');
-        row.append(tag('p', carriers.join(' / '), 'carriers'));
-      }
       return row;
     });
     find('results').replaceChildren(...rows);
@@ -377,7 +401,7 @@
       if (!t.emblem) continue;
       const button = action('添加' + t.name + '纹章', '', () => { emblems.push(t.id); updateSelection(); });
       button.dataset.trait = t.id;
-      button.append(picture('emblems/' + t.emblem + '.webp'), tag('span', t.name), tag('small', '＋'));
+      button.append(emblemIcon(t), tag('span', t.name), tag('small', '＋'));
       find('emblem-options').append(button);
     }
   }
@@ -387,7 +411,8 @@
     required.clear(); excluded.clear(); emblems.length = 0;
     displayEnsemble(null);
     setMode('required');
-    if (catalog) queueMicrotask(updateSelection);
+    // Wait for the form to restore its native values before filtering the picker.
+    if (catalog) setTimeout(updateSelection, 0);
   });
   function setMode(next) {
     mode = next;

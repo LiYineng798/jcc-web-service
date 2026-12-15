@@ -166,7 +166,8 @@
     "job_10"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "2星【吉格斯】携带着1件装备。"
   },
   {
    "id": 919001,
@@ -189,7 +190,8 @@
     "job_5"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "在激活【高能流行】的情况下达成5次击杀。"
   },
   {
    "id": 919022,
@@ -200,7 +202,8 @@
     "job_12"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "1个【海之歌】弈子携带着2件装备。"
   },
   {
    "id": 919024,
@@ -289,7 +292,8 @@
     "job_3"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "使你的【高能流行】弈子在该羁绊激活时施放10次技能。"
   },
   {
    "id": 919147,
@@ -297,7 +301,8 @@
    "cost": 2,
    "traits": [],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "在第2阶段选秀前刷新4次。"
   },
   {
    "id": 919164,
@@ -343,7 +348,8 @@
     "job_2"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "2件装备配备在1个【古典乐】、【非主流】或【花式射手】弈子身上。"
   },
   {
    "id": 919420,
@@ -387,7 +393,8 @@
     "job_4"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "3个不同的【K/DA】或【非主流】弈子。"
   },
   {
    "id": 919032,
@@ -540,7 +547,8 @@
     "job_7"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "2星【安妮】携带着1件装备。"
   },
   {
    "id": 919010,
@@ -551,7 +559,8 @@
     "job_12"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，4个不同的【五杀乐队】或【迅击鼓手】弈子。"
   },
   {
    "id": 919012,
@@ -559,7 +568,8 @@
    "cost": 4,
    "traits": [],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，1件【锁子甲】配备给1个术师或射手弈子。"
   },
   {
    "id": 919062,
@@ -569,7 +579,8 @@
     "race_4"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "在登场了【霞】的状态下，友军们造成25000伤害。"
   },
   {
    "id": 919067,
@@ -580,7 +591,8 @@
     "job_2"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，不同的【摇滚恶魔】或【花式射手】弈子的星级总和达到5星。"
   },
   {
    "id": 919083,
@@ -657,7 +669,8 @@
     "job_13"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，5个不同的【海之歌】或【主宰】弈子。"
   },
   {
    "id": 919157,
@@ -668,7 +681,8 @@
     "job_8"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，不同的【真实伤害】或【舞者】弈子的星级总和达到6星。"
   },
   {
    "id": 919202,
@@ -690,7 +704,8 @@
     "job_5"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，3件装备配备在1个【离子火花】或【音乐制作人】弈子身上。"
   },
   {
    "id": 919350,
@@ -712,7 +727,8 @@
     "job_10"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "敌人因【古典乐】而【沉醉】275秒。"
   },
   {
    "id": 919498,
@@ -779,7 +795,8 @@
     "job_14"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，4个不同的【心之钢】或【天才】弈子。"
   },
   {
    "id": 919004,
@@ -800,7 +817,8 @@
     "job_9"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到8级后，仅1个弈子处在战场的前两排。"
   },
   {
    "id": 919017,
@@ -810,7 +828,8 @@
     "race_6"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "通过【高能流行】收集900点【热度】。"
   },
   {
    "id": 919020,
@@ -851,7 +870,8 @@
     "job_14"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "在登场了【霞】的状态下赚取25利息。"
   },
   {
    "id": 919064,
@@ -861,7 +881,8 @@
     "race_4"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "在登场了【霞】的状态下造成40玩家伤害。"
   },
   {
    "id": 919076,
@@ -881,7 +902,8 @@
     "race_13"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "不同的【五杀乐队】弈子的星级总和达到9星。"
   },
   {
    "id": 919163,
@@ -892,7 +914,8 @@
     "job_6"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "战斗开始时，5种不同费用的弈子各有至少1名位于【海之歌】格子上。"
   },
   {
    "id": 919221,
@@ -923,7 +946,8 @@
     "race_12"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到8级后，上阵2星【拉露恩】或【永恩】。"
   },
   {
    "id": 919526,
@@ -944,7 +968,8 @@
     "job_4"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到7级后，战斗结束时拥有85或更多金币。"
   },
   {
    "id": 919887,
@@ -954,7 +979,8 @@
     "race_9"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "【离子火花粉丝】热情应援250次。"
   },
   {
    "id": 919952,
@@ -964,7 +990,8 @@
     "race_15"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "尚未解锁阿卡丽（真实伤害）时，不同的【K/DA】弈子的总星级达到12星。"
   },
   {
    "id": 919953,
@@ -974,7 +1001,8 @@
     "race_11"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "尚未解锁阿卡丽（K/DA）时，通过【真实伤害】获得320点【珠光贵气】。"
   },
   {
    "id": 919037,
@@ -985,6 +1013,7 @@
    ],
    "slots": 1,
    "unlock": true,
+   "unlockDescription": "达到10级后，【合奏】弈子在玩家对战期间【灵光一闪】20次。",
    "guestBands": [
     "race_9",
     "race_11",
@@ -1002,7 +1031,8 @@
     "job_3"
    ],
    "slots": 1,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "达到8级后，连续获胜4场，并连续落败3场。"
   },
   {
    "id": 919981,
@@ -1010,7 +1040,8 @@
    "cost": 7,
    "traits": [],
    "slots": 2,
-   "unlock": true
+   "unlock": true,
+   "unlockDescription": "集齐男爵乐团的5名成员，并使用你最强大的那个【玛尔扎哈】造成60000伤害。"
   }
  ],
  "traits": [

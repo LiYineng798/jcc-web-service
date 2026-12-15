@@ -85,8 +85,9 @@
         if (matchMedia('(max-width: 720px)').matches) document.currentScript.parentElement.open = false;
       </script>
       <nav aria-label="概率表目录">
-        {% set ordered = (topics|selectattr('id', 'equalto', 'ensemble')|list)
-                       + (topics|rejectattr('id', 'equalto', 'ensemble')|list) %}
+        {% set ensemble_ids = ('ensemble', 'ensemble-rewards') %}
+        {% set ordered = (topics|selectattr('id', 'in', ensemble_ids)|list)
+                       + (topics|rejectattr('id', 'in', ensemble_ids)|list) %}
         {% for entry in ordered %}
           {% if loop.changed(entry.group) %}<h3>{{ '羁绊相关' if entry.group == '羁绊与弈子' else entry.group }}</h3>{% endif %}
           <a href="{{ url_for('s19_odds_page', topic=entry.id, preview=1 if preview else none) }}"
@@ -106,7 +107,7 @@
         <div class="filters"{% if not (topic.searchable or threshold or topic.tables|length > 1) %} hidden{% endif %}>
           {% if topic.tables|length > 1 %}
           <div class="choice"><select aria-label="筛选分组">
-            <option value="">全部</option>
+            <option value="">{{ {'ensemble-rewards': '全部阶段', 'reunion-show': '全部档位'}.get(topic.id, '全部') }}</option>
             {% for table in topic.tables if table.title %}<option>{{ table.title }}</option>{% endfor %}
           </select></div>
           {% elif threshold %}
@@ -117,18 +118,31 @@
           </select></div>
           {% endif %}
           {% if topic.searchable %}
-          <input type="search" aria-label="搜索当前表" placeholder="{{ '搜索弈子' if topic.id == 'ensemble' else '搜索当前表' }}">
+          <input type="search" aria-label="搜索当前表" placeholder="{{ {'ensemble': '搜索弈子', 'ensemble-rewards': '搜索费用', 'reunion-show': '搜索费用或星级'}.get(topic.id, '搜索当前表') }}">
           {% endif %}
         </div>
       </header>
       {% if topic.id == 'bit' %}<p class="rule">厄运小姐造成的伤害按 3 倍计入。</p>
       {% elif topic.id == 'beat' %}<p class="rule">生命值降至 40 或以下时触发。总概率按两档奖励加权。</p>
       {% elif topic.id == 'true-damage' %}<p class="rule">每 4 回合可兑换一次，也可继续累积珠光贵气。</p>
+      {% elif topic.id == 'ensemble-rewards' %}
+      <p class="rule">玩家对战中，每触发 7 次「灵光一闪」，即可获得本局合奏弈子的复制体。
+        <a href="{{ url_for('s19_odds_page', topic='ensemble', preview=1 if preview else none) }}">查看合奏组合<span aria-hidden="true"> ›</span></a>
+      </p>
+      {% elif topic.id == 'reunion-show' %}
+      <p class="rule">在 3-2 选取强化后，获得一组拥有相同羁绊的弈子。</p>
       {% endif %}
       {% set rendered = namespace(rows=0) %}
+      {% if topic.id == 'ensemble-rewards' %}<div class="stage-grid">{% endif %}
       {% for table in topic.tables %}
       <section data-group="{{ table.title }}">
-        {% if table.title %}<h3>{{ table.title }}</h3>{% endif %}
+        {% if table.title %}
+        <h3>{{ table.title }}
+          {% if table.quality %}
+          <span class="augment-grade" data-quality="{{ table.quality }}">{{ table.quality }} · {{ table.value }} 金币</span>
+          {% endif %}
+        </h3>
+        {% endif %}
         <div class="sheet">
           <table aria-label="{{ topic.name }} {{ table.title }}">
             <thead><tr>
@@ -155,31 +169,34 @@
                       <button type="button" class="reward" data-detail="{{ form }}">{{ image(form, art[form], 32) }}{{ form }}</button>
                     {%- endfor -%}
                     </div>
+                  {%- elif column == '价值' -%}
+                    <span class="gold-value">{{ value }}<img src="{{ static_v('s19-odds/art/ui-gold.webp') }}" width="16" height="16" alt="金币"></span>
                   {%- elif value is string -%}
                     {{ value }}
                     {% if '概率' in column %}<i aria-hidden="true" style="--rate:{{ value }}"></i>{% endif %}
                   {%- else -%}
                     <div class="rewards">
-                    {%- for name, count in value -%}
+                    {%- for label, count in value -%}
+                      {%- set tier = stars.get(label) -%}
+                      {%- set name = label[2:] if tier else label -%}
+                      {%- set unlock = details.get(name, {}).get('unlock') -%}
                       {%- set tag = 'button' if name in details else 'span' -%}
-                      <{{ tag }} class="reward"{% if tag == 'button' %} type="button" data-detail="{{ name }}"{% endif %}>
-                        {%- if name in stars -%}
-                          <span class="starred">
+                      <{{ tag }} class="reward"{% if tag == 'button' %} type="button" data-detail="{{ name }}"{% endif %}
+                          {% if tier %}data-tier="{{ tier }}"{% endif %}>
+                        {%- if tier or unlock -%}
+                          <span class="{{ 'starred' if tier }}{{ ' unlock-portrait' if unlock }}">
                             {{ image(name, icons[name], 30, rendered.rows > 12) }}
+                            {% if tier %}
                             <span aria-hidden="true" class="stars">
-                              {% for _ in range(stars[name]) %}<svg viewBox="0 0 16 16"><use href="#reward-star"/></svg>{% endfor %}
+                              {% for _ in range(tier) %}<svg viewBox="0 0 16 16"><use href="#reward-star"/></svg>{% endfor %}
                             </span>
+                            {% endif %}
+                            {% if unlock %}<svg class="unlock-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#unlock-symbol"/></svg>{% endif %}
                           </span>
-                          <span><span class="sr-star">{{ stars[name] }}星</span>{{ name[2:] }}</span>
-                        {%- else -%}
-                          {%- if details.get(name, {}).get('unlock') -%}
-                            <span class="unlock-portrait">
-                              {{ image(name, icons[name], 30, rendered.rows > 12) }}
-                              <svg class="unlock-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#unlock-symbol"/></svg>
-                            </span>
-                          {% elif icons.get(name) %}{{ image(name, icons[name], 30, rendered.rows > 12) }}{% endif %}
-                          {{ name }}
+                        {%- elif icons.get(name) -%}
+                          {{ image(name, icons[name], 30, rendered.rows > 12) }}
                         {%- endif -%}
+                        {% if tier %}<span><span class="sr-star">{{ tier }}星</span>{{ name }}</span>{% else %}{{ name }}{% endif %}
                         {% if count > 1 %}<b>×{{ count }}</b>{% endif %}
                       </{{ tag }}>{{ " " }}
                     {%- endfor -%}
@@ -196,10 +213,12 @@
         </div>
       </section>
       {% endfor %}
+      {% if topic.id == 'ensemble-rewards' %}</div>{% endif %}
       <p class="empty" role="status" hidden>没有匹配的结果</p>
-      {% for name in topic.cards %}
+      {% for name, variants in topic.cards.items() %}
       {% set card = details[name] %}
-      <template data-card="{{ name }}">
+      {% for tier, scaling in variants.items() %}
+      <template data-card="{{ name }}" data-tier="{{ tier }}">
         {% if card.portrait %}
         <div class="champion-cover" data-cost="{{ card.cost }}">
           <img class="splash" width="640" height="380" src="{{ static_v('s19-odds/art/' ~ card.portrait ~ '.webp') }}" alt="">
@@ -219,8 +238,8 @@
             {% if card.mana %}<span><img class="stat-icon" src="{{ static_v('s19-odds/art/ui-mana.webp') }}" alt="法力值">{{ card.mana }}</span>{% endif %}
           </h4>
           <p>{{ rich(card.effect) }}</p>
-          {% if card.scaling %}
-          <div class="scaling">{% for label, values in card.scaling %}
+          {% if scaling %}
+          <div class="scaling">{% for label, values in scaling %}
             <div><span>{{ rich(label) }}</span><span>{{ rich(values) }}</span></div>
           {% endfor %}</div>
           {% endif %}
@@ -254,6 +273,7 @@
         </div>
         {% endif %}
       </template>
+      {% endfor %}
       {% endfor %}
       <aside id="odds-detail" role="tooltip" hidden><div class="card-scroll"></div></aside>
     </main>

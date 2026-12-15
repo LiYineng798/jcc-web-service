@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.season_library.import_datatft_har import decode_har, response_bytes, trait_symbols
+from scripts.season_library.import_datatft_har import decode_har, display_text, response_bytes, trait_symbols
 
 
 def build(har, target):
@@ -79,6 +79,11 @@ def build(har, target):
         heroes.append(dict(id=identifier, name=name, cost=int(row['price']),
                            traits=[key for key in ids if key in by_id], slots=2 if identifier == 919981 else 1,
                            unlock=bool(row.get('unlockLevel') or row.get('unlockDesc'))))
+        if heroes[-1]['unlock']:
+            condition = display_text(row.get('unlockDesc'))
+            if not condition:
+                raise ValueError(f'{name} 缺少解锁条件')
+            heroes[-1]['unlockDescription'] = condition
         if identifier == 919037:
             if len(guest_bands) != 5:
                 raise ValueError('娑娜应有五个可客串乐队')
