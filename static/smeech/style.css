@@ -19,6 +19,30 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.smeech-tooltip:has(.unlock-condition) {
+  width: max-content;
+  max-width: min(264px, calc(100vw - 16px));
+  padding: 0;
+  border-radius: 9px;
+  background: var(--sheet);
+  box-shadow: 0 5px 20px #0002;
+}
+.unlock-condition {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, #c19846 32%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, #c19846 8%, var(--sheet));
+  color: var(--text);
+  line-height: 1.55;
+}
+.unlock-condition img { width: 16px; height: 16px; }
+.unlock-condition > span { grid-column: 1 / -1; white-space: pre-line; text-wrap: balance; }
+.unlock-term { white-space: nowrap; }
+.member-detail .unlock-condition { margin-top: 7px; }
 #conditions .text-action { background: none; border: 0; color: var(--accent-strong); font-size: 13px; padding: 8px 2px; }
 .population, .costs legend, .picker > summary { font-size: 14px; font-weight: 600; }
 .population select, #hero-search { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--sheet); }
@@ -64,8 +88,9 @@
 #selection { display: flex; flex-wrap: wrap; gap: 6px; }
 #selection:not(:empty) { padding: 8px 0 16px; }
 #selection button { border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong); padding: 6px 8px; font-size: 12px; }
-.rules, .carriers { font-size: 13px; color: var(--muted); }
+.rules { font-size: 13px; color: var(--muted); }
 .rules p { margin: 0 0 9px; line-height: 1.7; }
+.rules strong { color: var(--text); }
 #result-count, #status, .team header > span { color: var(--muted); font-size: 13px; }
 #status:empty { margin: 0; }
 .team { padding: clamp(14px, 2vw, 22px); margin-bottom: 12px; }
@@ -80,7 +105,17 @@
   font-size: 14px;
 }
 .team-heroes, .team-traits ul { list-style: none; padding: 0; }
-.team-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); gap: 4px 6px; margin: 10px 0 16px; }
+.team-heroes {
+  --member-width: 65px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--member-width), 1fr));
+  gap: 4px 6px;
+  margin: 10px 0 16px;
+}
+/* Give dense badges more room without wrapping them or hiding any traits. */
+.team-heroes:has(.member-badge:nth-child(4)) { --member-width: 68px; }
+.team-heroes:has(.member-badge:nth-child(5)) { --member-width: 77px; }
+.team-heroes:has(.member-badge:nth-child(6)) { --member-width: 84px; }
 .team-heroes li, .team-heroes button { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; }
 .team-heroes li { font-size: 12px; overflow-wrap: anywhere; }
 .team-heroes button { justify-items: center; padding: 6px 0 3px; border: 0; border-radius: 8px; background: transparent; }
@@ -119,21 +154,43 @@
 .team-traits li { display: flex; align-items: center; gap: 7px; line-height: 1.3; }
 .member-badges {
   align-self: end;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 22px);
   justify-content: center;
-  gap: 1px;
+  place-items: center;
   width: 100%;
+  height: 21px;
   /* Bridge the 4px grid gap and overlap the top 10px of the portrait. */
   margin-bottom: -14px;
   z-index: 1;
   filter: drop-shadow(0 1px 1px #0006);
 }
-.member-badge { position: relative; display: grid; place-items: center; width: 21px; height: 21px; }
+.member-badge { position: relative; display: grid; place-items: center; width: min(100%, 21px); aspect-ratio: 1; }
 .member-badge img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .member-badge svg { position: relative; width: 54%; height: 54%; fill: #181716; }
-.team-traits .member-badge { width: 27px; height: 27px; flex: none; }
+.member-badges:has(> :nth-child(4)) svg { width: 59%; height: 59%; }
+.team-traits .member-badge { width: 27px; flex: none; }
 .team-heroes .cost-frame { position: relative; }
+.member-emblems {
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  bottom: -2px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+}
+.member-emblems img {
+  width: var(--emblem-size, 19px);
+  height: var(--emblem-size, 19px);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--sheet), 0 1px 4px #0008;
+}
+.member-emblems img:only-child { --emblem-size: 22px; transform: translate(-1px, -3px); }
+/* Leave the full left edge free for three items, including the top corner. */
+.team-heroes:has(.member-emblems img:nth-child(3)) .member-badges { margin-bottom: 1px; }
+.member-emblems:has(img:nth-child(3)) { --emblem-size: 18px; top: -4px; bottom: -4px; gap: 1px; }
 .team-heroes .unlock-mark {
   position: absolute;
   right: -3px;
@@ -228,10 +285,10 @@ html:has(#ensemble-dialog[open]) { overflow: hidden; }
   #ensemble-dialog footer button { padding-inline: 9px; }
   .ensemble-members { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; --portrait-size: 40px; }
 }
-.carriers { line-height: 1.7; margin: 10px 0 0; }
 @media (max-width: 720px) {
   .costs { margin: 8px 0; }
   .hero-options { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
-  .team-heroes { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px 5px; }
-  .member-badges .member-badge { width: 19px; height: 19px; }
+  .team-heroes { --member-width: 60px; gap: 4px 5px; }
+  .member-badges { grid-auto-columns: minmax(0, 20px); }
+  .member-badges .member-badge { max-width: 19px; }
 }

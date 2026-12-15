@@ -164,9 +164,22 @@ def build(paths, media):
                               effect=CardText.parse(equip.get('effect')), quality=equip.get('type2', ''))
     details['窃贼手套'] = details['秘法手套']
 
-    for tier, group in zip(('白银', '黄金', '棱彩'), data['hexs19'], strict=True):
+    icons['合奏奖励'] = icons['合奏']
+    details['合奏奖励'] = details['合奏']
+    add_augments(data['hexs19'], names, images, icons, details)
+    write_details(catalog, icons, details)
+
+
+def add_augments(groups, names, images, icons, details):
+    for tier, group in zip(('白银', '黄金', '棱彩'), groups, strict=True):
         for augment in group:
             title = name(augment)
+            if augment['hexId'] == 'DA_ReunionShowII' and '重聚演出' in details:
+                card = details['重聚演出']
+                card['meta'] = card['meta'].replace('白银强化', '强化符文')
+                card['lines'] = ['白银 · ' + card['body'], '黄金 · ' + clean(augment['desc'])]
+                card['body'] = ''
+                continue
             if title not in names:
                 continue
             src = f"/images/hex2/{augment['img']}.png"
@@ -175,11 +188,13 @@ def build(paths, media):
             filename = Path(src).stem + '.webp'
             with Image.open(BytesIO(images[src])) as image:
                 image.thumbnail((88, 88))
-                image.save(art / filename, quality=90)
+                image.save(TARGET / 'art' / filename, quality=90)
             icons[title] = 'art/' + filename
             rounds = ' / '.join(augment.get('round', []))
             details[title] = dict(meta=f'{tier}强化 · {rounds}', body=clean(augment['desc']), lines=[])
 
+
+def write_details(catalog, icons, details):
     required = {t['name'] for t in catalog['topics'] if t['group'] != '对局'}
     if missing := required - icons.keys():
         raise ValueError(f'Missing topic artwork: {missing}')

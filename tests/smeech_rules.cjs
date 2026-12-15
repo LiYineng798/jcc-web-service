@@ -7,6 +7,13 @@ const run = overrides => solve(catalog, { population: 9, required: [], excluded:
   excludedCosts: [4, 5, 7], excludeUnlocks: false, ...overrides }, assignEmblems);
 
 assert.equal(byId.has(919958), false);
+assert.equal(catalog.heroes.filter(h => h.unlock).length, 31);
+for (const hero of catalog.heroes) {
+  assert.equal(Boolean(hero.unlockDescription?.trim()), hero.unlock, hero.name);
+  if (hero.unlock) assert.doesNotMatch(hero.unlockDescription, /xx|<[^>]+>/i, hero.name);
+}
+assert.match(byId.get(919952).unlockDescription, /12星/);
+assert.match(byId.get(919953).unlockDescription, /320点/);
 assert.equal(catalog.traits.filter(t => t.emblem).length, 22);
 assert.equal(byId.get(919981).slots, 2);
 assert.equal(catalog.traits.find(t => t.name === 'K/DA').threshold, 2);

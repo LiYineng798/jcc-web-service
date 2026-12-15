@@ -80,8 +80,9 @@
 (() => {
   const tip = document.getElementById('odds-detail');
   const content = tip.querySelector('.card-scroll');
+  const cardKey = ({card, detail, tier = '1'}) => tier + ':' + (card || detail);
   const cards = new Map([...document.querySelectorAll('template[data-card]')]
-    .map(template => [template.dataset.card, template.content]));
+    .map(template => [cardKey(template.dataset), template.content]));
   let active, timer, pinned;
 
   function close() {
@@ -96,7 +97,7 @@
     if (target === active) return;
     close();
     active = target;
-    content.replaceChildren(cards.get(target.dataset.detail).cloneNode(true));
+    content.replaceChildren(cards.get(cardKey(target.dataset)).cloneNode(true));
     tip.classList.toggle('champion', Boolean(tip.querySelector('.champion-cover')));
     tip.hidden = false;
     content.scrollTop = 0;
