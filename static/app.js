@@ -1176,7 +1176,7 @@ function renderLiveCompCard(item) {
   const actions = document.createElement('div');
   actions.className = 'live-comp-actions';
   actions.append(item.jccCode
-    ? button('复制阵容码', () => copyLiveCompCode(item))
+    ? button('复制阵容码', (control) => copyLiveCompCode(item, control))
     : button('暂无阵容码', () => {}, '', true));
   if (item.hasFormationDetails) {
     const detail = document.createElement('a');
@@ -1250,7 +1250,7 @@ function renderLiveCompCard(item) {
   return card;
 }
 
-async function copyLiveCompCode(item) {
+async function copyLiveCompCode(item, control) {
   if (!item.jccCode) {
     showMessage('当前阵容暂无可复制的阵容码', 'warning');
     return;
@@ -1261,6 +1261,7 @@ async function copyLiveCompCode(item) {
     return;
   }
   showToast('✓ 阵容码已复制');
+  window.jccChristmas?.snowman(control);
   try {
     const seasonQuery = state.selectedLiveCompSeasonId ? `?season=${encodeURIComponent(state.selectedLiveCompSeasonId)}` : '';
     const separator = seasonQuery ? '&' : '?';
@@ -1330,6 +1331,7 @@ function openLineupDetail(lineupId) {
 }
 
 function feedbackLineupAvatar(lineup, control, kind) {
+  window.jccChristmas?.snowman(control, kind);
   // A concurrent action may have rebuilt the card while this request was pending.
   const card = elements.lineupList.querySelector(`[data-lineup-key="lineup-${lineup.id}"]`)
     || control?.closest('.home-lineup-card');

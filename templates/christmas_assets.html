@@ -1,0 +1,15 @@
+    <script id="seasonalTimer" src="{{ static_v('seasonal-ui.js') }}" defer
+            data-delay="{{ seasonal_delay_ms }}" data-url="{{ url_for('seasonal_assets') }}"></script>
+{% if christmas_active %}
+    <link id="christmasStyle" rel="stylesheet" href="{{ static_v('christmas.css') }}" />
+    <script id="christmasEffects" src="{{ static_v('christmas.js') }}" defer></script>
+    <template id="christmasSnowman">
+      {% include 'christmas_snowman.html' %}
+    </template>
+{% if seasonal_fragment %}
+    <template id="christmasHeader">
+      {% include 'christmas_hat.html' %}
+      <div class="christmas-title">{% include 'christmas_lights.html' %}</div>
+    </template>
+{% endif %}
+{% endif %}

@@ -128,10 +128,10 @@ function renderAuthorLineup(lineup) {
   code.textContent = lineup.code;
   const actions = document.createElement('div');
   actions.className = 'card-actions lineup-card-actions';
-  actions.append(actionButton('复制阵容码', () => copyLineup(lineup)));
+  actions.append(actionButton('复制阵容码', (control) => copyLineup(lineup, control)));
   actions.append(actionButton('查看', () => openLineupDetail(lineup.id)));
-  actions.append(actionButton(lineup.is_liked_today ? '今日已赞' : '点赞', () => likeLineup(lineup), '', Boolean(authorState.user && lineup.is_liked_today)));
-  actions.append(actionButton(lineup.is_favorited ? '取消收藏' : '收藏', () => favoriteLineup(lineup)));
+  actions.append(actionButton(lineup.is_liked_today ? '今日已赞' : '点赞', (control) => likeLineup(lineup, control), '', Boolean(authorState.user && lineup.is_liked_today)));
+  actions.append(actionButton(lineup.is_favorited ? '取消收藏' : '收藏', (control) => favoriteLineup(lineup, control)));
   actions.append(actionButton('失效反馈', () => reportLineup(lineup)));
   const identity = document.createElement('div');
   identity.className = 'lineup-byline';
@@ -160,28 +160,30 @@ function openLineupDetail(lineupId) {
   window.location.href = `/lineup/${lineupId}`;
 }
 
-async function copyLineup(lineup) {
+async function copyLineup(lineup, control) {
   const copied = await writeClipboard(lineup.code);
   if (!copied) {
     showToast('复制失败，请长按阵容码手动复制', 'error');
     return;
   }
   showToast('阵容码已复制，可以返回游戏粘贴');
+  window.jccChristmas?.snowman(control);
   await api(`/api/lineups/${lineup.id}/copy?source=author`, { method: 'POST' }).catch(() => {});
   if (!authorState.user) window.jccHistoryStore?.pushLocalCopy(lineup);
   clearTimeout(copyLineup.refreshTimer);
   copyLineup.refreshTimer = setTimeout(() => loadAuthor().catch(() => {}), 500);
 }
 
-async function likeLineup(lineup) {
+async function likeLineup(lineup, control) {
   if (!authorState.user) trackGrowth('guest_click_like', { source: 'author-lineup', lineupId: lineup.id });
   if (requireAuthIntent({ type: 'like_lineup', lineupId: lineup.id }, '登录后可点赞并保留个人记录')) return;
   await api(`/api/lineups/${lineup.id}/like`, { method: 'POST' });
   showToast('点赞成功');
+  window.jccChristmas?.snowman(control, 'like');
   await loadAuthor();
 }
 
-async function favoriteLineup(lineup) {
+async function favoriteLineup(lineup, control) {
   if (!authorState.user) trackGrowth('guest_click_favorite', { source: 'author-lineup', lineupId: lineup.id });
   if (requireAuthIntent({ type: 'favorite_lineup', lineupId: lineup.id }, '登录后可收藏阵容并跨设备同步')) return;
   if (lineup.is_favorited) {
@@ -190,6 +192,7 @@ async function favoriteLineup(lineup) {
   } else {
     await api(`/api/lineups/${lineup.id}/favorite`, { method: 'POST' });
     showToast('收藏成功');
+    window.jccChristmas?.snowman(control, 'favorite');
   }
   await loadAuthor();
 }

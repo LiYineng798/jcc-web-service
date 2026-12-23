@@ -6,11 +6,14 @@ A deploy (`git pull`) refreshes the mtimes, so long-lived `Cache-Control:
 immutable` headers on /static stay safe without a manual version constant.
 """
 
+from datetime import datetime, timedelta, timezone
+from math import ceil
 from pathlib import Path
 
 from flask import request, url_for
 
 STATIC_ROOT = Path(__file__).resolve().parent / 'static'
+BEIJING = timezone(timedelta(hours=8))
 
 _stamp = None
 _season_data_stamp = None
@@ -43,7 +46,26 @@ def season_data_stamp():
     return _season_data_stamp
 
 
+def christmas_schedule():
+    """Annual Beijing time window, inclusive start and exclusive end."""
+    now = datetime.now(BEIJING)
+    start = now.replace(month=12, day=22, hour=0, minute=0, second=0, microsecond=0)
+    end = start.replace(day=29)
+    active = start <= now < end
+    if now >= end:
+        start = start.replace(year=now.year + 1)
+    next_change = end if active else start
+    return {
+        'christmas_active': active,
+        'seasonal_delay_ms': ceil((next_change - now).total_seconds() * 1000),
+    }
+
+
 def register_asset_helpers(app):
+    @app.context_processor
+    def seasonal_assets():
+        return christmas_schedule()
+
     @app.after_request
     def cache_versioned_assets(response):
         # Match the production static cache for versioned UI assets served by Flask.

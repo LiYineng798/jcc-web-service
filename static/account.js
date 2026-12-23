@@ -10,7 +10,19 @@
     if (!response.ok) throw Object.assign(new Error(payload.error || '加载失败，请稍后重试'), { status: response.status });
     return payload;
   }
+  // A tapped button does not necessarily receive focus on Safari.
+  let copyTrigger;
+  document.getElementById('accountApp')?.addEventListener('click', event => {
+    if (window.jccChristmas) copyTrigger = event.target.closest('.pf-copy, .pf-deck-code');
+  }, true);
   async function copyLineupCode(text) {
+    const control = copyTrigger;
+    copyTrigger = null;
+    const copied = await writeClipboard(text);
+    if (copied) window.jccChristmas?.snowman(control);
+    return copied;
+  }
+  async function writeClipboard(text) {
     try {
       if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
     } catch (_) { /* Use the browser copy command as fallback. */ }

@@ -298,6 +298,7 @@
         changes = { is_favorited: data.favorited, favorite_count: data.favorite_count };
         if (data.favorited) feedback(deck, 'favorite');
       }
+      if (kind === 'like' || changes.is_favorited) window.jccChristmas?.snowman(control, kind);
       Object.assign(deck, changes);
       const current = state.items.find(item => item.id === deck.id);
       if (current) Object.assign(current, changes);
@@ -352,6 +353,7 @@
       if (!code) return;
       target.disabled = true;
       D.copy(code).then(async (ok) => {
+        if (ok) window.jccChristmas?.snowman(target);
         D.notify(ok ? `${label}已复制` : '复制失败，请到详情页手动复制', ok ? 'success' : 'error');
         if (ok && deck.status === 'published') {
           feedback(deck, 'copy');
