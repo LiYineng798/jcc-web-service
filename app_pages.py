@@ -124,6 +124,14 @@ def register_page_routes(app):
 
     sitemap_cache = {'built_at': 0.0, 'xml': None, 'key': None}
 
+    @app.get('/ui/seasonal-assets')
+    def seasonal_assets():
+        # A page open across midnight only needs the new artwork and next timer.
+        response = app.make_response(render_template('christmas_assets.html', seasonal_fragment=True))
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['X-Robots-Tag'] = 'noindex'
+        return response
+
     @app.get('/avatar-source')
     def avatar_source():
         available = os.path.isfile(os.path.join(app.instance_path, 'avatar-source', 'source.zip'))

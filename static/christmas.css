@@ -1,0 +1,286 @@
+/* Both drawings share a 444-unit canvas. The title occupies x=7..349.
+   Hang lights above the type and keep the tree in the empty right margin. */
+.christmas-title {
+  position: relative;
+  width: fit-content;
+  isolation: isolate;
+}
+.christmas-strand {
+  display: block;
+  position: absolute;
+  width: 129.82%;
+  height: auto;
+  left: -2.05%;
+  top: -51%;
+  color: #483731;
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+}
+[data-theme="dark"] .christmas-strand { color: #ddc4a1; }
+.christmas-tree { z-index: 1; }
+.christmas-glow { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-glow {
+    animation: christmas-glow var(--cycle) ease-in-out var(--phase) infinite;
+  }
+  @keyframes christmas-glow {
+    0%, 100% { opacity: .64; }
+    19% { opacity: var(--peak); }
+    46% { opacity: var(--low); }
+    70% { opacity: 1; }
+    89% { opacity: var(--dusk); }
+  }
+}
+
+/* The hats sit outside the avatar drawing and its editor. */
+[data-home-library] .brand-mark, #accountToggle .user-avatar, .author-profile > .user-avatar,
+#accountApp .pf-side-identity, #accountApp .pf-brand-mark { position: relative; }
+:is(#accountToggle .user-avatar, .author-profile > .user-avatar,
+    #accountApp .pf-side-identity, #accountApp .pf-brand-mark)::after {
+  content: "";
+  background: var(--cap-art, url("christmas/robin-cap.svg")) center / contain no-repeat;
+}
+:is(#accountToggle .user-avatar, .author-profile > .user-avatar,
+    #accountApp .pf-side-identity, #accountApp .pf-brand-mark)::after,
+.christmas-logo-hat {
+  position: absolute;
+  z-index: 2;
+  width: var(--cap-width);
+  aspect-ratio: var(--cap-ratio, 86 / 80);
+  left: var(--cap-left);
+  bottom: var(--cap-base);
+  transform: rotate(var(--cap-angle, 9deg));
+  pointer-events: none;
+}
+[data-home-library] .brand-mark, #accountApp .pf-brand-mark {
+  --cap-art: url("christmas/santa-cap.svg"); --cap-ratio: 108 / 64; --cap-angle: -11deg;
+}
+[data-home-library] .brand-mark {
+  --cap-width: 129%; --cap-left: -26%; --cap-base: 76%;
+}
+#accountToggle .user-avatar { --cap-width: 85%; --cap-left: 10%; --cap-base: 61%; }
+#accountApp .pf-brand-mark { --cap-width: 103%; --cap-left: -15%; --cap-base: 73%; }
+#accountApp .pf-side-identity { --cap-width: 28px; --cap-left: 21px; --cap-base: calc(50% + 6px); }
+.author-profile > .user-avatar { --cap-width: 71%; --cap-left: 16%; --cap-base: 62%; }
+.author-profile > .user-avatar:is([data-avatar-preset="sunee"], [data-avatar-preset="cloudee"]) { --cap-base: 58%; }
+@media (max-width: 860px) {
+  [data-home-library] .brand-mark { --cap-width: 118%; --cap-left: -17%; --cap-base: 74%; }
+}
+@media (max-width: 760px) {
+  #accountApp .pf-side-identity { --cap-width: 25px; --cap-left: 6px; --cap-base: calc(50% + 4px); }
+}
+
+/* One unclickable visitor survives the card refresh after a successful action. */
+.christmas-visitor {
+  position: absolute;
+  z-index: 120;
+  width: 88px;
+  height: 68px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -50%) scale(var(--visitor-scale, 1));
+}
+.christmas-visitor[data-gesture="favorite"] { width: 68px; }
+/* A soft edge under the snowman makes the reveal readable on text-only buttons. */
+.christmas-visitor.has-ledge::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 5%, #76544485 37% 63%, transparent 95%);
+}
+[data-theme="dark"] .christmas-visitor.has-ledge::after {
+  background: linear-gradient(90deg, transparent 5%, #ffedd588 37% 63%, transparent 95%);
+}
+.christmas-snowman {
+  display: block;
+  position: relative;
+  margin: 6px auto 0;
+  width: 68px;
+  height: 69px;
+  overflow: visible;
+}
+.christmas-visitor:not([data-gesture="copy"]) .snowman-wave,
+.christmas-visitor:not([data-gesture="like"]) :is(.snowman-thumb, .snowman-emphasis),
+.christmas-visitor:not([data-gesture="favorite"]) :is(.snowman-hug, .snowman-smile),
+.christmas-visitor[data-gesture="favorite"] .snowman-balance { display: none; }
+.snowman-emphasis { stroke: #874b2c; }
+[data-theme="dark"] .snowman-emphasis { stroke: #ffe59a; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-snowman [class^="snowman-"] {
+    animation-duration: 2.9s;
+    animation-delay: .4s;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+  }
+  .christmas-snowman {
+    transform-origin: 50% 86%;
+    animation: snowman-peek 3.9s ease-in-out both;
+  }
+  .christmas-visitor[data-from="left"] { --direction: -1; }
+  .christmas-visitor[data-from="right"] { --direction: 1; }
+  .christmas-visitor:is([data-from="left"], [data-from="right"]) .christmas-snowman {
+    animation-name: snowman-peek-side;
+  }
+  .christmas-visitor.has-ledge::after { animation: snowman-ledge 3.9s ease-in-out both; }
+  .snowman-body { animation-name: snowman-waddle; transform-origin: 67px 128px; }
+  .snowman-head { animation-name: snowman-tilt; transform-origin: 67px 65px; }
+  .snowman-scarf { animation-name: snowman-scarf; transform-origin: 88px 75px; }
+  .snowman-balance { animation-name: snowman-balance; transform-origin: 30px 87px; }
+  .snowman-left-wrist { animation-name: snowman-relax; transform-origin: 14px 98px; }
+  .snowman-wave { animation-name: snowman-lift; transform-origin: 104px 88px; }
+  .snowman-forearm { animation-name: snowman-bend; transform-origin: 117px 85px; }
+  .snowman-wave-wrist { animation-name: snowman-wave; transform-origin: 120px 72px; }
+  .snowman-thumb { animation-name: snowman-thumb; transform-origin: 104px 88px; }
+  .snowman-like-wrist { animation-name: snowman-fist; transform-origin: 116px 79px; }
+  .snowman-digit { animation-name: snowman-unfold; transform-origin: 121px 65px; }
+  .snowman-emphasis { animation-name: snowman-emphasis; }
+  .snowman-eyes { animation-name: snowman-blink; transform-origin: 66px 46px; }
+  [data-gesture="favorite"] .snowman-eyes { animation-name: snowman-close; }
+  .snowman-smile { animation-name: snowman-smile; }
+  .snowman-hug { animation-name: snowman-hug; transform-origin: 67px 92px; }
+  .snowman-heart { animation-name: snowman-heart; transform-origin: 67px 99px; }
+  .snowman-hold-left, .snowman-hold-right { animation-name: snowman-hold; transform-origin: 30px 85px; }
+  .christmas-snowman .snowman-hold-right { animation-delay: .485s; }
+
+  /* Pause just past eye level, then lean out. The button edge clips the
+     entire return path, including the last few pixels of the pompom. */
+  @keyframes snowman-peek {
+    0%, 100% { transform: translateY(70px); }
+    14% { transform: translateY(34px) rotate(-5deg); }
+    20% { transform: translateY(35px) rotate(-2deg); }
+    31% { transform: translateY(-1px); }
+    36%, 77% { transform: translateY(0); }
+    87% { transform: translateY(30px) rotate(-4deg); }
+    91% { transform: translateY(33px) rotate(-3deg); }
+  }
+  @keyframes snowman-peek-side {
+    0%, 100% { transform: translateX(calc(var(--direction) * 86px)); }
+    15%, 20% { transform: translate(calc(var(--direction) * 41px), 4px) rotate(calc(var(--direction) * -27deg)); }
+    33%, 77% { transform: none; }
+    88% { transform: translate(calc(var(--direction) * 39px), 4px) rotate(calc(var(--direction) * -24deg)); }
+  }
+  @keyframes snowman-ledge {
+    0%, 100% { opacity: 0; transform: scaleX(.35); }
+    12%, 90% { opacity: 1; transform: none; }
+  }
+  @keyframes snowman-waddle {
+    0%, 31%, 100% { transform: rotate(0); }
+    12% { transform: rotate(4deg); }
+    22% { transform: rotate(-3deg); }
+  }
+  @keyframes snowman-tilt {
+    0%, 35%, 93%, 100% { transform: rotate(0); }
+    53%, 72% { transform: rotate(-8deg); }
+    81% { transform: translateY(3px) rotate(4deg); }
+  }
+  @keyframes snowman-scarf {
+    0%, 46%, 85%, 100% { transform: rotate(0); }
+    15%, 33%, 94% { transform: rotate(-22deg); }
+    25%, 57% { transform: rotate(6deg); }
+  }
+  /* The shoulder leads each gesture. The elbow follows, then the mitten. */
+  @keyframes snowman-balance {
+    0%, 92%, 100% { transform: rotate(0); }
+    16% { transform: rotate(24deg); }
+    28% { transform: rotate(-5deg); }
+    45% { transform: rotate(38deg); }
+    59% { transform: rotate(13deg); }
+    72% { transform: rotate(25deg); }
+  }
+  @keyframes snowman-relax {
+    0%, 100% { transform: rotate(0); }
+    21%, 52% { transform: rotate(11deg); }
+    35%, 69%, 90% { transform: rotate(-17deg); }
+  }
+  @keyframes snowman-lift {
+    0%, 95%, 100% { transform: rotate(13deg); }
+    17% { transform: rotate(-5deg); }
+    26% { transform: rotate(17deg); }
+    42%, 65% { transform: rotate(-14deg); }
+    55%, 79% { transform: rotate(-2deg); }
+  }
+  @keyframes snowman-bend {
+    0%, 29%, 96%, 100% { transform: rotate(137deg); }
+    45%, 63%, 77% { transform: rotate(0); }
+    54%, 70%, 82% { transform: rotate(19deg); }
+  }
+  @keyframes snowman-wave {
+    0%, 32%, 97%, 100% { transform: rotate(46deg); }
+    48%, 65%, 79% { transform: rotate(-9deg); }
+    56%, 72% { transform: rotate(22deg); }
+  }
+  @keyframes snowman-thumb {
+    0%, 27%, 96%, 100% { transform: rotate(83deg); }
+    15% { transform: rotate(55deg); }
+    45%, 67% { transform: rotate(-9deg); }
+    57% { transform: rotate(14deg); }
+    80% { transform: rotate(1deg); }
+  }
+  @keyframes snowman-fist {
+    0%, 31%, 95%, 100% { transform: rotate(57deg); }
+    49%, 70% { transform: rotate(5deg); }
+    60%, 80% { transform: rotate(-7deg); }
+  }
+  @keyframes snowman-unfold {
+    0%, 35%, 90%, 100% { transform: scaleY(.28) rotate(22deg); }
+    47%, 82% { transform: none; }
+  }
+  @keyframes snowman-emphasis {
+    0%, 43%, 57%, 64%, 79%, 100% { opacity: 0; transform: translateY(3px); }
+    48%, 70% { opacity: 1; transform: translateY(-2px); }
+  }
+  @keyframes snowman-blink {
+    0%, 7%, 12%, 51%, 57%, 100% { transform: scaleY(1); }
+    9.5%, 54% { transform: scaleY(.08); }
+  }
+  @keyframes snowman-close {
+    0%, 45%, 81%, 100% { opacity: 1; }
+    48%, 78% { opacity: 0; }
+  }
+  @keyframes snowman-smile {
+    0%, 45%, 81%, 100% { opacity: 0; }
+    48%, 78% { opacity: 1; }
+  }
+  @keyframes snowman-hug {
+    0%, 27%, 100% { transform: translateY(6px); }
+    51%, 76% { transform: translateY(-2px); }
+    63%, 89% { transform: translateY(1px); }
+  }
+  @keyframes snowman-hold {
+    0%, 26%, 100% { transform: rotate(9deg); }
+    49%, 70% { transform: rotate(-16deg); }
+    61%, 84% { transform: rotate(0); }
+  }
+  @keyframes snowman-heart {
+    0%, 29%, 100% { transform: scale(.88); }
+    50%, 70% { transform: scale(1.07); }
+    60%, 80%, 88% { transform: scale(1); }
+  }
+
+  .christmas-snow { position: absolute; inset: 0; overflow: hidden; }
+  .christmas-snow i {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #a1bdca;
+    animation: christmas-drift linear both;
+  }
+  .christmas-snow i:nth-child(3n + 1) {
+    background: url("christmas/crystal.svg") center / contain no-repeat;
+  }
+  .christmas-snow i:nth-child(3n + 2) { background: #e6bc6d; }
+  .christmas-snow i:nth-child(3n) { border: 1px solid #99adb4; background: #fffdf6; }
+  @keyframes christmas-drift {
+    0% { opacity: 0; transform: translate(0, 0) rotate(-35deg); }
+    18%, 67% { opacity: 1; }
+    48% { transform: translate(var(--drift), 26px) rotate(10deg); }
+    100% { opacity: 0; transform: translate(0, 59px) rotate(66deg); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow, [data-gesture="favorite"] .snowman-eyes { display: none; }
+}

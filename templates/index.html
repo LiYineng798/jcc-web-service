@@ -12,6 +12,7 @@
 <html lang="zh-CN">
   <head>
 {{ seo_head(seo) }}
+{% include 'christmas_assets.html' %}
     <link rel="stylesheet" href="{{ static_v('toolbox.css') }}" />
     <script src="{{ static_v('toolbox.js') }}" defer></script>
     <link rel="stylesheet" href="{{ static_v('avatar.css') }}" />
@@ -31,7 +32,7 @@
     <div class="page-shell">
       <header class="hero">
         <nav class="nav-bar" aria-label="页面工具">
-          <div class="brand-mark" aria-hidden="true">阵</div>
+          <div class="brand-mark" aria-hidden="true">阵{% if christmas_active %}{% include 'christmas_hat.html' %}{% endif %}</div>
           <div class="nav-actions">
             <div class="returning-info-menu library-menu desktop-resource-entry">
               <button class="ghost-link nav-tool-link returning-info-trigger" type="button" aria-haspopup="true">
@@ -89,7 +90,9 @@
           </div>
         </nav>
         <div class="hero-grid">
+{% if christmas_active %}<div class="christmas-title">{% include 'christmas_lights.html' %}{% endif %}
           <h1>金铲铲阵容库</h1>
+{% if christmas_active %}</div>{% endif %}
           <section class="stat-card" aria-label="阵容统计">
             <p class="stat-total"><strong id="lineupCount" aria-live="polite">0</strong><span class="stat-caption">套阵容</span></p>
             <a class="primary-link stat-action-link" id="createLineupLink" href="/auth">新增阵容</a>

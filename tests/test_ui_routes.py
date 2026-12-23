@@ -357,6 +357,63 @@ def test_pages_bind_shared_theme_control():
         assert "static_v('theme-toggle.js')" in template, name
 
 
+def test_christmas_assets_are_seasonal_and_logo_stays_decorative(client, monkeypatch):
+    from datetime import datetime
+    from unittest.mock import Mock
+
+    import assets_version
+
+    clock = Mock()
+    monkeypatch.setattr(assets_version, 'datetime', clock)
+    clock.now.return_value = datetime(2026, 12, 22)
+    home = client.get('/').get_data(as_text=True)
+    assert 'class="christmas-logo-hat"' in home
+    assert 'seasonal-ui.js?v=' in home and 'data-delay="604800000"' in home
+    assert 'christmas/santa-cap.svg?v=' in home
+    assert '圣诞装扮' not in home and 'christmasMenu' not in home
+    assert 'christmas.css?v=' in home and 'christmas.js?v=' in home
+    assert 'christmas.js' not in client.get('/auth').get_data(as_text=True)
+    assert home.count('class="christmas-glow"') == home.count('href="#jcc-string-socket"') > 1
+    assert 'class="christmas-strand christmas-tree"' in home
+    assert 'id="christmasSnowman"' in home
+    for gesture in ('wave', 'thumb', 'hug'):
+        assert f'class="snowman-{gesture}"' in home
+    clock.now.return_value = datetime(2026, 12, 29)
+    home = client.get('/').get_data(as_text=True)
+    assert 'christmas' not in home
+    assert '<div class="brand-mark" aria-hidden="true">阵</div>' in home
+    assert 'seasonal-ui.js?v=' in home
+
+
+def test_christmas_boundaries_follow_beijing_time_and_repeat(client, monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import Mock
+
+    import assets_version
+
+    clock = Mock()
+    monkeypatch.setattr(assets_version, 'datetime', clock)
+    # Beijing midnight is 16:00 UTC the previous day.
+    for utc, active, delay in (
+        ('2026-12-21T15:59:59.999', False, 1),
+        ('2026-12-21T16:00:00', True, 7 * 86400000),
+        ('2026-12-28T15:59:59.999', True, 1),
+        ('2026-12-28T16:00:00', False, 358 * 86400000),
+        ('2027-12-21T16:00:00', True, 7 * 86400000),
+        ('2027-12-28T16:00:00', False, 359 * 86400000),
+    ):
+        instant = datetime.fromisoformat(utc).replace(tzinfo=timezone.utc)
+        clock.now.side_effect = instant.astimezone
+        response = client.get('/ui/seasonal-assets')
+        assert response.status_code == 200
+        assert response.cache_control.no_store
+        html = response.get_data(as_text=True)
+        assert f'data-delay="{delay}"' in html
+        for marker in ('christmasHeader', 'christmasSnowman', 'christmas.js?v=', 'christmas.css?v='):
+            assert (marker in html) == active
+        assert ('class="christmas-title"' in client.get('/').get_data(as_text=True)) == active
+
+
 def test_homepage_hero_and_display_counts(client):
     html = client.get('/').get_data(as_text=True)
     hero = html[html.index('<div class="hero-grid">'):html.index('<dialog class="mobile-resource-dialog"')]

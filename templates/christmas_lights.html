@@ -1,0 +1,74 @@
+{% macro bulb(x, y, angle) -%}
+  <g transform="translate({{ x }} {{ y }}) rotate({{ angle }})">
+    <use href="#jcc-string-socket"/>
+    <use class="christmas-glow" href="#jcc-string-light"/>
+  </g>
+{%- endmacro %}
+<svg class="christmas-strand" viewBox="0 0 444 110" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="jcc-lamplight">
+      <stop stop-color="#fffce2"/>
+      <stop offset=".36" stop-color="#ffda62" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#ffc24e" stop-opacity="0"/>
+    </radialGradient>
+    <g id="jcc-string-socket">
+      <path d="M0 0l.2 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M-4 7a4 4 0 1 1 8 .1C4 12.6-4.2 12.4-4 7Z" fill="#ebae48" stroke="#a66825" stroke-width=".9"/>
+    </g>
+    <g id="jcc-string-light">
+      <circle cy="7" r="13" fill="url(#jcc-lamplight)"/>
+      <circle cy="7" r="3.7" fill="#fffad4"/>
+    </g>
+    <path id="jcc-star" d="M0-12 3.6-4.4 12-3.5 5.7 2.3 7.8 10.6 0 6.7-7.8 11-6.2 2.5-12-3.1-3.9-4.5Z" fill="#ffdf84"/>
+  </defs>
+  <path d="M5 10C37 27 77 31 126 13c38 16 79 21 119-1 38 19 97 19 151 2"
+        fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+  {{ bulb(29, 19.7, 5) }}
+  {{ bulb(54, 24.3, -3) }}
+  {{ bulb(79, 24.1, 3) }}
+  {{ bulb(104, 19.8, -8) }}
+  {{ bulb(148, 20.8, 6) }}
+  {{ bulb(173, 25.9, -5) }}
+  {{ bulb(198, 26.4, 2) }}
+  {{ bulb(222, 21.8, -5) }}
+  {{ bulb(267, 20.3, 7) }}
+  {{ bulb(293, 25.2, -3) }}
+  {{ bulb(319, 26.5, 3) }}
+  {{ bulb(345, 24.9, -7) }}
+  {{ bulb(371, 20.6, -2) }}
+  <g stroke="#392825" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <use href="#jcc-star" transform="translate(8 11) rotate(-12) scale(.76)"/>
+    <g transform="translate(126 13) rotate(-7)" fill="#c03932">
+      <path d="M-1 1q-2 8-10 12l1-5-6-1L-4 0M1 0q3 9 11 11l-2-4 5-2L5-1"/>
+      <path d="M-1 0Q-17-16-16-4T-1 0Q17-14 16-3T-1 0Z"/>
+      <path d="M-8-3l5 2m6 0 6-1" fill="none" stroke-width="1.5"/>
+      <rect x="-3" y="-3.5" width="6" height="7" rx="2.4"/>
+    </g>
+    <path d="M245 11c-12-2-7-10-3-7 5 4-3 13-8 14m11-6c12-3 10-11 5-9-4 2-7 12 4 14"
+          fill="none" stroke="currentColor" stroke-width="1.7"/>
+  </g>
+</svg>
+<svg class="christmas-strand christmas-tree" viewBox="0 0 444 110" aria-hidden="true" focusable="false"
+     stroke="#322522" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M358 94q8-5 17-2m49 1q10-2 14 1" stroke="currentColor" stroke-width="1.7" opacity=".56" fill="none"/>
+  <path d="M385 77l20 2-1 15q-8 2-19 0Z" fill="#8b5940"/>
+  <path d="M395 15C389 27 376 34 372 39q-4 7 10 5c-6 8-17 12-17 17 0 3 6 5 11 3-4 6-15 11-15 16 0 5 10 6 19 1q-1 7 12 2 5 6 11 0 9 5 10-1c9 5 18 3 17-2-1-4-10-11-15-17q15 3 9-5l-15-14q18 3 9-6c-9-7-16-15-23-23Z" fill="#265840"/>
+  <path d="M382 48q12 8 30 1m-38 19q21 1 40-10" fill="none" stroke="#182e24" stroke-width="1.45"/>
+  <g fill="#ffe28c" stroke="none">
+    <circle cx="386" cy="50" r="2.3"/><circle cx="398" cy="52" r="2"/>
+    <circle cx="410" cy="50" r="2.3"/><circle cx="379" cy="68" r="2.3"/>
+    <circle cx="391" cy="66.3" r="2.2"/><circle cx="402" cy="63.3" r="2.2"/><circle cx="412" cy="59" r="2.2"/>
+  </g>
+  <g fill="#ca4035" stroke-width="1.9">
+    <circle cx="393" cy="38.5" r="4.2"/><circle cx="380" cy="59" r="4.1"/><circle cx="403" cy="74" r="4.4"/>
+  </g>
+  <path d="M392 37h.2m-14 21h.4m23.2 14h.3" stroke="#f8d3be" stroke-width="1.8"/>
+  <path d="M402 34l2 3m-17 39 2-2m1-16 1-1m-21 20 3-2" stroke="#adc79a" stroke-width="1.4" opacity=".68"/>
+  <use href="#jcc-star" transform="translate(395 15) rotate(5)"/>
+  <g transform="translate(419 85) rotate(5)" stroke-width="2">
+    <path fill="#c74635" d="M0-6C-13-7-11-20-4-12L0-6q5-12 9-7 4 6-9 7Z"/>
+    <path d="M-12-5H12V10H-12Z" fill="#fff2cf"/>
+    <path d="M-14-7h28v5h-28zM-3-7H3v17h-6z" fill="#c43c31"/>
+  </g>
+  <path d="M433 33q1 8 7 9-7 1-8 8-1-7-6-8 5-1 7-9Z" fill="#ffdf84" stroke-width="1.65"/>
+</svg>
