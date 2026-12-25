@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from admin_pagination import paginate_rows
 
 ACTION_LABELS = {
+    'update_lineup_aliases': '修改自定义别名', 'create_lineup_aliases': '新增自定义别名',
     'publish_live_comp_version': '切换实时阵容版本',
     'delete_live_comp_version': '删除实时阵容版本',
     'code_live_comp_version': '版本补码',
@@ -37,6 +38,7 @@ ACTION_LABELS = {
     'update_creator_season_visibility': '调整创作者工具赛季展示',
 }
 TARGET_LABELS = {
+    'lineup_aliases': '阵容搜索别名',
     'live_comp_version': '实时阵容版本',
     'user': '用户', 'lineup': '阵容', 'lineup_bulk_import': '批量导入',
     'report': '失效反馈', 'patch_note': '更新公告', 'site_notice': '站点通知',

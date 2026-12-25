@@ -14,13 +14,6 @@
   --radius-lg: 20px;
   --radius-md: 14px;
   --font: "Inter", "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --clear-dur: 1000ms;
-  --clear-out-fly: 12px;
-  --clear-in-fly: 12px;
-  --clear-blur: 2px;
-  --glow-peak-at: 0.15;
-  --glow-opacity: 0.42;
-  --glow-spread: 1.5;
   --pulse-dur: 1000ms;
   --pulse-count: 1;
   --pulse-min: 0.5;
@@ -892,125 +885,237 @@ textarea:focus {
   padding: 8px 13px;
 }
 
-.search-field {
-  width: min(380px, 100%);
+#listHeading:not(.has-live-update) .list-heading-left {
+  container: lineup-heading / inline-size;
+  width: 100%;
+  min-width: 0;
 }
 
-.search-field[hidden] {
-  display: none;
-}
-
-.t-clear {
+#listHeading:not(.has-live-update) .list-heading-main {
   position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: var(--radius-md);
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 44px;
 }
 
-.t-clear:focus-within {
-  box-shadow: 0 0 0 4px var(--accent-soft);
+#listHeading:not(.has-live-update) .season-menu-wrap {
+  width: 168px;
+  max-width: 100%;
 }
 
-.t-clear > input {
-  position: relative;
-  z-index: 1;
-  padding-right: 48px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.t-clear > input:focus {
+#listHeading:not(.has-live-update) .season-toggle {
+  width: 100%;
+  min-width: 0;
+  transform: none;
+  border-radius: 12px;
   box-shadow: none;
 }
 
-.t-clear > input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.t-clear-mirror,
-.t-clear-placeholder {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  padding: 0 48px 0 15px;
-  color: var(--text);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.t-clear-placeholder {
-  color: var(--muted);
-}
-
-.t-clear-mirror {
-  opacity: 0;
-}
-
-.t-clear.has-value .t-clear-mirror,
-.t-clear.is-clearing .t-clear-mirror {
-  opacity: 1;
-}
-
-.t-clear.has-value > input,
-.t-clear.is-clearing > input {
-  -webkit-text-fill-color: transparent;
-}
-
-.t-clear.has-value .t-clear-placeholder {
-  opacity: 0;
-}
-
-.t-clear-glow {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-  opacity: 0;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-
-:root[data-theme="dark"] .t-clear-glow {
-  mix-blend-mode: screen;
-}
-
-.t-clear-btn {
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  z-index: 4;
+.lineup-search-toggle:not([hidden]) {
   display: grid;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
   place-items: center;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.3rem;
-  line-height: 1;
-  transform: translateY(-50%);
-  transition: background 160ms ease, color 160ms ease, opacity 160ms ease;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
 }
 
-.t-clear-btn:hover:not(:disabled),
-.t-clear-btn:focus-visible {
+.lineup-search-toggle:hover,
+.lineup-search-toggle.has-query {
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
 
-.t-clear-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.lineup-search-toggle:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
 }
 
-.t-clear-btn:disabled {
+/* The original controls keep their grid tracks, including during a reversal. */
+#listHeading :is(.home-library-switch, .current-display-count, .season-context, .lineup-search-toggle) {
+  transition: opacity 160ms ease 60ms, translate 220ms ease-out;
+}
+
+#listHeading.is-searching :is(.home-library-switch, .current-display-count, .season-context, .lineup-search-toggle) {
   opacity: 0;
   pointer-events: none;
+  transition: opacity 120ms ease, translate 160ms ease-out, visibility 0s 140ms;
+}
+
+/* Keep the magnifier's hit area stationary during rapid open/close actions. */
+#listHeading.is-searching :is(.home-library-switch, .current-display-count, .season-context) {
+  translate: -6px 0;
+}
+
+/* Keep the result count available as a live region. */
+#listHeading.is-searching :is(.home-library-switch, .season-context, .lineup-search-toggle) {
+  visibility: hidden;
+}
+
+.lineup-search:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  margin-block: auto;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  color: var(--text);
+  visibility: hidden;
+  opacity: 0;
+  clip-path: inset(-5px -5px -5px calc(100% - 44px) round 16px);
+  transition: clip-path 220ms cubic-bezier(.4, 0, .2, 1), opacity 140ms ease, visibility 0s 220ms;
+}
+
+#listHeading.is-searching .lineup-search {
+  visibility: visible;
+  opacity: 1;
+  clip-path: inset(-5px round 16px);
+  transition: clip-path 280ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
+}
+
+.lineup-search:focus-within {
+  border-color: var(--muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.lineup-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 2px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 16px;
+  appearance: none;
+}
+
+.lineup-search input::-webkit-search-cancel-button { display: none; }
+
+.lineup-search button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+}
+
+.lineup-search button:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: -3px;
+}
+
+.lineup-search .lineup-search-back {
+  width: 44px;
+}
+
+.lineup-search .lineup-search-clear {
+  width: 40px;
+  color: var(--muted);
+}
+
+.lineup-search-clear:disabled {
+  display: none;
+}
+
+.lineup-search-submit {
+  width: 64px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lineup-search-submit::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.lineup-search button:hover { color: var(--accent-strong); }
+
+/* Use the free space after the season picker when the entire toolbar fits. */
+@container lineup-heading (min-width: 760px) {
+  #listHeading:not(.has-live-update) .list-heading-main {
+    grid-template-columns: auto auto 168px minmax(0, 1fr);
+  }
+
+  #listHeading .current-display-count {
+    min-width: 7em;
+    justify-content: center;
+  }
+
+  .lineup-search-toggle { justify-self: end; }
+
+  #listHeading .lineup-search {
+    grid-column: 4;
+    left: auto;
+    width: min(100%, 360px);
+  }
+
+  #listHeading.is-searching :is(.home-library-switch, .current-display-count, .season-context) {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  #listHeading:not(.has-live-update) .list-heading-main {
+    grid-template-columns: minmax(0, 1fr) min(168px, 46%) 44px;
+    column-gap: 10px;
+  }
+
+  /* The library switch occupies its own row on phones. */
+  #listHeading .home-library-switch { grid-column: 1 / -1; }
+  #listHeading.is-searching .home-library-switch {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+  }
+
+  .lineup-search { grid-row: 2; }
+  #listHeading:not(.has-live-update) .current-display-count {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #listHeading:not(.has-live-update) .season-toggle { padding-inline: 11px; }
+  #listHeading:not(.has-live-update) .season-menu { left: auto; right: -54px; }
+}
+
+#listHeading:not(.has-live-update) .current-display-count:has(> bdi) {
+  display: flex;
+  gap: .25em;
+  max-width: 7em;
+}
+
+#listHeading .current-display-count bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#lineupList.is-refreshing {
+  opacity: .6;
+  transition: opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lineupList.is-refreshing { transition: none; }
 }
 
 .list-heading {
@@ -1062,6 +1167,7 @@ textarea:focus {
 
 .current-display-count {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   min-height: 44px;
   color: var(--muted);
@@ -1830,8 +1936,8 @@ a.author-link:hover {
     transition: none;
   }
 
-  .t-clear-glow {
-    opacity: 0 !important;
+  #listHeading :is(.home-library-switch, .current-display-count, .season-context, .season-toggle, .lineup-search-toggle, .lineup-search) {
+    transition: none !important;
   }
 
   .t-skel-skeleton,
@@ -2036,6 +2142,13 @@ a.author-link:hover {
 
   .card-actions .small-button {
     flex: 1 1 calc(50% - 8px);
+  }
+
+  #emptyState .empty-actions .small-button {
+    flex-basis: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: .875rem;
   }
 
   .t-skel-action {

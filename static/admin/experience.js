@@ -57,7 +57,7 @@
       deviceSection.append(deviceTable,deviceCards);
       deviceSection.append(el('p','admin-meta','复制包含普通与实时阵容的成功动作；复制人数与访问人数口径不同，不能直接视为访问转化率。'));
       body.append(deviceSection);
-      if (!s.searches) body.append(empty('所选日期没有普通阵容搜索记录。新统计从本次版本启用后开始采集；普通用户在“最新”等列表搜索并停留后会产生记录。'));
+      if (!s.searches) body.append(empty('所选日期没有普通阵容搜索记录。普通用户在“最新”等列表提交搜索并看到结果后会产生记录。'));
       const grids=el('div','experience-keywords');
       [['热门搜索',data.top_queries,false],['无结果关键词',data.zero_queries,true]].forEach(([title,items,zero])=>{
         const section=el('section','experience-section');
@@ -69,7 +69,7 @@
         })));
         grids.append(section);
       });
-      body.append(grids,el('p','admin-meta','搜索按名称匹配，仅记录成功展示且停留的普通阵容列表搜索；空关键词、翻页、恢复列表、加载失败和机器人请求不计入。收藏与个人阵容搜索不采集。搜索有结果表示匹配成功，不代表用户已复制或采用。'));
+      body.append(grids,el('p','admin-meta','仅统计普通阵容列表中主动提交并成功展示的搜索，含无结果搜索。记录用户输入的关键词。空关键词、翻页、切换排序或赛季、恢复列表、加载失败和机器人请求不计入。收藏与个人阵容搜索不采集。'));
       return panel;
     };
   }

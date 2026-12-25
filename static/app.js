@@ -27,6 +27,7 @@ const state = {
     liveComps: new Map(),
   },
   query: '',
+  searchOrigin: null,
   sort: 'live',
   view: 'live-comps',
   user: null,
@@ -52,11 +53,10 @@ const elements = {
   createLineupLink: $('#createLineupLink'),
   imageModeToggle: $('#imageModeToggle'),
   imageModeText: $('#imageModeText'),
-  searchClear: $('#searchClear'),
+  searchToggle: $('#searchToggle'),
+  searchBack: $('#searchBack'),
+  searchForm: $('#lineupSearch'),
   searchInput: $('#searchInput'),
-  searchClearMirror: $('#searchClearMirror'),
-  searchClearPlaceholder: $('#searchClearPlaceholder'),
-  searchClearGlow: $('#searchClearGlow'),
   searchClearButton: $('#searchClearButton'),
   lineupList: $('#lineupList'),
   emptyState: $('#emptyState'),
@@ -82,15 +82,6 @@ const elements = {
   mobileResourceClose: $('#mobileResourceClose'),
 };
 
-const searchClear = window.JccHomeTransitions.createSearchClear({
-  root: elements.searchClear,
-  input: elements.searchInput,
-  mirror: elements.searchClearMirror,
-  placeholder: elements.searchClearPlaceholder,
-  glow: elements.searchClearGlow,
-  button: elements.searchClearButton,
-  onClear: clearLineupSearch,
-});
 const lineupLoader = window.JccHomeTransitions.createLineupLoader({
   container: elements.lineupList,
   count: 3,
@@ -98,10 +89,6 @@ const lineupLoader = window.JccHomeTransitions.createLineupLoader({
 const paginationCompactQuery = globalThis.matchMedia('(max-width: 520px)');
 const mobileResourceQuery = globalThis.matchMedia('(max-width: 520px)');
 let pendingPaginationScroll = false;
-let restoringHomeState = false;
-let searchAnalyticsTimer = null;
-window.addEventListener('pagehide', () => clearTimeout(searchAnalyticsTimer));
-let lastSearchSignature = '';
 let homeLoadGeneration = 0;
 let deferredLineupLoad = false;
 window.addEventListener('jcc:home-library', (event) => {
@@ -121,13 +108,11 @@ window.addEventListener('pageshow', async event => {
     await loadMe();
     if ((state.user?.id || 'guest') !== before) {
       invalidateHomeViewCache();
-      lastSearchSignature = '';
-      state.view = 'live-comps'; state.sort = 'live'; state.page = 1; state.query = '';
+      state.view = 'live-comps'; state.sort = 'live'; state.page = 1; state.query = ''; state.searchOrigin = null;
       syncActiveTab(); await loadCurrentView();
       return;
     }
-    await window.JccHomeNavigation.restorePosition(snapshot);
-    window.JccHomeNavigation.save(state);
+    await restoreHomePosition(snapshot);
   } catch (_) {
     renderLoadError(true);
   }
@@ -146,33 +131,56 @@ elements.menuAuthLink.addEventListener('click', () => {
 });
 document.addEventListener('click', closeAccountMenuOnOutsideClick);
 document.addEventListener('keydown', closeAccountMenuOnEscape);
-elements.searchInput.addEventListener('input', (event) => {
-  clearTimeout(searchAnalyticsTimer);
-  if (!event.target.value.trim()) lastSearchSignature = '';
-  searchClear.sync(event.target.value);
+// The input holds the draft. Only a submitted query belongs in history, filters and analytics.
+let searchComposing = false;
+let lastSubmission = null;
+let loadingTimer;
+let visibleLineupScope = '';
+elements.searchToggle.addEventListener('click', () => setSearchExpanded(true));
+elements.searchBack.addEventListener('click', () => setSearchExpanded(false));
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.defaultPrevented || event.isComposing || event.repeat ||
+      event.ctrlKey || event.altKey || event.metaKey || elements.searchForm.hidden ||
+      document.body.dataset.homeLibrary !== 'lineups' || document.querySelector('dialog[open], [role="dialog"]:not([hidden]):not(.hidden)') ||
+      event.target.isContentEditable || event.target.closest('input, textarea, select, [role="textbox"]')) return;
+  event.preventDefault();
+  setSearchExpanded(true);
+  const rect = elements.listHeading.getBoundingClientRect();
+  if (rect.top < 0 || rect.bottom > innerHeight) elements.listHeading.scrollIntoView({ block: 'start', behavior: 'instant' });
 });
-let searchTimer, searchComposing = false;
-function scheduleHomeSearch() {
-  clearTimeout(searchTimer);
-  clearTimeout(searchAnalyticsTimer);
-  ++homeLoadGeneration;
-  abortHomeRequest('lineups');
-  if (searchComposing || state.view === 'live-comps') return;
-  searchTimer = setTimeout(() => {
-    if (searchComposing || state.view === 'live-comps') return;
-    cancelPaginationNavigation();
-    state.query = elements.searchInput.value.trim();
-    state.page = 1;
-    loadLineups();
-  }, 400);
-}
-elements.searchInput.addEventListener('compositionstart', () => { searchComposing = true; scheduleHomeSearch(); });
-elements.searchInput.addEventListener('compositionend', () => { searchComposing = false; scheduleHomeSearch(); });
-elements.searchInput.addEventListener('input', scheduleHomeSearch);
-elements.searchInput.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || event.isComposing || searchComposing || state.view === 'live-comps') return;
-  event.preventDefault(); clearTimeout(searchTimer);
-  cancelPaginationNavigation(); state.query = elements.searchInput.value.trim(); state.page = 1; loadLineups();
+document.addEventListener('click', event => {
+  if (elements.searchForm.inert || searchComposing || elements.searchInput.value.trim() || state.query ||
+      event.target.closest('#listHeading, #emptyState')) return;
+  setSearchExpanded(false, false);
+});
+elements.searchForm.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.isComposing || searchComposing) return;
+  event.preventDefault();
+  setSearchExpanded(false);
+});
+elements.searchInput.addEventListener('input', syncSearchClearButton);
+elements.searchClearButton.addEventListener('click', clearLineupSearch);
+elements.searchInput.addEventListener('compositionstart', () => { searchComposing = true; });
+elements.searchInput.addEventListener('compositionend', () => { searchComposing = false; });
+elements.searchForm.querySelector('[type="submit"]').addEventListener('mousedown', event => {
+  if (document.activeElement === elements.searchInput) event.preventDefault();
+});
+elements.searchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (searchComposing || elements.searchForm.inert || state.view === 'live-comps') return;
+  const query = elements.searchInput.value.trim();
+  elements.searchInput.value = query;
+  if (!query) return clearLineupSearch();
+  syncSearchClearButton();
+  if (lastSubmission?.key === submissionKey(query) && performance.now() < lastSubmission.until) return;
+  const previous = window.JccHomeNavigation.searchOrigin(state);
+  if (!state.query && previous?.page !== state.page) {
+    state.searchOrigin = window.JccHomeNavigation.capture(state);
+  }
+  cancelPaginationNavigation();
+  state.query = query;
+  state.page = 1;
+  loadLineups({ recordSearch: true });
 });
 elements.seasonFilterToggle?.addEventListener('click', toggleSeasonMenu);
 document.addEventListener('click', closeSeasonMenuOnOutsideClick);
@@ -252,10 +260,9 @@ async function boot() {
   await loadMe();
   const snapshot = window.JccHomeNavigation.read(state.user);
   if (snapshot) {
-    restoringHomeState = true;
-    lastSearchSignature = JSON.stringify([snapshot.query,snapshot.sort,snapshot.lineupSeason]);
     Object.assign(state, { sort: snapshot.sort, view: snapshot.view, query: snapshot.query, page: snapshot.page,
       selectedLineupSeasonId: snapshot.lineupSeason, selectedLiveCompSeasonId: snapshot.liveSeason });
+    state.searchOrigin = snapshot.query ? snapshot.searchOrigin || null : null;
     syncActiveTab();
   }
   window.JccHomeNavigation.consumeFlag();
@@ -266,11 +273,15 @@ async function boot() {
   if (document.body.dataset.homeLibrary === 'decks') deferredLineupLoad = true;
   else await loadCurrentView();
   if (snapshot && !deferredLineupLoad) {
-    await window.JccHomeNavigation.restorePosition(snapshot);
-    window.JccHomeNavigation.save(state);
+    await restoreHomePosition(snapshot);
   }
-  restoringHomeState = false;
   renderGuestbookTrigger();
+}
+
+async function restoreHomePosition(snapshot) {
+  const generation = homeLoadGeneration;
+  await window.JccHomeNavigation.restorePosition(snapshot);
+  if (generation === homeLoadGeneration) window.JccHomeNavigation.save(state);
 }
 
 function renderHomeImageModeToggle() {
@@ -582,6 +593,8 @@ async function logout() {
   await api('/api/logout', { method: 'POST' });
   invalidateHomeViewCache('lineups');
   state.user = null;
+  state.query = '';
+  state.searchOrigin = null;
   state.sort = 'live';
   state.view = 'live-comps';
   state.page = 1;
@@ -591,20 +604,56 @@ async function logout() {
   await loadCurrentView();
 }
 
+function finishListLoading() {
+  clearTimeout(loadingTimer);
+  elements.lineupList.removeAttribute('aria-busy');
+  elements.lineupList.classList.remove('is-refreshing');
+  elements.lineupList.inert = elements.pagination.inert = false;
+}
+
+function startListLoading(scope) {
+  const keepCards = visibleLineupScope === scope && elements.lineupList.querySelector('.home-lineup-card');
+  elements.currentDisplayCount.dataset.ready = 'false';
+  elements.lineupList.setAttribute('aria-busy', 'true');
+  elements.lineupList.inert = elements.pagination.inert = true;
+  loadingTimer = setTimeout(() => {
+    elements.currentDisplayCount.textContent = '正在加载阵容…';
+    if (keepCards) elements.lineupList.classList.add('is-refreshing');
+    else lineupLoader.showLoading();
+  }, 180);
+}
+
+function submissionKey(query) {
+  return JSON.stringify([state.user?.id, state.view, state.sort, state.selectedLineupSeasonId,
+    query.toLowerCase().replace(/\s+/g, ' ')]);
+}
+
 async function loadLineups(options = {}) {
   if (state.view === 'live-comps') return;
-  elements.currentDisplayCount.textContent = '正在加载阵容…';
+  lastSubmission = options.recordSearch ? { key: submissionKey(state.query), until: Infinity } : null;
+  window.JccHomeNavigation.cancelRestore();
+  finishListLoading();
+  elements.searchToggle.classList.toggle('has-query', Boolean(state.query));
+  elements.searchToggle.setAttribute('aria-label', state.query ? `搜索阵容，当前关键词 ${state.query}` : '搜索阵容');
   const generation = ++homeLoadGeneration;
-  clearTimeout(searchAnalyticsTimer);
-  try { await performLoadLineups(options,generation); } catch (error) {
-    if (!isAbortError(error) && generation === homeLoadGeneration) renderLoadError();
+  try {
+    await performLoadLineups(options, generation);
+    if (generation === homeLoadGeneration && lastSubmission) lastSubmission.until = performance.now() + 800;
+  } catch (error) {
+    if (!isAbortError(error) && generation === homeLoadGeneration) {
+      lastSubmission = null;
+      renderLoadError(false, options);
+    }
+  } finally {
+    if (generation === homeLoadGeneration) finishListLoading();
   }
 }
 
-async function performLoadLineups(options = {},generation) {
+async function performLoadLineups(options, generation) {
   elements.emptyState.classList.add('hidden');
   await loadLineupSeasons();
   if (generation !== homeLoadGeneration) return;
+  const scope = JSON.stringify([state.user?.id, state.view, state.sort, state.selectedLineupSeasonId]);
   const params = new URLSearchParams({
     sort: state.sort,
     view: state.view,
@@ -624,12 +673,16 @@ async function performLoadLineups(options = {},generation) {
   ]);
   const cachedResponse = readHomeCache('lineups', requestKey);
   const shouldShowLoading = !cachedResponse && !options.preserveContent;
-  if (shouldShowLoading) lineupLoader.showLoading();
+  if (shouldShowLoading) startListLoading(scope);
   abortHomeRequest('lineups');
   const controller = new AbortController();
   state.requestControllers.lineups = controller;
   try {
-    const response = cachedResponse || await fetchCachedJson('lineups', requestKey, `/api/lineups?${params}`, controller.signal);
+    // Query results and receipts depend on the server's current alias library.
+    const url = `/api/lineups?${params}`;
+    const response = state.query
+      ? await api(url, { signal: controller.signal })
+      : cachedResponse || await fetchCachedJson('lineups', requestKey, url, controller.signal);
     if (state.requestControllers.lineups !== controller || generation !== homeLoadGeneration) return;
     if (!Array.isArray(response.items) || !Number.isInteger(response.total)) throw new Error('阵容数据格式无效');
     state.lineups = response.items || [];
@@ -637,11 +690,17 @@ async function performLoadLineups(options = {},generation) {
     state.page = response.page ?? 1;
     state.pageSize = response.page_size ?? state.pageSize;
     state.totalPages = response.total_pages ?? 1;
-    renderLineups({ animate: shouldShowLoading });
+    const animate = Boolean(elements.lineupList.querySelector('.t-skel:not(.is-revealed)'));
+    finishListLoading();
+    visibleLineupScope = scope;
+    renderLineups({ animate });
     renderPagination();
     completePaginationNavigation();
     window.JccHomeNavigation.save(state);
-    queueSearchAnalytics(response);
+    if (options.recordSearch && response.search_receipt) recordSearch(response.search_receipt);
+    if (options.recordSearch && state.total && elements.searchInput.value.trim() === state.query &&
+        matchMedia('(pointer: coarse)').matches) elements.searchInput.blur();
+    if (options.restore) await restoreHomePosition(options.restore);
   } catch (error) {
     if (isAbortError(error)) return;
     if (state.requestControllers.lineups !== controller || generation !== homeLoadGeneration) return;
@@ -653,31 +712,66 @@ async function performLoadLineups(options = {},generation) {
   }
 }
 
+function setSearchExpanded(expanded, focus = true) {
+  if (expanded) {
+    window.JccHomeNavigation.cancelRestore();
+    closeSeasonMenu();
+    if (!state.query) state.searchOrigin = window.JccHomeNavigation.capture(state);
+  } else if (!state.query) {
+    state.searchOrigin = null;
+  }
+  elements.listHeading.classList.toggle('is-searching', expanded);
+  elements.searchToggle.setAttribute('aria-expanded', String(expanded));
+  elements.searchForm.inert = !expanded;
+  if (state.query && elements.currentDisplayCount.dataset.ready === 'true') renderCurrentDisplayCount();
+  if (focus) {
+    const target = expanded ? elements.searchInput : elements.searchToggle;
+    target.focus({ preventScroll: true });
+  }
+}
+
 function syncSearchInputState(isLiveComps) {
   elements.liveCompsUpdatedAt.classList.toggle('hidden', !isLiveComps);
   elements.listHeading.classList.toggle('has-live-update', isLiveComps);
-  elements.searchClear.hidden = isLiveComps;
-  elements.searchInput.value = isLiveComps ? '' : state.query;
-  searchClear.setDisabled(isLiveComps);
-  searchClear.sync(elements.searchInput.value);
+  if (isLiveComps || elements.searchForm.hidden) {
+    setSearchExpanded(false, false);
+    elements.searchInput.value = isLiveComps ? '' : state.query;
+    searchComposing = false;
+  }
+  elements.searchForm.hidden = isLiveComps;
+  elements.searchToggle.hidden = isLiveComps;
+  elements.searchInput.disabled = isLiveComps;
+  syncSearchClearButton();
+}
+
+function syncSearchClearButton() {
+  elements.searchClearButton.disabled = elements.searchInput.disabled || !(elements.searchInput.value || state.query);
 }
 
 function clearLineupSearch() {
-  clearTimeout(searchTimer);
-  lastSearchSignature = '';
+  elements.searchInput.value = '';
+  elements.searchClearButton.disabled = true;
+  const restore = window.JccHomeNavigation.searchOrigin(state);
+  const returningToCards = restore && restore.y > scrollY + elements.listHeading.offsetHeight;
+  if (returningToCards) setSearchExpanded(false, false);
+  else (elements.searchForm.inert ? elements.searchToggle : elements.searchInput).focus({ preventScroll: true });
+  if (!state.query) return;
   cancelPaginationNavigation();
   state.query = '';
-  state.page = 1;
-  loadLineups();
+  state.searchOrigin = null;
+  state.page = restore?.page || 1;
+  loadLineups({ restore });
 }
 
 async function loadCurrentView() {
-  clearTimeout(searchTimer);
-  clearTimeout(searchAnalyticsTimer);
   const isLiveComps = state.view === 'live-comps';
   abortHomeRequest(isLiveComps ? 'lineups' : 'liveComps');
   syncSearchInputState(isLiveComps);
   if (isLiveComps) {
+    window.JccHomeNavigation.cancelRestore();
+    lastSubmission = null;
+    visibleLineupScope = '';
+    finishListLoading();
     await loadLiveComps();
     return;
   }
@@ -802,7 +896,16 @@ function createLineupCard(lineup) {
   const title = document.createElement('h3');
   title.className = 'lineup-title';
   title.id = `home-lineup-title-${lineup.id}`;
-  title.textContent = lineup.name;
+  const characters = Array.from(lineup.name);
+  let cursor = 0;
+  for (const [start, end] of lineup.name_matches || []) {
+    title.append(characters.slice(cursor, start).join(''));
+    const mark = document.createElement('mark');
+    mark.textContent = characters.slice(start, end).join('');
+    title.append(mark);
+    cursor = end;
+  }
+  title.append(characters.slice(cursor).join(''));
   card.setAttribute('aria-labelledby', title.id);
   const rank = document.createElement('span');
   rank.className = 'home-card-rank';
@@ -910,6 +1013,31 @@ function lineupAction(label, icon, handler, extraClass = '', disabled = false) {
   return element;
 }
 
+async function findOtherSeasons(control) {
+  const generation = homeLoadGeneration;
+  control.disabled = true;
+  const params = new URLSearchParams({ q: state.query, season: state.selectedLineupSeasonId });
+  try {
+    const result = await api(`/api/lineups/search-seasons?${params}`);
+    if (generation !== homeLoadGeneration || !control.isConnected) return;
+    const matches = state.lineupSeasons.filter(season => result.seasons.includes(season.id));
+    if (!matches.length) {
+      elements.emptyState.querySelector('h3').textContent = '其他赛季也没有找到匹配的阵容';
+      control.remove();
+      return;
+    }
+    control.replaceWith(...matches.map(season => button(`切换到 ${season.name || season.id}`, () => {
+      state.selectedLineupSeasonId = season.id;
+      state.page = 1;
+      renderLineupSeasonFilter();
+      loadCurrentView();
+    })));
+  } catch (_) {
+    control.disabled = false;
+    control.textContent = '重试其他赛季';
+  }
+}
+
 function renderEmptyState() {
   const title = elements.emptyState.querySelector('h3');
   const description = elements.emptyState.querySelector('p');
@@ -917,13 +1045,26 @@ function renderEmptyState() {
   if (state.total > 0 || !title || !description) return;
   const actions = document.createElement('div');
   actions.className = 'card-actions empty-actions';
-  const latest = () => { setActiveTab('latest', 'all'); state.query = ''; loadCurrentView(); };
-  const seasonName = elements.seasonFilterText?.textContent || '当前赛季';
+  const latest = () => {
+    setActiveTab('latest', 'all');
+    elements.searchInput.value = state.query = '';
+    state.searchOrigin = null;
+    loadCurrentView();
+  };
   if (state.view !== 'live-comps' && state.query) {
     title.textContent = '没有找到匹配的阵容';
-    description.textContent = `${seasonName} · “${state.query}”`;
-    actions.append(button('清除搜索', () => { searchClear.clear?.(); elements.searchInput.value = ''; searchClear.sync(''); clearLineupSearch(); }));
-    if (state.view !== 'all' || state.sort !== 'latest') actions.append(button('查看最新阵容', latest));
+    description.textContent = '';
+    if (state.view !== 'all' || state.sort === 'ss') {
+      actions.append(button('在全部阵容中搜索', () => {
+        setActiveTab('latest', 'all');
+        elements.searchInput.value = state.query;
+        loadCurrentView();
+      }));
+    } else if (state.lineupSeasons.length > 1) {
+      const other = button('查找其他赛季', () => findOtherSeasons(other));
+      actions.append(other);
+    }
+    actions.append(button('清除搜索', clearLineupSearch));
     elements.emptyState.append(actions);
     return;
   }
@@ -955,11 +1096,11 @@ function renderEmptyState() {
   elements.emptyState.append(actions);
 }
 
-function renderLoadError(retryBoot = false) {
+function renderLoadError(retryBoot = false, retryOptions = null) {
+  elements.currentDisplayCount.dataset.ready = 'false';
   elements.currentDisplayCount.textContent = '加载失败';
   elements.liveCompsUpdatedAt.textContent = '更新时间暂不可用';
   if (!(state.view === 'live-comps' ? state.liveCompSeasons : state.lineupSeasons).length) elements.seasonFilterText.textContent = '赛季加载失败';
-  clearTimeout(searchAnalyticsTimer);
   lineupLoader.reset();
   elements.lineupList.replaceChildren();
   elements.pagination.replaceChildren();
@@ -970,23 +1111,19 @@ function renderLoadError(retryBoot = false) {
   const actions = document.createElement('div'); actions.className='card-actions empty-actions';
   actions.append(button('重新加载', () => {
     invalidateHomeViewCache();
-    if (retryBoot) boot().catch(() => renderLoadError(true)); else loadCurrentView();
+    if (retryBoot) boot().catch(() => renderLoadError(true));
+    else if (retryOptions) loadLineups(retryOptions);
+    else loadCurrentView();
   }));
   elements.emptyState.append(actions);
 }
 
-function queueSearchAnalytics(response) {
-  clearTimeout(searchAnalyticsTimer);
-  if (restoringHomeState || state.view !== 'all' || !state.query || !response.search_receipt) return;
-  const signature = JSON.stringify([state.query,state.sort,state.selectedLineupSeasonId]);
-  if (signature === lastSearchSignature) return;
-  searchAnalyticsTimer = setTimeout(() => {
-    if (state.view !== 'all' || elements.searchInput.value.trim() !== state.query || signature !== JSON.stringify([state.query,state.sort,state.selectedLineupSeasonId])) return;
-    lastSearchSignature = signature;
-    const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
-    const event_id = [...bytes].map(value => value.toString(16).padStart(2,'0')).join('');
-    api('/api/search-events', {method:'POST',body:JSON.stringify({event_id,receipt:response.search_receipt})}).catch(() => {});
-  }, 700);
+function recordSearch(receipt) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const event_id = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  api('/api/search-events', {
+    method: 'POST', keepalive: true, body: JSON.stringify({ event_id, receipt }),
+  }).catch(() => {});
 }
 
 function renderPagination() {
@@ -1139,6 +1276,15 @@ function renderLiveComps() {
 
 function renderCurrentDisplayCount() {
   if (!elements.currentDisplayCount) return;
+  const count = elements.currentDisplayCount;
+  count.dataset.ready = 'true';
+  if (state.view !== 'live-comps' && state.query && elements.searchForm.inert) {
+    const keyword = document.createElement('bdi');
+    keyword.textContent = state.query;
+    keyword.title = state.query;
+    count.replaceChildren(keyword, ` · ${state.total} 套`);
+    return;
+  }
   const unit = state.view === 'live-comps' ? '套实时阵容' : '套阵容';
   elements.currentDisplayCount.textContent = `${state.total} ${unit}`;
 }
@@ -1327,7 +1473,8 @@ function openEditor(lineupId) {
 
 function openLineupDetail(lineupId) {
   window.JccHomeNavigation.save(state, `/lineup/${lineupId}`);
-  window.location.href = `/lineup/${lineupId}`;
+  // The card action is a button, so the shared link handler cannot add the return target.
+  window.location.href = `/lineup/${lineupId}?return_to=${encodeURIComponent('/?restore_list=1')}`;
 }
 
 function feedbackLineupAvatar(lineup, control, kind) {
@@ -1638,14 +1785,6 @@ function setTheme(theme) {
   try { localStorage.setItem('theme', theme); } catch (_) { /* Theme still works without storage. */ }
   window.jccApplyThemeToggleState?.(theme, elements.themeToggle, elements.themeIcon, elements.themeText);
   if (!window.jccApplyThemeToggleState && elements.themeText) elements.themeText.textContent = theme === 'dark' ? '白天模式' : '夜间模式';
-}
-
-function debounce(callback, delay) {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => callback(...args), delay);
-  };
 }
 
 (function initSiteNotice() {

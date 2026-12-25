@@ -37,6 +37,12 @@
   text-wrap: pretty;
 }
 
+.home-lineup-card .lineup-title mark {
+  background: transparent;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
 .home-lineup-card .home-card-rank {
   flex: none;
   min-width: 36px;

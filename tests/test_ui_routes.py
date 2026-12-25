@@ -447,43 +447,44 @@ def test_app_js_loads_home_stats_and_updates_current_display_count():
     assert 'elements.lineupCount.textContent = state.total' not in js
 
 
-def test_homepage_search_has_dissolve_clear_layers(client):
+def test_homepage_search_has_explicit_submit_and_accessible_controls(client):
     html = client.get('/').get_data(as_text=True)
+    form = html.split('id="lineupSearch"', 1)[1].split('</form>', 1)[0]
 
-    assert '<div class="search-field t-clear"' in html
-    assert '<label class="sr-only" for="searchInput">搜索阵容名称</label>' in html
-    assert 'id="searchInput"' in html
-    assert 'class="t-clear-mirror"' in html
-    assert 'class="t-clear-placeholder"' in html
-    assert 'class="t-clear-glow"' in html
-    assert 'id="searchClearButton"' in html
-    assert 'aria-label="清除搜索"' in html
-    assert 'src="/static/home-transitions.js?v=' in html
+    assert 'id="searchToggle" type="button" aria-label="搜索阵容"' in html
+    assert 'aria-expanded="false" aria-controls="lineupSearch"' in html
+    assert 'role="search"' in form and 'inert hidden' in form
+    assert 'id="searchBack" type="button" aria-label="收起搜索"' in form
+    assert 'aria-label="搜索阵容名称"' in form
+    assert 'id="searchInput" type="search"' in form
+    assert 'enterkeyhint="search"' in form
+    assert 'aria-controls="lineupList"' in form
+    assert 'id="searchClearButton" type="button" aria-label="清除搜索"' in form
+    assert 'type="submit">搜索</button>' in form
     assert html.index('src="/static/home-transitions.js?v=') < html.index('src="/static/app.js?v=')
 
 
-def test_home_transition_module_supports_search_clear_animation():
-    with open('static/home-transitions.js', 'r', encoding='utf-8') as file:
+def test_only_search_submission_requests_analytics():
+    with open('static/app.js', 'r', encoding='utf-8') as file:
         js = file.read()
 
-    assert 'function createSearchClear(' in js
-    assert 'requestAnimationFrame' in js
-    assert 'radial-gradient(' in js
-    assert "classList.toggle('has-value'" in js
-    assert "classList.add('is-clearing')" in js
-    assert 'prefers-reduced-motion: reduce' in js
-    assert 'cancelAnimationFrame' in js
+    assert "elements.searchInput.addEventListener('input', syncSearchClearButton)" in js
+    submit = js.split("elements.searchForm.addEventListener('submit',", 1)[1].split('\n});', 1)[0]
+    assert 'searchComposing' in submit
+    assert submit.index('state.page = 1') < submit.index('loadLineups({ recordSearch: true })')
+    assert 'if (options.recordSearch && response.search_receipt)' in js
 
 
 def test_app_js_clears_search_state_before_reloading_lineups():
     with open('static/app.js', 'r', encoding='utf-8') as file:
         js = file.read()
 
-    assert 'JccHomeTransitions.createSearchClear' in js
+    assert "elements.searchClearButton.addEventListener('click', clearLineupSearch)" in js
     assert 'function clearLineupSearch()' in js
     function_body = js.split('function clearLineupSearch()', 1)[1].split('\n}', 1)[0]
-    assert function_body.index("state.query = ''") < function_body.index('loadLineups()')
-    assert function_body.index('state.page = 1') < function_body.index('loadLineups()')
+    assert function_body.index('JccHomeNavigation.searchOrigin(state)') < function_body.index("state.query = ''")
+    assert function_body.index("state.query = ''") < function_body.index('loadLineups({ restore })')
+    assert function_body.index('state.page = restore?.page || 1') < function_body.index('loadLineups({ restore })')
 
 
 def test_home_transition_module_builds_lineup_skeletons_and_reveals():
@@ -575,11 +576,10 @@ def test_homepage_clear_and_skeleton_transition_styles_are_present():
         css = file.read()
 
     for selector in (
-        '.t-clear {',
-        '.t-clear-mirror,',
-        '.t-clear-glow {',
-        '.t-clear:focus-within {',
-        '.t-clear-btn {',
+        '.lineup-search:focus-within {',
+        '.lineup-search button:focus-visible {',
+        '.lineup-search-clear:disabled {',
+        '.lineup-search-submit {',
         '.t-skel {',
         '.t-skel-skeleton,',
         '.t-skel.is-revealed .t-skel-content',
@@ -587,7 +587,6 @@ def test_homepage_clear_and_skeleton_transition_styles_are_present():
         '@keyframes t-skel-pulse',
     ):
         assert selector in css
-    assert ':root[data-theme="dark"] .t-clear-glow' in css
     assert '@media (prefers-reduced-motion: reduce)' in css
 
 
@@ -1101,7 +1100,7 @@ def test_app_js_contains_live_comps_mode_and_copy_only_actions():
     assert '/api/live-comps/${encodeURIComponent(item.id)}/copy' in js
     assert '/api/live-comps/summary' in js
     assert '/api/live-comps?page=' in js
-    assert 'elements.searchClear.hidden = isLiveComps' in js
+    assert 'elements.searchForm.hidden = isLiveComps' in js
     assert '实时阵容排行暂不支持搜索' not in js
     assert 'renderLiveComps' in js
     assert "sort: 'live'" in js

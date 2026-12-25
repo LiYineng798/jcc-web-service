@@ -28,5 +28,14 @@
   const fallback=safe(record?.fallback)||requested||'/';back.href=fallback;
   const label=fallback.includes('notifications')?'返回通知':fallback.startsWith('/me')?'返回个人中心':fallback.startsWith('/author/')?'返回作者主页':fallback.startsWith('/admin')?'返回管理后台':'返回阵容库';
   back.querySelector('span').textContent=label;
-  back.addEventListener('click',event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(record&&history.length>1){event.preventDefault();history.back();}});
+  // The history entry still holds the submitted search when sessionStorage is blocked.
+  const referrer = document.referrer ? new URL(document.referrer) : null;
+  const fromHome = requested === '/?restore_list=1' && referrer?.origin === location.origin && referrer.pathname === '/';
+  back.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if ((record || fromHome) && history.length > 1) {
+      event.preventDefault();
+      history.back();
+    }
+  });
 })();

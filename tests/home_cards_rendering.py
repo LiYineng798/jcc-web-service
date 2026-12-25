@@ -146,7 +146,7 @@ def run():
         page.locator('#authPromptRoot').get_by_role('button', name='关闭', exact=True).click()
         first.get_by_role('button', name='查看', exact=True).click()
         page.wait_for_url('**/lineup/*')
-        page.locator('[data-home-return]').click()
+        page.locator('#lineupDetailBack').click()
         expect(page.locator('.home-lineup-card').first).to_be_visible()
         expect(page.locator('.home-lineup-card [data-slot="icon"]').first).to_be_visible()
         assert not errors, errors

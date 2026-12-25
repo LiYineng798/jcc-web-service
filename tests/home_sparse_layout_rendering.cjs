@@ -51,6 +51,7 @@ async function checkScrollExtent(page) {
           });
           await page.locator('[data-sort="ss"]').click();
           await held;
+          await page.locator('.t-skel-skeleton .t-skel-card').first().waitFor();
           assert.equal(await page.locator('.t-skel-skeleton .t-skel-card').count(),3);
           release();
           await waitForResults(page,1);
@@ -66,7 +67,9 @@ async function checkScrollExtent(page) {
           await waitForResults(page,1);
           await checkScrollExtent(page);
 
+          await page.locator('#searchToggle').click();
           await page.locator('#searchInput').fill('不存在的阵容测试');
+          await page.locator('#searchInput').press('Enter');
           await waitForResults(page,0);
           await checkScrollExtent(page);
           assert.deepEqual(errors,[]);

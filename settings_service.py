@@ -2,9 +2,12 @@ from audit import write_audit
 from db import db_kind, now_text
 from db_adapter import upsert_setting_sql
 
+LINEUP_ALIASES_KEY = 'lineup_search_aliases_v1'
+
 
 def get_settings(db):
-    rows = db.execute('SELECT setting_key, setting_value FROM app_settings').fetchall()
+    rows = db.execute('SELECT setting_key, setting_value FROM app_settings WHERE setting_key != ?',
+                      (LINEUP_ALIASES_KEY,)).fetchall()
     return {row['setting_key']: row['setting_value'] for row in rows}
 
 
@@ -18,6 +21,8 @@ def get_setting(db, key, default='true'):
 def save_settings(db, actor_user_id, data):
     if not isinstance(data, dict) or not data:
         return None, '没有可保存的设置', 400
+    if LINEUP_ALIASES_KEY in data:
+        return None, '请在别名库管理搜索别名', 400
 
     now = now_text()
     for key, value in data.items():

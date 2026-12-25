@@ -18,7 +18,12 @@ from lineup_interaction_service import (
     report_lineup_record,
     unfavorite_lineup_record,
 )
-from lineup_read_service import build_home_stats_payload, build_lineup_detail_payload, build_lineups_list_payload
+from lineup_read_service import (
+    build_home_stats_payload,
+    build_lineup_detail_payload,
+    build_lineups_list_payload,
+    matching_other_seasons,
+)
 from lineup_write_service import create_lineup_record, delete_lineup_record, hide_lineup_record, update_lineup_record
 from lineups_utils import lineup_season_manifest, parse_positive_int
 from route_response import respond_service_result
@@ -70,6 +75,14 @@ def get_lineup(lineup_id):
     if payload and 'moderation' in payload:
         response.headers['Cache-Control'] = 'private, no-store'
     return response, status_code
+
+
+@lineups_bp.get('/api/lineups/search-seasons')
+def search_seasons():
+    ids = matching_other_seasons(current_user(), request.args.get('q', '').strip(), request.args.get('season'))
+    response = jsonify(seasons=ids)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @lineups_bp.get('/api/authors/<username>')

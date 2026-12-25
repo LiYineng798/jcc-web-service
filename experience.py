@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from auth import admin_required, current_user
 from experience_service import experience_summary, record_search_result
+from search_review_service import compare_search_periods, review_search_results, search_review
 
 experience_bp = Blueprint('experience', __name__)
 
@@ -25,6 +26,27 @@ def experience():
         return error
     try:
         payload = experience_summary(request.args.get('start'), request.args.get('end'), request.args.get('refresh')=='1')
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    response = jsonify(payload)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@experience_bp.get('/api/admin/experience/search-review')
+@experience_bp.post('/api/admin/experience/search-review/<any(check,compare):action>')
+def admin_search_review(action=None):
+    _, error = admin_required()
+    if error:
+        return error
+    try:
+        if action == 'compare':
+            payload = compare_search_periods(request.get_json(silent=True))
+        elif action == 'check':
+            # Keep the keyword out of request URLs and access logs.
+            payload = review_search_results(request.get_json(silent=True))
+        else:
+            payload = search_review(request.args)
     except ValueError as error:
         return jsonify(error=str(error)), 400
     response = jsonify(payload)
