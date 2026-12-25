@@ -13,7 +13,7 @@ const sandbox = { URLSearchParams, TextEncoder, TextDecoder, Uint8Array, DataVie
   window: {parent: {postMessage: message => { sandbox.formation = message; }}},
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('static/unit-star-icons.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('static/lineup-visuals.js', 'utf8'), sandbox);
 vm.runInContext(source + `
 renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; hidePopover = () => {};
 showToast = message => { globalThis.message = message; };
@@ -35,6 +35,17 @@ s.championById = new Map([...s.champions,...s.boardUnits].map(h => [h.id,h]));
 s.traitModes = a.hydrateTraitModes(null);
 const slot = (id, stars=1, items=[]) => ({championId:id,stars,items});
 const count = name => a.getTraitCounts().get(names.get(name).id);
+for (const cost of [1, 2, 3, 4, 5]) {
+  const unit = s.champions.find(hero => hero.cost === cost);
+  assert.ok(a.boardSlotHtml(slot(unit.id), 0).includes(`/ui/hex-frame-${cost}.png`));
+}
+for (const cost of [1, 2, 3, 4, 5, 7]) assert.equal(sandbox.costColor(cost), 'var(--cost-' + cost + ')');
+assert.equal(sandbox.costColor(6), 'var(--cost-5)');
+assert.equal(sandbox.costColor('7'), 'var(--cost-7)');
+for (const cost of [6, 7, '7']) assert.match(sandbox.unitCostFrame(cost), /lineup-cost-frame-drawn/);
+for (const cost of [undefined, 0, 1.5, 8]) assert.equal(sandbox.unitCostFrame(cost), '');
+assert.match(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame-drawn/);
+assert.doesNotMatch(a.boardSlotHtml(slot(s.boardUnits[0].id), 0), /lineup-cost-frame/);
 const sona = s.champions.filter(h => h.baseChampionId === '919037');
 assert.equal(sona.length,5);
 assert.equal(new Set(sona.map(h => h.choiceTraitId)).size,5);
@@ -192,7 +203,13 @@ assert.equal(a.hydrateBoard([slot('919103',99)])[0].stars,4);
 assert.equal(a.hydrateBoard([{championId:'919103',items:[],star:3}])[0].stars,3); // Stored deck payload
 assert.equal(a.unitStars({stars:Infinity}),1);
 assert.match(a.unitStarsHtml(s.board[0],0),/4星/);
-assert.equal((a.unitStarsHtml(s.board[0],0).match(/<path /g)||[]).length,4);
+for (const [stars, file, count] of [[1,'hex-stars-1.png',1], [2,'stars-silver-2.png',1], [3,'stars-gold-3.png',1], [4,'hero-star-4.png',4]]) {
+  const html = a.unitStarsHtml(slot('919103', stars), 0);
+  assert.deepEqual([...html.matchAll(/<img src="[^"]+\/([^"/]+)"/g)].map(m => m[1]), Array(count).fill(file));
+}
+for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'trait-plate-prismatic.png'], ['unique','unique.svg']]) {
+  assert.equal(sandbox.lineupTraitFrame(tier), '/static/tools/lineup-simulator/ui/' + file);
+}
 s.board=[slot('rakan-clone')];a.cycleUnitStars(0);assert.equal(s.board[0].stars,1);
 s.board=[slot('919103',4)];a.removeUnit(0);assert.equal(s.board[0],null);a.applyHistory(s.historyIndex-1);assert.equal(s.board[0].stars,4);
 // Other seasons preserve stars through JSON, retaining JCC2 for one-star boards.
@@ -250,7 +267,7 @@ for (const expected of [2,6,18,54]) {
 a.toggleCarry(0);
 assert.match(a.boardSlotHtml(s.board[1],1), /--unit-color:var\(--cost-7\)/);
 assert.match(a.boardSlotHtml(s.board[0],0), /aria-label="[^"]+ 主C"/);
-assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark"/);
+assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark" src="[^"]+\/hex-carry\.png"/);
 assert.doesNotMatch(a.boardSlotHtml(s.board[2],2), /class="carry-mark"/);
 assert.equal(a.defaultPosterChampionId(),'919117');
 a.moveUnit(0,8);

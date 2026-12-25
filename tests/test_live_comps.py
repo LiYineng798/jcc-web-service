@@ -315,7 +315,26 @@ def test_live_comp_details_are_opt_in_and_hidden_code_is_not_public(client):
     assert details.get_json()['units'][0]['position'] == 21
     assert details.get_json()['units'][0]['source_item_ids'] == ['1', '2']
     assert 'tftCode' not in details.get_json()
-    assert client.get(f"/live-comps/s17-star-god/{item['id']}").status_code == 200
+    page = client.get(f"/live-comps/s17-star-god/{item['id']}")
+    assert page.status_code == 200
+    assert '/static/live-comp-badges/badge-s.png' in page.get_data(as_text=True)
+
+
+def test_live_comp_tier_badges_including_custom_d(client):
+    payload = sample_live_comps_payload()
+    for tier, rows in payload['tiers'].items():
+        rows[0]['formationDetails'] = {
+            'version': 1, 'season_id': 's18', 'units': [{'champion_id': '1500', 'position': 0}],
+        }
+    write_live_comps_seed(client, payload)
+    for tier in 'SABCD':
+        entry = payload['tiers'][tier][0]
+        page = client.get(f"/live-comps/s17-star-god/{entry['id']}")
+        filename = f"badge-{tier.lower()}.{'svg' if tier == 'D' else 'png'}"
+        path = f'/static/live-comp-badges/{filename}'
+        assert path in page.get_data(as_text=True)
+        assert f'alt="{tier}级"' in page.get_data(as_text=True)
+        assert client.get(path).mimetype == ('image/svg+xml' if tier == 'D' else 'image/png')
 
 
 def test_live_comp_detail_uses_simulator_cost_colors_and_stable_mobile_portraits():
@@ -325,8 +344,7 @@ def test_live_comp_detail_uses_simulator_cost_colors_and_stable_mobile_portraits
     assert 'position: absolute;' in css
     assert 'object-position: 50% 50%;' in css
     assert 'container-type: inline-size;' in css
-    assert "1: 'rgb(175, 175, 175)'" in javascript
-    assert "2: 'rgb(28, 195, 152)'" in javascript
+    assert "setProperty('--unit-cost-color', costColor(champion ? champion.cost : 1))" in javascript
     assert 'trait-panel' in css
     assert 'traitContributors' in javascript
     trait_icon_rule = css.split('.trait-badge-icon {', 1)[1].split('}', 1)[0]

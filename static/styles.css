@@ -1385,8 +1385,6 @@ textarea:focus {
 
 .live-comp-card {
   --tier-color: var(--line);
-  --tier-soft: rgba(53, 47, 39, 0.06);
-  --tier-contrast: #fffaf5;
   display: grid;
   gap: 14px;
   padding: 16px;
@@ -1404,7 +1402,7 @@ textarea:focus {
   padding: 4px;
   border: 2px solid var(--tier-color);
   border-radius: 24px;
-  background: var(--tier-soft);
+  background: color-mix(in srgb, var(--tier-color) 14%, transparent);
 }
 
 .live-comp-avatar {
@@ -1417,20 +1415,23 @@ textarea:focus {
 
 .live-comp-avatar-badge {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
-  display: inline-flex;
+  right: -5px;
+  bottom: -5px;
+  width: 26px;
+  height: 30px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 8px;
-  border: 2px solid var(--surface-solid);
-  border-radius: 999px;
-  background: var(--tier-color);
-  color: var(--tier-contrast);
-  font-size: 0.78rem;
+  color: var(--tier-color);
   font-weight: 800;
+  filter: drop-shadow(0 2px 2px #14162955);
+}
+
+.live-comp-avatar-badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .live-comp-body {
@@ -1516,20 +1517,17 @@ textarea:focus {
   min-width: 0;
 }
 
+/* Text-only cards keep the grade readable without downloading artwork. */
 .live-comp-tier-badge {
   grid-area: tier;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background: var(--tier-color);
-  color: var(--tier-contrast);
-  font-size: 0.82rem;
-  font-weight: 800;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 37px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(145deg, transparent 54%, #ffffff61 60% 72%, transparent 76%), var(--tier-color);
+  color: #1f2024;
+  font: 800 1.24rem/1 Georgia, serif;
 }
 
 .live-comp-text-header .live-comp-name {
@@ -1552,35 +1550,11 @@ textarea:focus {
   gap: 8px;
 }
 
-.tier-s {
-  --tier-color: #d9a441;
-  --tier-soft: rgba(217, 164, 65, 0.14);
-  --tier-contrast: #3a2800;
-}
-
-.tier-a {
-  --tier-color: #8d6bff;
-  --tier-soft: rgba(141, 107, 255, 0.14);
-  --tier-contrast: #fffaf5;
-}
-
-.tier-b {
-  --tier-color: #4d87ff;
-  --tier-soft: rgba(77, 135, 255, 0.14);
-  --tier-contrast: #fffaf5;
-}
-
-.tier-c {
-  --tier-color: #39b774;
-  --tier-soft: rgba(57, 183, 116, 0.14);
-  --tier-contrast: #fffaf5;
-}
-
-.tier-d {
-  --tier-color: #7d8ba4;
-  --tier-soft: rgba(125, 139, 164, 0.14);
-  --tier-contrast: #fffaf5;
-}
+.tier-s { --tier-color: #ffbf19; }
+.tier-a { --tier-color: #86c8ff; }
+.tier-b { --tier-color: #f6a867; }
+.tier-c { --tier-color: #b7b7b7; }
+.tier-d { --tier-color: #899bb8; }
 
 .lineup-card {
   padding: 18px;

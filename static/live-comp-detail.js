@@ -33,16 +33,6 @@
   const units = new Map((details.units || []).map((unit) => [Number(unit.position), unit]));
   const asset = (path) => path ? `${assetRoot}/${path}?v=${stamp}` : '';
 
-  const COST_COLORS = {
-    1: 'rgb(175, 175, 175)',
-    2: 'rgb(28, 195, 152)',
-    3: 'rgb(7, 165, 241)',
-    4: 'rgb(213, 105, 230)',
-    5: 'rgb(255, 183, 1)',
-    6: 'rgb(255, 183, 1)',
-    7: 'rgb(255, 183, 1)',
-  };
-
   // Calculate trait counts
   const traitContributors = new Map();
   const addContributor = (traitId, championId) => {
@@ -104,10 +94,9 @@
 
   if (traitPanel && activatedTraits.length > 0) {
     traitPanel.parentElement.hidden = false;
-    const UI_ROOT = '/static/tools/lineup-simulator/ui';
     traitPanel.innerHTML = activatedTraits.map(({ trait, count, styleIndex }) => {
       const breakpointText = [...new Set((trait.breakpoints || []).map(bp => Number(bp.min_units)))].sort((a, b) => a - b).join(' / ');
-      const background = styleIndex === 'unique' ? `${UI_ROOT}/unique.svg` : `${UI_ROOT}/${styleIndex}.svg`;
+      const background = lineupTraitFrame(styleIndex);
       const iconPath = trait.image?.optimized_local_path || trait.image?.local_path;
       return `<div class="trait-row" style="--trait-color:${TRAIT_STYLE_COLORS[styleIndex]}">
         <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${iconPath ? `<img class="trait-badge-icon" src="${asset(iconPath)}" alt="" />` : ''}</span>
@@ -117,6 +106,7 @@
     }).join('');
   }
 
+  board.addEventListener('error', restoreCostBorder, true);
   const unitDetail = document.querySelector('#unitDetail');
   let selectedUnit;
   for (let index = 0; index < 28; index += 1) {
@@ -135,7 +125,7 @@
       const wrap = document.createElement('button');
       wrap.type = 'button';
       wrap.className = 'formation-unit';
-      wrap.style.setProperty('--unit-cost-color', champion ? COST_COLORS[champion.cost] || COST_COLORS[5] : COST_COLORS[1]);
+      wrap.style.setProperty('--unit-cost-color', costColor(champion ? champion.cost : 1));
       const portrait = document.createElement('span');
       portrait.className = 'formation-portrait';
       const portraitImage = document.createElement('img');
@@ -144,19 +134,20 @@
       const portraitCrop = document.createElement('span');
       portraitCrop.className = 'formation-portrait-crop';
       portraitCrop.append(portraitImage);
+      portrait.insertAdjacentHTML('beforeend', unitCostFrame(champion?.cost));
       portrait.append(portraitCrop);
       const name = document.createElement('span');
       name.className = 'formation-name';
       name.style.setProperty('--name-columns', Math.max(1, Math.ceil(Array.from(unitName).length / 2)));
       name.textContent = unitName;
       wrap.append(portrait, name);
-      const stars = Math.min(4, Math.max(1, Number(unit.star) || 1));
+      const stars = Math.min(4, Math.max(1, Math.floor(Number(unit.star)) || 1));
       const star = document.createElement('span');
       star.className = 'formation-star';
       star.setAttribute('role', 'img');
       star.setAttribute('aria-label', `${stars}星`);
-      star.innerHTML = unitStarIcons(stars, index);
-      wrap.append(star);
+      star.innerHTML = unitStarIcons(stars);
+      portrait.append(star);
       const equipment = document.createElement('span');
       equipment.className = 'formation-items';
       const equipmentIds = unit.items?.length ? unit.items : (unit.source_item_ids || []);

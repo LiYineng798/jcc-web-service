@@ -5,6 +5,7 @@
 {{ seo_head(seo) }}
 <link rel="stylesheet" href="{{ static_v('toolbox.css') }}">
 <link rel="stylesheet" href="{{ static_v('strategy-page.css') }}">
+<link rel="stylesheet" href="{{ static_v('lineup-visuals.css') }}">
 <link rel="stylesheet" href="{{ static_v('live-comp-detail.css') }}">
 <script src="{{ static_v('toolbox.js') }}" defer></script>
 <script src="{{ static_v('theme-toggle.js') }}" defer></script>
@@ -12,7 +13,17 @@
 <div class="strategy-shell">
   {{ strategy_nav(return_to_live=True) }}
   <main id="liveCompDetail" data-season-id="{{ season_id }}" data-live-comp-id="{{ live_comp_id }}">
-    <header class="strategy-heading"><div><h1>{{ item.title }}</h1><p id="detailSeason" role="status">正在加载阵容资料…</p></div></header>
+    <header class="strategy-heading">
+      <div>
+        <div class="live-comp-heading">
+          {% if item.tier in ('S', 'A', 'B', 'C', 'D') %}
+          <img src="{{ static_v('live-comp-badges/badge-' ~ item.tier|lower ~ ('.svg' if item.tier == 'D' else '.png')) }}" alt="{{ item.tier }}级" width="38" height="44" />
+          {% endif %}
+          <h1>{{ item.title }}</h1>
+        </div>
+        <p id="detailSeason" role="status">正在加载阵容资料…</p>
+      </div>
+    </header>
     <div class="strategy-workspace board-container">
       <section class="strategy-column board-panel" aria-labelledby="boardHeading">
         <header class="section-heading"><h2 id="boardHeading">阵容站位</h2></header>
@@ -28,7 +39,7 @@
     </div>
   </main>
 </div>
-<script src="{{ static_v('unit-star-icons.js') }}" defer></script>
+<script src="{{ static_v('lineup-visuals.js') }}" defer></script>
 <script src="{{ static_v('live-comp-detail.js') }}" defer></script>
 <script src="{{ static_v('home-navigation.js') }}" defer></script>
 </body></html>

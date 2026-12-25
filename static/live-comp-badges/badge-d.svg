@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="152" height="176" viewBox="0 0 152 176">
+  <defs>
+    <linearGradient id="face" x2=".18" y2="1">
+      <stop stop-color="#76839c"/>
+      <stop offset="1" stop-color="#a8b5ca"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#d0d7e3"/>
+      <stop offset="1" stop-color="#ecf0f8"/>
+    </linearGradient>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+    <clipPath id="inside">
+      <path d="M72 14Q76 11.7 80 14L140 48.5Q144 51 144 56V121Q144 126 140 128L80 163Q76 165.3 72 163L12 128Q8 126 8 121V56Q8 51 12 48.5Z"/>
+    </clipPath>
+  </defs>
+  <path d="M68 4Q76 0 84 4L145 39Q152 43 152 52V125Q152 133 145 138L84 173Q76 177 68 173L7 138Q0 133 0 125V52Q0 43 7 39Z" fill="#0d1119" opacity=".92"/>
+  <path d="M70 7Q76 3.5 82 7L144 43Q150 46.5 150 54V123Q150 130 144 134L82 170Q76 173.5 70 170L8 134Q2 130 2 123V54Q2 46.5 8 43Z" fill="url(#rim)"/>
+  <g clip-path="url(#inside)">
+    <path fill="url(#face)" d="M0 0H152V176H0Z"/>
+    <path d="M0 120Q98 131 146 38L155 101Q94 117 51 162L0 133Z" fill="#eef4ff" opacity=".44" filter="url(#soft)"/>
+  </g>
+  <path fill="#1f2024" fill-rule="evenodd" d="M41 49H73C98 49 115 64 115 88S98 127 73 127H41Q47 123 47 116V60Q47 53 41 49ZM64 60V116H72C88 116 97 106 97 88S88 60 72 60Z"/>
+</svg>

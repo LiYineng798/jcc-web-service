@@ -216,12 +216,13 @@ def test_every_simulator_emblem_maps_to_a_known_trait():
 def test_simulator_uses_flat_hex_board_and_requested_cost_colors():
     css = (SIMULATOR_ROOT / 'style.css').read_text(encoding='utf-8')
 
-    assert '--cost-1: rgb(175, 175, 175)' in css
-    assert '--cost-2: rgb(28, 195, 152)' in css
-    assert '--cost-3: rgb(7, 165, 241)' in css
-    assert '--cost-4: rgb(213, 105, 230)' in css
-    assert '--cost-5: rgb(255, 183, 1)' in css
-    assert '--cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%)' in css
+    palette = Path('static/lineup-visuals.css').read_text(encoding='utf-8')
+    assert '--cost-1: rgb(175, 175, 175)' in palette
+    assert '--cost-2: rgb(28, 195, 152)' in palette
+    assert '--cost-3: rgb(7, 165, 241)' in palette
+    assert '--cost-4: rgb(213, 105, 230)' in palette
+    assert '--cost-5: rgb(255, 183, 1)' in palette
+    assert '--cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%)' in palette
     assert 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)' in css
     assert '--col-step: calc(var(--hex-w) + var(--hex-gap))' in css
     assert '--hex-h: calc(var(--hex-w) * 1.15470054)' in css
@@ -317,7 +318,8 @@ def test_simulator_trait_filter_is_a_single_select_and_badges_keep_full_backgrou
     assert 'if (status.styleIndex === "unique") return 5' in javascript
     assert 'traitTierRank(b.status) - traitTierRank(a.status)' in javascript
     assert '.filter(Boolean).sort(compareTraitRows)' in javascript
-    assert 'status.styleIndex === "unique" ? `${UI_ROOT}/unique.svg`' in javascript
+    assert 'const background = lineupTraitFrame(status.styleIndex);' in javascript
+    assert 'const frame = lineupTraitFrame(status.styleIndex);' in javascript
     assert 'data-tier-rank="${traitTierRank(status)}"' in javascript
 
 
@@ -501,7 +503,12 @@ def test_simulator_bundles_poster_font_and_license(client):
 
 
 def test_simulator_bundles_trait_and_status_assets(client):
-    for filename in ('0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png'):
+    for filename in (
+        '0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png',
+        'hex-stars-1.png', 'stars-silver-2.png', 'stars-gold-3.png', 'hero-star-4.png',
+        'hex-frame-1.png', 'hex-frame-2.png', 'hex-frame-3.png', 'hex-frame-4.png', 'hex-frame-5.png',
+        'pc-gray.png', 'pc-bronze.png', 'pc-silver.png', 'pc-gold.png', 'trait-plate-prismatic.png', 'hex-carry.png',
+    ):
         path = SIMULATOR_ROOT / 'ui' / filename
         assert path.is_file()
         assert client.get(f'/static/tools/lineup-simulator/ui/{filename}').status_code == 200

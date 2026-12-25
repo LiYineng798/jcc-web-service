@@ -1,3 +1,6 @@
+.live-comp-heading { display: flex; align-items: center; gap: .6rem; }
+.live-comp-heading img { flex: none; width: clamp(28px, 3.5vw, 38px); height: auto; }
+.live-comp-heading h1 { overflow-wrap: anywhere; }
 .board-container { grid-template-areas: "traits board"; }
 .board-panel { grid-area: board; }
 .trait-panel { grid-area: traits; }
@@ -16,13 +19,6 @@
   height: 32px;
   display: grid;
   place-items: center;
-}
-
-.trait-badge-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .trait-badge-icon {
@@ -101,6 +97,7 @@
 .formation-unit { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; padding: 0; }
 .formation-unit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .formation-unit[aria-pressed="true"] .formation-portrait { background: var(--text); }
+.formation-unit[aria-pressed="true"] .lineup-cost-frame { visibility: hidden; }
 .unit-detail { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
 .unit-detail:empty { display: none; }
 .formation-portrait {
@@ -116,7 +113,7 @@
   overflow: hidden;
   background: #11151c;
 }
-.formation-portrait img {
+.formation-portrait-crop img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -135,7 +132,7 @@
 }
 .formation-name {
   position: absolute;
-  inset: auto 1% 25%;
+  inset: auto 1% 32%;
   color: white;
   --label-size: clamp(8px, calc(var(--hex-w) * .16), 11px);
   font-size: min(var(--label-size), max(7px, calc(var(--hex-w) * .96 / var(--name-columns))));
@@ -150,19 +147,10 @@
 .formation-star {
   position: absolute;
   z-index: 5;
-  top: 76%;
+  top: 66%;
   left: 50%;
-  display: flex;
-  gap: 1px;
   transform: translateX(-50%);
 }
-.formation-star svg {
-  width: clamp(5px, calc(var(--hex-w) * .13), 10px);
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 1px 1px #271803);
-}
-.formation-star .star-palette { position: absolute; width: 0; height: 0; overflow: hidden; }
 .formation-items {
   position: absolute;
   z-index: 6;

@@ -89,8 +89,11 @@ async function checkPreview(engine) {
     await unit.dblclick();
     await unit.click({button: 'right'});
     await unit.click({button: 'right'});
-    await unit.locator('.carry-mark').waitFor();
-    assert.match(await unit.locator('.unit-portrait').evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+    await unit.locator('.carry-mark').evaluate(image => image.decode());
+    await page.locator('.gold-stat img').evaluate(image => image.decode());
+    const frame = unit.locator('.lineup-cost-frame-drawn');
+    assert.match(await frame.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+    assert.match(await frame.evaluate(el => getComputedStyle(el).maskImage), /hex-frame-5\.png/);
     assert.ok(await page.locator('#boardSettings').isHidden());
     for (const id of ['919044', '919142', '919022']) await hero(id).click();
     const settings = page.locator('#boardSettings summary');
@@ -102,10 +105,13 @@ async function checkPreview(engine) {
     for (const width of [1440, 320, 390, 600, 768, 1280]) {
       await page.setViewportSize({ width, height: 960 });
       await checkGrid(page);
+      const nativeFrame = page.locator('#boardGrid img.lineup-cost-frame').first();
+      const drawn = await frame.boundingBox(), native = await nativeFrame.boundingBox();
+      assert.ok(Math.abs(drawn.width - native.width) < .1 && Math.abs(drawn.height - native.height) < .1);
       assert.ok(await page.locator('.recipe-matrix').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
       const overlap = await unit.evaluate(cell => {
         const marker = cell.querySelector('.carry-mark').getBoundingClientRect();
-        return [...cell.querySelectorAll('.unlock-mark, .unit-name, .unit-stars svg:not(.star-palette)')].some(el => {
+        return [...cell.querySelectorAll('.unlock-mark, .unit-item, .unit-name, .unit-stars .lineup-stars')].some(el => {
           const other = el.getBoundingClientRect();
           return marker.left < other.right && marker.right > other.left && marker.top < other.bottom && marker.bottom > other.top;
         });
