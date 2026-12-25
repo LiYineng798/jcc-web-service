@@ -22,6 +22,9 @@ fs.mkdirSync(out, {recursive: true});
         if (stored !== 'text') {
           const badges = page.locator('.live-comp-avatar-badge img');
           assert.equal(await badges.count(), 6);
+          const grade = await badges.first().boundingBox();
+          assert.equal(grade.width, 26);
+          assert.equal(grade.height, 30);
           await badges.evaluateAll(icons => Promise.all(icons.map(icon => icon.decode())));
           const portrait = page.locator('.live-comp-avatar').first();
           await portrait.scrollIntoViewIfNeeded();

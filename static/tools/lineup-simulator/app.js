@@ -1143,7 +1143,7 @@ function boardSlotHtml(slot, index, covered = false) {
   const longNameClass = [...boardName].length > 7 ? " is-long" : "";
   return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" style="--unit-color:${costColor(hero.cost)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
     <span class="hex-floor"></span>
-    <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.posterIcon || hero.icon)}" data-fallback-src="${escapeHtml(hero.icon)}" alt="" /></span></span>
+    <span class="unit-portrait">${hero.isBoardUnit ? "" : unitCostFrame(hero.cost)}<span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.posterIcon || hero.icon)}" data-fallback-src="${escapeHtml(hero.icon)}" alt="" /></span></span>
     ${slot.isCarry ? `<img class="carry-mark" src="${UI_ROOT}/hex-carry.png" alt="" draggable="false" />` : ""}
     <span class="unit-items">${items}</span>
     <span class="unit-name${longNameClass}">${escapeHtml(boardName)}</span>
@@ -2607,6 +2607,7 @@ elements.selectedAugmentList.addEventListener("click", (event) => {
   if (button) toggleAugment(button.dataset.removeAugmentId);
 });
 
+elements.board.addEventListener("error", restoreCostBorder, true);
 elements.board.addEventListener("error", event => {
   const image = event.target;
   if (!image.matches(".unit-portrait-image[data-fallback-src]")) return;

@@ -680,7 +680,7 @@ body.export-running { overflow: hidden; }
 .lineup-poster-hex-board .hex-cell { cursor: default; pointer-events: none; }
 .lineup-poster-hex-board .hex-floor { background: rgba(147,158,168,.52); }
 .lineup-poster-hex-board .hex-floor::after { background: linear-gradient(145deg, rgba(47,55,64,.78), rgba(20,25,31,.82)); }
-.lineup-poster-hex-board .unit-portrait-crop { inset: 4px; }
+.lineup-poster-hex-board .unit-portrait-crop:only-child { inset: 4px; }
 .lineup-poster-hex-board .unit-portrait-crop::after { background: linear-gradient(transparent 38%, rgba(0,0,0,.9)); }
 .lineup-poster-hex-board .unit-name { left: 10px; right: 10px; bottom: 15px; font-size: 17px; text-shadow: 0 2px 5px #000; }
 .lineup-poster-hex-board .unit-name.is-long { bottom: 10px; max-height: 2.1em; font-size: 14px; }

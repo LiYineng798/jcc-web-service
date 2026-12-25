@@ -116,6 +116,7 @@
     }).join('');
   }
 
+  board.addEventListener('error', restoreCostBorder, true);
   const unitDetail = document.querySelector('#unitDetail');
   let selectedUnit;
   for (let index = 0; index < 28; index += 1) {
@@ -143,6 +144,7 @@
       const portraitCrop = document.createElement('span');
       portraitCrop.className = 'formation-portrait-crop';
       portraitCrop.append(portraitImage);
+      portrait.insertAdjacentHTML('beforeend', unitCostFrame(champion?.cost));
       portrait.append(portraitCrop);
       const name = document.createElement('span');
       name.className = 'formation-name';
@@ -155,7 +157,7 @@
       star.setAttribute('role', 'img');
       star.setAttribute('aria-label', `${stars}星`);
       star.innerHTML = unitStarIcons(stars);
-      wrap.append(star);
+      portrait.append(star);
       const equipment = document.createElement('span');
       equipment.className = 'formation-items';
       const equipmentIds = unit.items?.length ? unit.items : (unit.source_item_ids || []);

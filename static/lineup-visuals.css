@@ -7,6 +7,32 @@
   filter: drop-shadow(0 1px 0 #14131bcc) drop-shadow(0 1px 1px #0004);
 }
 
+/* Each 256px frame has a dark outer stroke. Keep the inner 212 × 236
+   centered in the existing hex clip, leaving 2px of color past each edge
+   to cover subpixel rounding at different zoom levels. */
+.lineup-cost-frame {
+  position: absolute;
+  z-index: 2;
+  left: calc(-100% * 22 / 212);
+  top: calc(-100% * 10 / 236);
+  width: calc(100% * 256 / 212);
+  height: calc(100% * 256 / 236);
+  max-width: none;
+  pointer-events: none;
+}
+.unit-portrait:has(> .lineup-cost-frame),
+.formation-portrait:has(> .lineup-cost-frame) {
+  background: transparent;
+}
+.hex-cell:has(.lineup-cost-frame) > .hex-floor,
+.formation-cell:has(.lineup-cost-frame) > .formation-floor {
+  visibility: hidden;
+}
+.lineup-cost-frame + .unit-portrait-crop,
+.lineup-cost-frame + .formation-portrait-crop {
+  inset: 2%;
+}
+
 /* One em is the visible width of a star, independent of the PNG's glow. */
 .lineup-stars {
   display: flex;

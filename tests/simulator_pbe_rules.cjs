@@ -35,6 +35,12 @@ s.championById = new Map([...s.champions,...s.boardUnits].map(h => [h.id,h]));
 s.traitModes = a.hydrateTraitModes(null);
 const slot = (id, stars=1, items=[]) => ({championId:id,stars,items});
 const count = name => a.getTraitCounts().get(names.get(name).id);
+for (const cost of [1, 2, 3, 4, 5]) {
+  const unit = s.champions.find(hero => hero.cost === cost);
+  assert.ok(a.boardSlotHtml(slot(unit.id), 0).includes(`/ui/hex-frame-${cost}.png`));
+}
+for (const cost of [undefined, 0, 1.5, 6, 7]) assert.equal(sandbox.unitCostFrame(cost), '');
+assert.doesNotMatch(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame/);
 const sona = s.champions.filter(h => h.baseChampionId === '919037');
 assert.equal(sona.length,5);
 assert.equal(new Set(sona.map(h => h.choiceTraitId)).size,5);

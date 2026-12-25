@@ -7,6 +7,17 @@ function lineupTraitFrame(styleIndex) {
   return `${UI_ROOT}/${file}`;
 }
 
+function unitCostFrame(cost) {
+  const tier = Number(cost);
+  if (!Number.isInteger(tier) || tier < 1 || tier > 5) return "";
+  return `<img class="lineup-cost-frame" src="${UI_ROOT}/hex-frame-${tier}.png" alt="" draggable="false" />`;
+}
+
+// Removing a failed frame restores the portrait's original CSS cost border.
+function restoreCostBorder(event) {
+  if (event.target.classList.contains("lineup-cost-frame")) event.target.remove();
+}
+
 function unitStarIcons(stars) {
   const file = STAR_IMAGES[stars - 1] || STAR_IMAGES[0];
   const image = `<img src="${UI_ROOT}/${file}" draggable="false" alt="">`;

@@ -1415,12 +1415,13 @@ textarea:focus {
 
 .live-comp-avatar-badge {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 32px;
-  height: 37px;
-  display: grid;
-  place-items: center;
+  right: -5px;
+  bottom: -5px;
+  width: 26px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--tier-color);
   font-weight: 800;
   filter: drop-shadow(0 2px 2px #14162955);
