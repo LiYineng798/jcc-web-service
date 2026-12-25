@@ -89,7 +89,8 @@ async function checkPreview(engine) {
     await unit.dblclick();
     await unit.click({button: 'right'});
     await unit.click({button: 'right'});
-    await unit.locator('.carry-mark').waitFor();
+    await unit.locator('.carry-mark').evaluate(image => image.decode());
+    await page.locator('.gold-stat img').evaluate(image => image.decode());
     assert.match(await unit.locator('.unit-portrait').evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
     assert.ok(await page.locator('#boardSettings').isHidden());
     for (const id of ['919044', '919142', '919022']) await hero(id).click();
@@ -105,7 +106,7 @@ async function checkPreview(engine) {
       assert.ok(await page.locator('.recipe-matrix').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
       const overlap = await unit.evaluate(cell => {
         const marker = cell.querySelector('.carry-mark').getBoundingClientRect();
-        return [...cell.querySelectorAll('.unlock-mark, .unit-name, .unit-stars .lineup-stars')].some(el => {
+        return [...cell.querySelectorAll('.unlock-mark, .unit-item, .unit-name, .unit-stars .lineup-stars')].some(el => {
           const other = el.getBoundingClientRect();
           return marker.left < other.right && marker.right > other.left && marker.top < other.bottom && marker.bottom > other.top;
         });

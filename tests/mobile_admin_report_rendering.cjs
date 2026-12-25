@@ -20,6 +20,9 @@ fs.mkdirSync(out, {recursive: true});
         assert.equal(await page.locator('#imageModeText').textContent(), stored === 'text' ? '无图' : '有图');
         assert.equal(await page.locator('.live-comp-card-text-only').count(), stored === 'text' ? 6 : 0);
         if (stored !== 'text') {
+          const badges = page.locator('.live-comp-avatar-badge img');
+          assert.equal(await badges.count(), 6);
+          await badges.evaluateAll(icons => Promise.all(icons.map(icon => icon.decode())));
           const portrait = page.locator('.live-comp-avatar').first();
           await portrait.scrollIntoViewIfNeeded();
           await page.waitForFunction(() => {
@@ -31,6 +34,7 @@ fs.mkdirSync(out, {recursive: true});
         if (mode === 'default') {
           await page.locator('#imageModeToggle').click();
           assert.equal(await page.locator('.live-comp-card-text-only').count(), 6);
+          assert.equal(await page.locator('.live-comp-card-text-only img').count(), 0);
           await page.reload();
           await page.locator('.live-comp-card-text-only').first().waitFor();
           assert.equal(await page.locator('#imageModeText').textContent(), '无图');

@@ -144,8 +144,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .trait-summary { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 416px; overflow-y: auto; scrollbar-width: thin; }
 .trait-row { min-height: 43px; display: grid; grid-template-columns: 36px 28px minmax(0, 1fr); align-items: center; gap: 6px; padding: 3px 2px; }
 .trait-badge { grid-column: 1; grid-row: 1; width: 36px; height: 36px; position: relative; display: grid; place-items: center; }
-.trait-badge-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .trait-badge-icon { position: relative; z-index: 1; width: 18px; height: 18px; object-fit: contain; filter: brightness(0); opacity: .76; }
+.trait-row[data-tier-rank="0"] .trait-badge-frame { filter: none; }
+.trait-row[data-tier-rank="0"] .trait-badge-icon { filter: brightness(0) invert(1); opacity: .5; }
 .trait-copy { grid-column: 3; grid-row: 1; min-width: 0; }
 .trait-copy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e5e8ec; font-size: 13px; line-height: 1.2; }
 .trait-copy small { display: block; margin-top: 2px; color: #a1a7b0; font-size: 11px; line-height: 1.15; }
@@ -159,7 +160,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .board-stat { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .board-stat svg { width: 16px; height: 16px; color: var(--teal); }
 .board-stat strong { color: var(--text); font-size: 15px; }
-.gold-stat img { width: 17px; height: 17px; object-fit: contain; }
+.gold-stat img { width: 21px; height: 21px; object-fit: contain; }
 .gold-stat span { margin-left: 2px; }
 .board-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
 .board-hint svg { flex: none; width: 14px; height: 14px; }
@@ -216,7 +217,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   height: calc(var(--row-step) * 3 + var(--hex-h));
   position: relative;
 }
-.hex-cell { --carry-size: clamp(13px, calc(var(--hex-w) * .21), 30px); position: absolute; width: var(--hex-w); height: var(--hex-h); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.hex-cell { --carry-size: clamp(13px, calc(var(--hex-w) * .215), 30px); position: absolute; width: var(--hex-w); height: var(--hex-h); padding: 0; border: 0; background: transparent; cursor: pointer; }
 .hex-cell.has-unit { z-index: 2; }
 .hex-cell.has-items { z-index: 20; }
 .hex-cell.has-unit { touch-action: manipulation; user-select: none; cursor: grab; }
@@ -251,15 +252,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   font-size: min(calc(var(--hex-w) * .15), calc((var(--hex-w) - var(--clearance) - 1px) / 4.88));
 }
 .carry-mark {
-  --size: var(--carry-size);
-  position: absolute; z-index: 39; right: calc(var(--hex-gap) * -.65); top: calc(50% - var(--size) / 2);
-  width: var(--size); height: var(--size); background: var(--unit-color); pointer-events: none;
-  clip-path: polygon(17% 0, 83% 0, 100% 64%, 50% 100%, 0 64%);
-}
-.carry-mark::before { content: ""; position: absolute; inset: 9%; background: #090d15; clip-path: inherit; }
-.carry-mark::after {
-  content: ""; position: absolute; inset: 26% 29% 36% 27%; background: var(--unit-color);
-  clip-path: polygon(18% 0, 100% 0, 100% 26%, 30% 26%, 30% 74%, 100% 74%, 100% 100%, 18% 100%, 0 80%, 0 20%);
+  position: absolute; z-index: 39; right: calc(var(--hex-gap) * -.65);
+  top: 50%; transform: translateY(-50%);
+  width: var(--carry-size); height: auto; pointer-events: none;
 }
 .trait-row:focus-visible, .component-stack:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .unit-portrait { z-index: 1; background: var(--unit-color); }
@@ -469,7 +464,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .hero-detail-traits span { display: flex; align-items: center; gap: 5px; }
 .hero-detail-traits img { width: 14px; height: 14px; object-fit: contain; filter: brightness(0) invert(1) drop-shadow(0 1px 2px #000); }
 .hero-detail-cost { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 1px 6px; line-height: 1.4; font-weight: 700; border-radius: 6px 0 0; background: linear-gradient(#13141973, #13141973), var(--hero-cost); }
-.hero-detail-cost img { width: 13px; height: 13px; }
+.hero-detail-cost img { width: 16px; height: 16px; object-fit: contain; }
 .hero-detail-body { padding: 9px 10px 10px; }
 .skill-heading { display: flex; align-items: center; gap: 6px; }
 .skill-heading > img { width: 28px; height: 28px; border-radius: 3px; object-fit: cover; }
@@ -700,7 +695,6 @@ body.export-running { overflow: hidden; }
 .lineup-poster-traits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin-top: 18px; }
 .lineup-poster-trait { min-width: 0; height: 76px; display: grid; grid-template-columns: 48px 25px minmax(0, 1fr); align-items: center; gap: 6px; padding: 6px 0; }
 .lineup-poster-trait-badge { width: 48px; height: 48px; position: relative; display: grid; place-items: center; }
-.lineup-poster-trait-badge > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .lineup-poster-trait-icon { position: relative; z-index: 1; width: 25px; height: 25px; object-fit: contain; filter: brightness(0); opacity: .78; }
 .lineup-poster-trait-count { min-width: 25px; color: #f6e3ad; font-size: 17px; font-weight: 800; text-align: center; text-shadow: 0 2px 6px rgba(0,0,0,.75); }
 .lineup-poster-trait strong { min-width: 0; overflow: hidden; color: #f0f1f2; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
@@ -733,7 +727,7 @@ body.export-running { overflow: hidden; }
 
 @container (max-width: 540px) {
   .hex-cell { --carry-size: max(11px, calc(var(--hex-w) * .24)); }
-  .carry-mark { top: calc(44% - var(--size) / 2); }
+  .carry-mark { top: 48%; }
   .unlock-mark { --size: max(10px, calc(var(--hex-w) * .23)); width: var(--size); height: var(--size); left: -1px; right: auto; bottom: calc(56% - var(--size) / 2); }
   .unit-name.is-long { left: 4px; right: 4px; bottom: 4px; font-size: 7px; }
 }

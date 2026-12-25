@@ -1348,7 +1348,15 @@ function renderLiveCompCard(item) {
     avatar.decoding = 'async';
     const badge = document.createElement('span');
     badge.className = 'live-comp-avatar-badge';
-    badge.textContent = item.tier;
+    const tier = item.tier;
+    badge.textContent = tier || '—';
+    if (['S', 'A', 'B', 'C', 'D'].includes(tier)) {
+      const icon = document.createElement('img');
+      icon.alt = `${tier}级`;
+      icon.src = `/static/live-comp-badges/badge-${tier.toLowerCase()}.${tier === 'D' ? 'svg' : 'png'}`;
+      icon.addEventListener('error', () => { badge.textContent = tier; });
+      badge.replaceChildren(icon);
+    }
     avatarWrap.append(avatar, badge);
 
     const body = document.createElement('div');

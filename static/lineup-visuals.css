@@ -1,3 +1,12 @@
+.trait-badge-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 0 #14131bcc) drop-shadow(0 1px 1px #0004);
+}
+
 /* One em is the visible width of a star, independent of the PNG's glow. */
 .lineup-stars {
   display: flex;

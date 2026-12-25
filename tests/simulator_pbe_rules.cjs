@@ -196,7 +196,7 @@ for (const [stars, file, count] of [[1,'hex-stars-1.png',1], [2,'stars-silver-2.
   const html = a.unitStarsHtml(slot('919103', stars), 0);
   assert.deepEqual([...html.matchAll(/<img src="[^"]+\/([^"/]+)"/g)].map(m => m[1]), Array(count).fill(file));
 }
-for (const [tier,file] of [[0,'0.svg'], [1,'game-bronze.png'], [2,'game-silver.png'], [3,'game-gold.png'], [4,'game-colorful.png'], ['unique','unique.svg']]) {
+for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'trait-plate-prismatic.png'], ['unique','unique.svg']]) {
   assert.equal(sandbox.lineupTraitFrame(tier), '/static/tools/lineup-simulator/ui/' + file);
 }
 s.board=[slot('rakan-clone')];a.cycleUnitStars(0);assert.equal(s.board[0].stars,1);
@@ -256,7 +256,7 @@ for (const expected of [2,6,18,54]) {
 a.toggleCarry(0);
 assert.match(a.boardSlotHtml(s.board[1],1), /--unit-color:var\(--cost-7\)/);
 assert.match(a.boardSlotHtml(s.board[0],0), /aria-label="[^"]+ 主C"/);
-assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark"/);
+assert.match(a.boardSlotHtml(s.board[0],0), /class="carry-mark" src="[^"]+\/hex-carry\.png"/);
 assert.doesNotMatch(a.boardSlotHtml(s.board[2],2), /class="carry-mark"/);
 assert.equal(a.defaultPosterChampionId(),'919117');
 a.moveUnit(0,8);

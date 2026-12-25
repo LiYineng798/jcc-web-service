@@ -1,5 +1,5 @@
 const UI_ROOT = "/static/tools/lineup-simulator/ui";
-const TRAIT_FRAMES = ["0.svg", "game-bronze.png", "game-silver.png", "game-gold.png", "game-colorful.png"];
+const TRAIT_FRAMES = ["pc-gray.png", "pc-bronze.png", "pc-silver.png", "pc-gold.png", "trait-plate-prismatic.png"];
 const STAR_IMAGES = ["hex-stars-1.png", "stars-silver-2.png", "stars-gold-3.png", "hero-star-4.png"];
 
 function lineupTraitFrame(styleIndex) {

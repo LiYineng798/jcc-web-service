@@ -1144,7 +1144,7 @@ function boardSlotHtml(slot, index, covered = false) {
   return `<div class="hex-cell has-unit${area} ${items ? "has-items" : ""} ${hero.isBoardUnit ? "is-special" : ""} ${validSpecial ? "" : "is-invalid-special"}" tabindex="0" role="gridcell" draggable="true" data-slot-index="${index}" data-hero-id="${escapeHtml(hero.id)}" style="--unit-color:${costColor(hero.cost)}" aria-label="${escapeHtml(variant?.name || hero.name)}${slot.isCarry ? " 主C" : ""}${covered ? " 邻格强化" : ""}">
     <span class="hex-floor"></span>
     <span class="unit-portrait"><span class="unit-portrait-crop"><img class="unit-portrait-image" src="${escapeHtml(variant?.icon || hero.posterIcon || hero.icon)}" data-fallback-src="${escapeHtml(hero.icon)}" alt="" /></span></span>
-    ${slot.isCarry ? '<span class="carry-mark" aria-hidden="true"></span>' : ""}
+    ${slot.isCarry ? `<img class="carry-mark" src="${UI_ROOT}/hex-carry.png" alt="" draggable="false" />` : ""}
     <span class="unit-items">${items}</span>
     <span class="unit-name${longNameClass}">${escapeHtml(boardName)}</span>
     ${!hero.isBoardUnit ? unitStarsHtml(slot, index) : ""}
@@ -1921,7 +1921,7 @@ function posterTraitHtml() {
   return `${visible.map(({ trait, count, status }) => {
     const frame = lineupTraitFrame(status.styleIndex);
     return `<div class="lineup-poster-trait" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}">
-      <span class="lineup-poster-trait-badge"><img src="${frame}" alt="" />${trait.icon ? `<img class="lineup-poster-trait-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
+      <span class="lineup-poster-trait-badge"><img class="trait-badge-frame" src="${frame}" alt="" />${trait.icon ? `<img class="lineup-poster-trait-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
       <span class="lineup-poster-trait-count">${count}</span>
       <strong>${escapeHtml(trait.name)}</strong>
     </div>`;

@@ -1,3 +1,6 @@
+.live-comp-heading { display: flex; align-items: center; gap: .6rem; }
+.live-comp-heading img { flex: none; width: clamp(28px, 3.5vw, 38px); height: auto; }
+.live-comp-heading h1 { overflow-wrap: anywhere; }
 .board-container { grid-template-areas: "traits board"; }
 .board-panel { grid-area: board; }
 .trait-panel { grid-area: traits; }
@@ -16,14 +19,6 @@
   height: 32px;
   display: grid;
   place-items: center;
-}
-
-.trait-badge-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
 .trait-badge-icon {
