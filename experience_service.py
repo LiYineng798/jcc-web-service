@@ -13,6 +13,7 @@ from lineups_utils import lineup_season_manifest
 from visits import VISITOR_COOKIE_NAME, is_bot_request, resolve_visitor_identity
 
 SORT_LABELS = {'latest': '最新', 'hot': '最热', 'rising': '上升', 'recommended': '推荐', 'ss': 'SS'}
+NON_ADMIN_SCOPE = "(e.user_id IS NULL OR COALESCE(u.role,'user') != 'admin')"
 _cache = TimedCache(30, 32)
 
 
@@ -96,7 +97,7 @@ def experience_summary(start=None, end=None, refresh=False):
     db = get_db()
     def rows(sql):
         return db.execute(sql, (start, after_end)).fetchall()
-    scope = "(e.user_id IS NULL OR COALESCE(u.role,'user') != 'admin')"
+    scope = NON_ADMIN_SCOPE
     visits = rows(f'''SELECT e.device_type, COUNT(*) AS pv, COUNT(DISTINCT e.visitor_key) AS uv
         FROM visit_events e LEFT JOIN users u ON u.id=e.user_id
         WHERE e.created_at>=? AND e.created_at<? AND {scope} GROUP BY e.device_type''')

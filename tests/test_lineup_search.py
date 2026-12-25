@@ -93,6 +93,7 @@ def test_relevance_before_pagination_and_tab_ranking(client, app):
         assert create_lineup(client, name=name, code=f'#SEARCH{index}').status_code == 201
     with app.app_context():
         db = get_db()
+        db.execute("UPDATE lineups SET updated_at = '2026-01-01 12:00:00'")
         db.execute("UPDATE lineups SET admin_like_adjustment = 100 WHERE name = '神域厄运小姐'")
         db.execute("UPDATE lineups SET admin_like_adjustment = 10 WHERE name = '女枪甲'")
         db.commit()
@@ -109,6 +110,37 @@ def test_relevance_before_pagination_and_tab_ranking(client, app):
     for sort in ('hot', 'rising', 'recommended'):
         assert names(sort=sort) == titles
     assert names(sort='ss') == ['神域厄运小姐']
+
+
+def test_search_ranks_recent_revisions_within_relevance_bands_before_paging(client, app):
+    register_user(client)
+    # Creation order, likes and update order deliberately disagree.
+    titles = ['女枪', '厄运小姐', '女枪乙', '女枪甲', '神域女枪', '神域厄运小姐']
+    for index, name in enumerate(titles):
+        assert create_lineup(client, name=name, code=f'#REVISED{index}').status_code == 201
+    with app.app_context():
+        db = get_db()
+        for name, day in zip(titles, [1, 2, 5, 4, 6, 7]):
+            db.execute('UPDATE lineups SET updated_at = ? WHERE name = ?', (f'2026-01-{day:02d} 10:00:00', name))
+        db.execute("UPDATE lineups SET admin_like_adjustment = 100 WHERE name IN ('女枪甲','神域女枪')")
+        db.commit()
+    for sort in ('latest', 'hot', 'rising', 'recommended'):
+        names = []
+        for page in (1, 2):
+            data = client.get('/api/lineups', query_string={
+                'q': '女枪', 'page': page, 'page_size': 3, 'sort': sort,
+            }).get_json()
+            names.extend(item['name'] for item in data['items'])
+        assert names == ['厄运小姐', '女枪', '女枪乙', '女枪甲', '神域厄运小姐', '神域女枪']
+    assert client.get('/api/lineups?sort=latest').get_json()[0]['name'] == '神域厄运小姐'
+
+
+def test_newer_weak_matches_never_overtake_a_complete_name():
+    for query, strong, weak in [('nvqiang', '女枪', '神域女枪'), ('ks', '卡莎', '暗星卡莎'),
+                                ('卡莎 暗星', '暗星卡莎', '暗星旅人卡莎')]:
+        key = LineupSearch(query).sort_key
+        assert key(strong, '2025-01-01') > key(weak, '2026-12-31')
+        assert key(weak, '2026-12-31') > key(weak, '2026-01-01')
 
 
 def test_search_respects_visibility_season_favorites_and_edits(client):

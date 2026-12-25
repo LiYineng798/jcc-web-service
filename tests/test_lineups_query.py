@@ -38,7 +38,7 @@ def test_build_list_clauses_adds_favorite_filter():
     assert params == [3, 'lucky-lantern', 3]
 
 
-def test_search_reads_only_scoped_ids_and_titles_in_latest_order(app):
+def test_search_reads_only_scoped_ids_titles_and_update_times(app):
     from db import get_db
 
     with app.app_context():
@@ -51,6 +51,6 @@ def test_search_reads_only_scoped_ids_and_titles_in_latest_order(app):
                 (owner, f'阵容{index}', f'#CODE{index}', status),
             )
         clauses, params = build_list_clauses(None, 'all', None, 's17-star-god')
-        rows = lineup_search_candidates(db, clauses, params, latest=True)
-        assert [row['name'] for row in rows] == ['阵容2', '阵容0']
-        assert set(rows[0].keys()) == {'id', 'name'}
+        rows = lineup_search_candidates(db, clauses, params)
+        assert sorted(row['name'] for row in rows) == ['阵容0', '阵容2']
+        assert set(rows[0].keys()) == {'id', 'name', 'updated_at'}

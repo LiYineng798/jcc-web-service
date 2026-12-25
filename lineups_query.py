@@ -35,10 +35,8 @@ def matching_lineup_ids(db, clauses, params):
     return [row['id'] for row in rows]
 
 
-def lineup_search_candidates(db, clauses, params, *, latest):
-    sql = 'SELECT l.id, l.name FROM lineups l WHERE ' + ' AND '.join(clauses)
-    if latest:
-        sql += ' ORDER BY l.updated_at DESC, l.id DESC'
+def lineup_search_candidates(db, clauses, params):
+    sql = 'SELECT l.id, l.name, l.updated_at FROM lineups l WHERE ' + ' AND '.join(clauses)
     return db.execute(sql, params).fetchall()
 
 

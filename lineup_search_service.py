@@ -1,4 +1,5 @@
 """Rank visible lineup titles. No user, season, result or query data in the title caches."""
+from bisect import bisect_right
 from functools import lru_cache
 import re
 from unicodedata import normalize
@@ -12,6 +13,11 @@ _GROUP = {name: group for group in NAME_GROUPS for name in group}
 _SEPARATORS = re.compile(r"[\s·・'’【】\[\]（）()]+")
 _HAN = re.compile(r'[\u3400-\u9fff]+')
 _WORDS = re.compile(r'[a-zü]+|[0-9]+|[^\sa-zü0-9]+')
+
+# Keep recency inside a relevance band. Separated words score up to 22.
+# Short spellings start at 24 (infix), 34 (prefix), 39 (whole name).
+# Text, equivalent names and full syllables start at 44, 64 and 84 respectively.
+_MATCH_BANDS = (10, 14, 18, 24, 34, 39, 44, 64, 84)
 
 
 def _alternatives(names):
@@ -211,6 +217,13 @@ class LineupSearch:
 
     def score(self, name):
         return self._match(name)[0]
+
+    def sort_key(self, name, updated_at):
+        """Newest version first within comparable matches, before pagination."""
+        score = self.score(name)
+        if not score:
+            return None
+        return bisect_right(_MATCH_BANDS, score), updated_at or '', score
 
     def highlights(self, name):
         """Return code point offsets in the untouched title, never markup."""

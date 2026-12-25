@@ -81,8 +81,9 @@ def build_lineups_list_payload(user, view, sort, query, season_id, wants_page, p
     if query or ranked_tab:
         if query:
             search = LineupSearch(query)
-            candidates = lineup_search_candidates(db, clauses, params, latest=not ranked_tab)
-            relevance = {row['id']: rank for row in candidates if (rank := search.score(row['name']))}
+            candidates = lineup_search_candidates(db, clauses, params)
+            relevance = {row['id']: key for row in candidates
+                         if (key := search.sort_key(row['name'], row['updated_at']))}
             lineup_ids = list(relevance)
         else:
             lineup_ids = matching_lineup_ids(db, clauses, params)
@@ -99,8 +100,9 @@ def build_lineups_list_payload(user, view, sort, query, season_id, wants_page, p
         elif sort == 'hot':
             lineup_ids.sort(key=lambda lineup_id: (-scores.get(lineup_id, {}).get('score', 0), lineup_id))
         if query:
-            # Stable sort keeps each tab's ordering for ties, before slicing any pages.
-            lineup_ids.sort(key=relevance.__getitem__, reverse=True)
+            # Other tabs break exact ties only. Latest uses the newest ID in the same second.
+            tie_key = relevance.__getitem__ if ranked_tab else lambda key: (*relevance[key], key)
+            lineup_ids.sort(key=tie_key, reverse=True)
         total = len(lineup_ids)
         if wants_page:
             total_pages = max(1, (total + page_size - 1) // page_size)

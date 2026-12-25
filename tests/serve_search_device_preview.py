@@ -10,6 +10,22 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 
+def seed_search_review(db):
+    # Fixed dates separate this fixture from the rolling device summary.
+    if db.execute("SELECT id FROM search_events WHERE event_id='review-0-0-0'").fetchone():
+        return
+    for index, (term, sort) in enumerate([('虚空小卡', 'latest'), ('卡莎', 'ss'),
+                                          ('天龙九五49', 'latest'), ('<img src=x>' + '长词' * 30, 'hot')]):
+        for visitor in range(8 - index):
+            queries = [(term, 0), ('卡莎', 24)] if index == 0 else [(term, 0)]
+            for minute, (query, count) in enumerate(queries):
+                db.execute('''INSERT INTO search_events(event_id,visitor_key,query,season_id,sort_key,
+                           result_count,device_type,created_at) VALUES(?,?,?,?,?,?,?,?)''',
+                           (f'review-{index}-{visitor}-{minute}', f'fixture-review-{index}-{visitor}',
+                            query, 's11-inkborn-fables', sort, count, 'mobile' if visitor < 5 else 'desktop',
+                            f'2025-01-02 12:0{minute}:00'))
+
+
 def create_preview_app():
     os.environ['JCC_PROCESS_ROLE']='season-worker'
     from app import create_app
@@ -72,6 +88,7 @@ def create_preview_app():
                         VALUES(?,?,?,?,?,?,?)''',('live_comp',f'fixture-{i}',f'fixture-{i}',1,0,timestamp,kind))
             db.execute('''INSERT INTO visit_events(visit_date,visitor_key,visitor_kind,page_key,created_at)
                 VALUES(?,?,?,?,?)''',(now[:10],'guest:fixture-old','guest_token','home',now))
+        seed_search_review(db)
         db.commit()
     from flask import jsonify,redirect,request,abort
     from auth import start_user_session

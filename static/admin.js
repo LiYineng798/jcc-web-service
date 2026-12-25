@@ -150,6 +150,7 @@
     button,
   });
   const renderExperienceFromModule = window.JccAdminExperience.createRenderer({workbenchPanel,empty,button});
+  const searchReview = window.JccSearchReview.create({api, workbenchPanel, shiftExperienceDate});
   const renderSeasonDisplayHub = window.JccAdminSeasonDisplay.createRenderer({
     getDisplay: (kind) => state.seasonDisplays[kind],
     getUi: (kind) => state.seasonDisplayUi[kind],
@@ -228,6 +229,10 @@
     render();
     // Links from the deck editor return straight to the submission queue.
     if (location.hash === '#deck-submissions') await activateTab('deck-submissions');
+    if (location.hash === '#search-review') {
+      state.analyticsWorkspace = 'review';
+      await activateTab('analytics');
+    }
   }
 
   async function api(path, options = {}) {
@@ -300,7 +305,7 @@
     if (tabKey === 'users') await loadUsers();
     if (tabKey === 'analytics') {
       if(state.analyticsWorkspace==='experience') await queryExperience(state.experience.start,state.experience.end);
-      else await loadGrowth();
+      else if(state.analyticsWorkspace==='growth') await loadGrowth();
     }
     if (tabKey === 'daily-reports') await loadDailyReports();
     if (tabKey === 'guestbook') await loadGuestbook();
@@ -1449,13 +1454,20 @@
 
   function renderAnalyticsWorkspace() {
     const wrap=el('div');const tabs=el('div','card-actions experience-switch');
-    [['growth','注册与活跃'],['experience','搜索与设备']].forEach(([key,label])=>{
-      tabs.append(button(label,async()=>{
+    [['growth','注册与活跃'],['experience','搜索与设备'],['review','搜索排查']].forEach(([key,label])=>{
+      const tab = button(label,async()=>{
         state.analyticsWorkspace=key;render();
         if(key==='experience'&&!state.experience.data&&!state.experience.loading) await queryExperience(state.experience.start,state.experience.end);
-      },`small-button ${state.analyticsWorkspace===key?'is-active':''}`));
+        if(key==='growth'&&!state.growth) { await loadGrowth(); render(); }
+      },`small-button ${state.analyticsWorkspace===key?'is-active':''}`);
+      tab.setAttribute('aria-pressed', String(state.analyticsWorkspace === key));
+      tabs.append(tab);
     });
     wrap.append(tabs);
+    if (state.analyticsWorkspace === 'review') {
+      wrap.append(searchReview.view());
+      return wrap;
+    }
     if(state.analyticsWorkspace==='experience') {
       wrap.append(renderExperienceFromModule(state.experience,{
         today:todayInputValue(),query:queryExperience,

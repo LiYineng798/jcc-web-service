@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # File stems keep new tests in each selected file in the same run.
 QUICK = 'app_pages_service schema auth security settings perf_fixes notifications ui_routes'
 MODULES = {
-    'home': 'ui_routes perf_fixes notifications experience seo visits',
+    'home': 'ui_routes perf_fixes notifications experience search_review seo visits',
     'accounts': 'auth security password_reset persistent_sessions account account_profile '
                 'user_avatars avatar_source notification_center',
     'admin': 'admin admin_audit_service admin_audit_workspace admin_dashboard_service '
@@ -38,7 +38,7 @@ MODULES = {
 CORE = (
     QUICK, MODULES['accounts'], MODULES['db'], MODULES['library'], MODULES['simulator'],
     MODULES['automation'],
-    'admin admin_user_service admin_audit_workspace admin_live_season_display '
+    'admin admin_user_service admin_audit_workspace admin_live_season_display experience search_review '
     'lineup_permissions lineup_moderation lineup_search lineup_write_service deck_codes_permissions '
     'deck_lineup_codes deck_submissions deck_copies live_comp_versions '
     'live_comp_upload_admin season_packages repository_safety suite_runner',
