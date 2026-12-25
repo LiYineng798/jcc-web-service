@@ -886,6 +886,7 @@ textarea:focus {
 }
 
 #listHeading:not(.has-live-update) .list-heading-left {
+  container: lineup-heading / inline-size;
   width: 100%;
   min-width: 0;
 }
@@ -904,6 +905,7 @@ textarea:focus {
 #listHeading:not(.has-live-update) .season-toggle {
   width: 100%;
   min-width: 0;
+  transform: none;
   border-radius: 12px;
   box-shadow: none;
 }
@@ -1041,6 +1043,33 @@ textarea:focus {
 }
 
 .lineup-search button:hover { color: var(--accent-strong); }
+
+/* Use the free space after the season picker when the entire toolbar fits. */
+@container lineup-heading (min-width: 760px) {
+  #listHeading:not(.has-live-update) .list-heading-main {
+    grid-template-columns: auto auto 168px minmax(0, 1fr);
+  }
+
+  #listHeading .current-display-count {
+    min-width: 7em;
+    justify-content: center;
+  }
+
+  .lineup-search-toggle { justify-self: end; }
+
+  #listHeading .lineup-search {
+    grid-column: 4;
+    left: auto;
+    width: min(100%, 360px);
+  }
+
+  #listHeading.is-searching :is(.home-library-switch, .current-display-count, .season-context) {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+  }
+}
 
 @media (max-width: 600px) {
   #listHeading:not(.has-live-update) .list-heading-main {

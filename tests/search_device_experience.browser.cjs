@@ -49,12 +49,24 @@ async function restored(page,query,key,offset){
         const initialScroll=await page.evaluate(()=>scrollY);
         await season.click();
         await toggle.click();
-        await season.waitFor({state:'hidden'});
+        await toggle.waitFor({state:'hidden'});
         assert.equal(await season.getAttribute('aria-expanded'),'false');
-        assert.equal(await page.locator('#listHeading .home-library-switch').isVisible(),width<=600);
+        assert.ok(await page.locator('#listHeading .home-library-switch').isVisible());
         assert.equal(await input.evaluate(el=>el===document.activeElement),true);
         assert.equal(await tabsTop(),tabsY);
-        assert.ok(Math.abs((await page.locator('#lineupSearch').boundingBox()).y-row.y)<1);
+        const field=await page.locator('#lineupSearch').boundingBox();
+        assert.ok(Math.abs(field.y-row.y)<1 && Math.abs(field.x+field.width-icon.x-icon.width)<1);
+        if(width===1440){
+          assert.equal(field.width,360);
+          assert.ok(field.x>row.x+row.width);
+          assert.equal(await page.locator('#currentDisplayCount').evaluate(el=>getComputedStyle(el).opacity),'1');
+          await season.click();
+          await page.locator('#seasonFilterMenu').waitFor({state:'visible'});
+          await season.click();
+        }else{
+          await season.waitFor({state:'hidden'});
+          assert.equal(field.width,(await page.locator('#listHeading').boundingBox()).width);
+        }
         await input.fill('草稿');
         await input.press('Escape');
         assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
@@ -202,6 +214,17 @@ async function restored(page,query,key,offset){
       const beforeEdge=await metrics(edge);
       await e.locator('#searchToggle').click();
       await e.locator('#searchInput').fill('天龙');
+      // Resizing an open search must keep the same focused draft and not submit it.
+      await e.setViewportSize({width:912,height:844});
+      await e.locator('#seasonFilterToggle').waitFor({state:'visible'});
+      const compact=await e.locator('#lineupSearch').boundingBox();
+      const picker=await e.locator('#seasonFilterToggle').boundingBox();
+      assert.ok(compact.width<360 && compact.x>picker.x+picker.width);
+      await e.setViewportSize({width:390,height:844});
+      await e.locator('#seasonFilterToggle').waitFor({state:'hidden'});
+      assert.equal(await e.locator('#searchInput').inputValue(),'天龙');
+      assert.equal(await e.locator('#searchInput').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await metrics(edge),beforeEdge);
       await Promise.all([
         e.waitForRequest(r=>r.url().includes('/api/lineups?')&&new URL(r.url()).searchParams.get('q')==='天龙'),
         e.locator('#searchInput').press('Enter'),
