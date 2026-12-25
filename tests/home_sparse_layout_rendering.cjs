@@ -51,6 +51,7 @@ async function checkScrollExtent(page) {
           });
           await page.locator('[data-sort="ss"]').click();
           await held;
+          await page.locator('.t-skel-skeleton .t-skel-card').first().waitFor();
           assert.equal(await page.locator('.t-skel-skeleton .t-skel-card').count(),3);
           release();
           await waitForResults(page,1);

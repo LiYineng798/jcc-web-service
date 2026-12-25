@@ -42,6 +42,15 @@ def lineup_search_candidates(db, clauses, params, *, latest):
     return db.execute(sql, params).fetchall()
 
 
+def cross_season_titles(db, user, seasons):
+    visible, params = visibility_clause(user, alias='l')
+    placeholders = ','.join('?' for _ in seasons)
+    return db.execute(
+        f'SELECT l.season_id, l.name FROM lineups l WHERE {visible} AND l.season_id IN ({placeholders})',
+        [*params, *seasons],
+    )
+
+
 def fetch_lineup_rows(db, clauses, params, user=None, limit=None, offset=None, lineup_ids=None):
     joins = ['JOIN users owner ON owner.id = l.user_id']
     select_fields = [

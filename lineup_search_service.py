@@ -41,7 +41,25 @@ def _canonical(text):
 @lru_cache(maxsize=8192)
 def _title(name):
     text = _compact(name)
-    return text, _canonical(text)
+    if text == '易':
+        return text, '易大师', [(0, 1)] * 3, ((0, 1),)
+    units = tuple((m.start(), m.end()) for m in _ALIASES.finditer(text))
+    # Each normalized character points back to its original compact title span.
+    spans = []
+    segments = []
+    last = 0
+    for start, end in units:
+        spans.extend((i, i + 1) for i in range(last, start))
+        canonical = _GROUP[text[start:end]][0]
+        segments.extend((text[last:start], canonical))
+        if canonical == text[start:end]:
+            spans.extend((i, i + 1) for i in range(start, end))
+        else:
+            spans.extend([(start, end)] * len(canonical))
+        last = end
+    spans.extend((i, i + 1) for i in range(last, len(text)))
+    segments.append(text[last:])
+    return text, ''.join(segments), spans, units
 
 
 @lru_cache(maxsize=4096)
@@ -50,59 +68,79 @@ def _chinese_syllables(text):
 
 
 def _syllables(text):
-    # Reuse readings across numbered variants. Leave digits and Latin characters intact.
     parts = list(text)
     for match in _HAN.finditer(text):
         parts[match.start():match.end()] = _chinese_syllables(match[0])
-    return parts
+    return tuple(parts)
 
 
-def _reading(syllables, replacement=()):
-    full = ''.join(syllables)
-    initials = ''.join(part[0] for part in syllables)
+def _reading(parts, start=0, stop=0, delta=0):
     offsets = [0]
-    for part in syllables:
+    for part in parts:
         offsets.append(offsets[-1] + len(part))
-    return full, initials, tuple(offsets), ''.join(replacement), ''.join(s[0] for s in replacement)
+    return parts, ''.join(parts), ''.join(s[0] for s in parts), tuple(offsets), start, stop, delta
 
 
 @lru_cache(maxsize=4096)
-def _readings(text):
-    """Expand one named unit at a time, never the product of all aliases in a title."""
+def _readings(text, units):
+    """Expand one unit at a time. Track the replaced span to map hits back to the title."""
     original = _syllables(text)
     keys = [_reading(original)]
-    if text == '易':
-        text = '易大师'
-    unit_initials = set()
-    for match in _ALIASES.finditer(text):
-        before, after = original[:match.start()], original[match.end():]
-        unit_initials.add(''.join(s[0] for s in original[match.start():match.end()]))
-        for alias in _GROUP[match[0]]:
-            # English handles already match via canonical names. Do not turn e.g. Jax
-            # into a phonetic match for "ax" (暗星).
-            if alias == match[0] or (alias.isascii() and not alias.isdigit()):
+    for start, end in units:
+        name = text[start:end]
+        for alias in _GROUP['易大师' if name == '易' else name]:
+            if alias == name or (alias.isascii() and not alias.isdigit()):
                 continue
-            replacement = _syllables(alias)
-            keys.append(_reading(before + replacement + after, replacement))
-    return tuple(keys), frozenset(unit_initials)
+            parts = original[:start] + _syllables(alias) + original[end:]
+            stop = start + len(alias)
+            keys.append(_reading(parts, start, stop, stop - end))
+    return keys
 
 
-def _position(text, term):
-    if text == term:
-        return 3
-    if text.startswith(term):
-        return 2
-    return int(term in text)
+def _position(length, start, end):
+    return 1 if start else 3 if end == length else 2
 
 
-def _pinyin_position(full, offsets, term):
-    # Avoid inner-syllable hits (e.g. an in shan), including at join points.
-    index = full.find(term)
-    while index >= 0:
-        if index in offsets and index + len(term) in offsets:
-            return 3 if term == full else 2 if index == 0 else 1
-        index = full.find(term, index + 1)
+def _mixed_end(parts, start, term):
+    """Match a sequence of whole syllables or initials, never arbitrary letter fragments."""
+    positions = {0}
+    for index in range(start, len(parts)):
+        part = parts[index]
+        following = set()
+        for pos in positions:
+            if part[0] == term[pos]:
+                following.add(pos + 1)
+                if len(part) > 1 and term.startswith(part, pos):
+                    following.add(pos + len(part))
+        if len(term) in following:
+            return index + 1
+        if not following:
+            break
+        positions = following
     return 0
+
+
+def _phonetic_hits(reading, term):
+    parts, full, initials, offsets, left, right, delta = reading
+    # Match only at syllable boundaries. A replacement must be covered in full.
+    start = initials.find(term[0])
+    while start >= 0:
+        if right and start > left:
+            return
+        offset = offsets[start]
+        end = 0
+        if full.startswith(term, offset) and offset + len(term) in offsets:
+            end = offsets.index(offset + len(term))
+            weights = (0, 45, 65, 85)
+        elif initials.startswith(term, start):
+            end = start + len(term)
+            weights = (0, 25, 35, 40)
+        elif len(term) >= 3:
+            end = _mixed_end(parts, start, term)
+            weights = (0, 32, 42, 55)
+        if end and end >= right:
+            yield weights[_position(len(parts), start, end)] - bool(right), start, end - delta
+        start = initials.find(term[0], start + 1)
 
 
 class _Term:
@@ -112,41 +150,77 @@ class _Term:
         self.latin = self.term.replace('ü', 'v').replace('nuqiang', 'nvqiang')
         self.use_pinyin = len(self.latin) >= 2 and self.latin.isascii() and self.latin.isalnum() and not self.latin.isdigit()
 
-    def score(self, text, canonical):
-        """Full title > prefix > infix. Prefer direct text, then equivalent names, then spelling."""
-        literal = _position(text, self.term)
-        if literal == 3:
-            return 100
-        score = (0, 60, 80)[literal]
-        if len(self.term) >= 2 or self.term in _GROUP or self.term != self.canonical:
-            score = max(score, (0, 50, 70, 90)[_position(canonical, self.canonical)])
-        if self.use_pinyin and score < 85:
-            readings, unit_initials = _readings(text)
-            for full, initials, offsets, alias, short in readings:
-                # An expanded alias must be covered in full. "jie" alone should
-                # not find 女枪 just because 厄运小姐 ends in 姐.
-                if alias in self.latin:
-                    position = _pinyin_position(full, offsets, self.latin)
-                    score = max(score, (0, 45, 65, 85)[position] - bool(alias))
-                if short in self.latin:
-                    position = _position(initials, self.latin)
-                    if position:
-                        # For "ks", prefer 卡莎 over the tail of 贾克斯.
-                        unit = self.latin == short or self.latin in unit_initials
-                        score = max(score, (0, 25, 35, 40)[position] + 2 * unit - bool(short))
-        return score
+    def match(self, title):
+        text, canonical, spans, units = title
+        best = (0, 0, 0)
+        start = text.find(self.term)
+        if start >= 0:
+            end = start + len(self.term)
+            best = ((0, 60, 80, 100)[_position(len(text), start, end)], start, end)
+        if best[0] < 90 and (len(self.term) >= 2 or self.term in _GROUP or self.term != self.canonical):
+            start = canonical.find(self.canonical)
+            if start >= 0:
+                end = start + len(self.canonical)
+                score = (0, 50, 70, 90)[_position(len(canonical), start, end)]
+                if score > best[0]:
+                    best = (score, spans[start][0], spans[end - 1][1])
+        if self.use_pinyin and best[0] < 85:
+            for reading in _readings(text, units):
+                for score, start, end in _phonetic_hits(reading, self.latin):
+                    # Short initials must not cut through a known name (ks in 贾克斯).
+                    if len(self.latin) <= 3 and score <= 40:
+                        if any(a < start < b or a < end < b for a, b in units):
+                            continue
+                        if (start, end) in units:
+                            score += 2
+                    if score > best[0]:
+                        best = score, start, end
+        return best
 
 
 class LineupSearch:
     def __init__(self, query):
         self.phrase = _Term(query)
-        # Also allow mixed input (暗星lw) or separate keywords (卡莎 暗星).
         words = dict.fromkeys(_WORDS.findall(normalize('NFKC', query).casefold()))
         self.words = [_Term(word) for word in words] if 1 < len(words) <= 8 else []
 
-    def score(self, name):
+    def _match(self, name):
         title = _title(name)
-        score = self.phrase.score(*title)
-        if not score and self.words and all(word.score(*title) for word in self.words):
-            return 10
-        return score
+        score, start, end = self.phrase.match(title)
+        if score:
+            return score, [(start, end)]
+        hits = []
+        for word in self.words:
+            quality, start, end = word.match(title)
+            if not quality:
+                return 0, []
+            hits.append((start, end))
+        if not hits:
+            return 0, []
+        # Rank separated words independently of their input order. Prefer nearby
+        # matches that together cover the title, then use the tab's own ordering.
+        ranges = []
+        for start, end in sorted(hits):
+            if ranges and start <= ranges[-1][1]:
+                ranges[-1] = (ranges[-1][0], max(end, ranges[-1][1]))
+            else:
+                ranges.append((start, end))
+        covered = sum(end - start for start, end in ranges)
+        gap = ranges[-1][1] - ranges[0][0] - covered
+        return 1 + 12 * covered / len(title[0]) + 8 / (1 + gap) + (ranges[0][0] == 0), ranges
+
+    def score(self, name):
+        return self._match(name)[0]
+
+    def highlights(self, name):
+        """Return code point offsets in the untouched title, never markup."""
+        _, ranges = self._match(name)
+        if not ranges:
+            return []
+        positions = []
+        for index, char in enumerate(name):
+            normalized = normalize('NFKC', char).casefold()
+            positions.extend([index] * len(_SEPARATORS.sub('', normalized)))
+        if len(positions) != len(_title(name)[0]):
+            return []
+        return [[positions[a], positions[b - 1] + 1] for a, b in ranges]

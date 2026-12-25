@@ -1098,6 +1098,26 @@ textarea:focus {
   #listHeading:not(.has-live-update) .season-menu { left: auto; right: -54px; }
 }
 
+#listHeading:not(.has-live-update) .current-display-count:has(> bdi) {
+  display: flex;
+  gap: .25em;
+  max-width: 7em;
+}
+
+#listHeading .current-display-count bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#lineupList.is-refreshing {
+  opacity: .6;
+  transition: opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lineupList.is-refreshing { transition: none; }
+}
+
 .list-heading {
   align-items: end;
 }
@@ -2122,6 +2142,13 @@ a.author-link:hover {
 
   .card-actions .small-button {
     flex: 1 1 calc(50% - 8px);
+  }
+
+  #emptyState .empty-actions .small-button {
+    flex-basis: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: .875rem;
   }
 
   .t-skel-action {

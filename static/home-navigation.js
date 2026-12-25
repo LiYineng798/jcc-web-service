@@ -2,6 +2,7 @@
   const KEY = 'jccHomeReturn:v1';
   const MAX_AGE = 30 * 60 * 1000;
   let returnTarget = '';
+  let cancelRestore = () => {};
   function stored() {
     try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return null; }
   }
@@ -23,9 +24,18 @@
   function save(state, target = returnTarget) {
     returnTarget = target;
     const snapshot = capture(state, target);
+    if (state.query && state.searchOrigin) snapshot.searchOrigin = state.searchOrigin;
     try { history.replaceState({ ...(history.state || {}), jccHome: snapshot }, '', location.href); } catch (_) {}
     try { sessionStorage.setItem(KEY, JSON.stringify(snapshot)); } catch (_) {}
     return snapshot;
+  }
+  function searchOrigin(state) {
+    const point = state.searchOrigin;
+    if (!valid(point) || point.owner !== owner(state.user) || point.query !== '' ||
+        point.view !== state.view || point.sort !== state.sort ||
+        point.lineupSeason !== state.selectedLineupSeasonId ||
+        !Number.isInteger(point.page) || point.page < 1 || point.page > 100000) return null;
+    return point;
   }
   function read(user) {
     const params = new URLSearchParams(location.search);
@@ -48,13 +58,16 @@
   }
   async function restorePosition(snapshot) {
     if (!snapshot) return;
+    cancelRestore();
     const tabs = document.querySelector('#tabs');
     if (tabs) tabs.scrollLeft = snapshot.tabsX || 0;
     let cancelled = false;
     const cancel = () => { cancelled = true; };
+    cancelRestore = cancel;
     const keys = event => { if (['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(event.key)) cancel(); };
     global.addEventListener('wheel', cancel, { once: true, passive: true });
     global.addEventListener('touchstart', cancel, { once: true, passive: true });
+    global.addEventListener('pointerdown', cancel, { once: true, passive: true });
     global.addEventListener('keydown', keys);
     const position = () => {
       if (cancelled) return;
@@ -71,6 +84,7 @@
     observer?.disconnect();
     global.removeEventListener('wheel',cancel);
     global.removeEventListener('touchstart',cancel);
+    global.removeEventListener('pointerdown',cancel);
     global.removeEventListener('keydown',keys);
   }
   function install(state) {
@@ -95,5 +109,6 @@
       }
     });
   });
-  global.JccHomeNavigation = { save, read, install, restorePosition, consumeFlag };
+  global.JccHomeNavigation = { save, read, install, capture, searchOrigin, restorePosition, consumeFlag,
+    cancelRestore: () => cancelRestore() };
 })(window);

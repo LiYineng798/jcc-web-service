@@ -8,6 +8,7 @@ from lineup_search_service import LineupSearch
 from lineups_query import (
     build_list_clauses,
     count_lineups,
+    cross_season_titles,
     fetch_lineup_rows,
     lineup_search_candidates,
     matching_lineup_ids,
@@ -30,6 +31,24 @@ def build_home_stats_payload():
         "SELECT COUNT(*) AS total FROM lineups WHERE status = 'normal'"
     ).fetchone()
     return {'total_public_lineups': int(row['total'] or 0)}
+
+
+def matching_other_seasons(user, query, current):
+    """Only invoked by the explicit cross-season action on an empty result."""
+    if not query or len(query) > 80:
+        return []
+    ids = [s['id'] for s in lineup_season_manifest()['seasons'] if s['id'] != current]
+    if not ids:
+        return []
+    search = LineupSearch(query)
+    found = set()
+    for row in cross_season_titles(get_db(), user, ids):
+        season = row['season_id']
+        if season not in found and search.score(row['name']):
+            found.add(season)
+            if len(found) == len(ids):
+                break
+    return [season for season in ids if season in found]
 
 
 def build_lineups_list_payload(user, view, sort, query, season_id, wants_page, page=None, page_size=None):
@@ -100,6 +119,9 @@ def build_lineups_list_payload(user, view, sort, query, season_id, wants_page, p
         )
         rows_by_id = {row['id']: row for row in rows}
         payload = [serialize_lineup_row(rows_by_id[lineup_id], scores, user=user) for lineup_id in page_ids if lineup_id in rows_by_id]
+        if query and wants_page:
+            for item in payload:
+                item['name_matches'] = search.highlights(item['name'])
         if wants_page:
             result = {
                 'items': payload,

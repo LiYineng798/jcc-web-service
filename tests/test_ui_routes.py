@@ -482,8 +482,9 @@ def test_app_js_clears_search_state_before_reloading_lineups():
     assert "elements.searchClearButton.addEventListener('click', clearLineupSearch)" in js
     assert 'function clearLineupSearch()' in js
     function_body = js.split('function clearLineupSearch()', 1)[1].split('\n}', 1)[0]
-    assert function_body.index("state.query = ''") < function_body.index('loadLineups()')
-    assert function_body.index('state.page = 1') < function_body.index('loadLineups()')
+    assert function_body.index('JccHomeNavigation.searchOrigin(state)') < function_body.index("state.query = ''")
+    assert function_body.index("state.query = ''") < function_body.index('loadLineups({ restore })')
+    assert function_body.index('state.page = restore?.page || 1') < function_body.index('loadLineups({ restore })')
 
 
 def test_home_transition_module_builds_lineup_skeletons_and_reveals():
