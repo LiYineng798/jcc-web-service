@@ -150,7 +150,8 @@
     button,
   });
   const renderExperienceFromModule = window.JccAdminExperience.createRenderer({workbenchPanel,empty,button});
-  const searchReview = window.JccSearchReview.create({api, workbenchPanel, shiftExperienceDate});
+  const aliases = window.JccLineupAliases.create({api, workbenchPanel});
+  const searchReview = window.JccSearchReview.create({api, workbenchPanel, shiftExperienceDate, aliases});
   const renderSeasonDisplayHub = window.JccAdminSeasonDisplay.createRenderer({
     getDisplay: (kind) => state.seasonDisplays[kind],
     getUi: (kind) => state.seasonDisplayUi[kind],
@@ -229,8 +230,8 @@
     render();
     // Links from the deck editor return straight to the submission queue.
     if (location.hash === '#deck-submissions') await activateTab('deck-submissions');
-    if (location.hash === '#search-review') {
-      state.analyticsWorkspace = 'review';
+    if (['#search-review', '#lineup-aliases'].includes(location.hash)) {
+      state.analyticsWorkspace = location.hash === '#search-review' ? 'review' : 'aliases';
       await activateTab('analytics');
     }
   }
@@ -1454,7 +1455,7 @@
 
   function renderAnalyticsWorkspace() {
     const wrap=el('div');const tabs=el('div','card-actions experience-switch');
-    [['growth','注册与活跃'],['experience','搜索与设备'],['review','搜索排查']].forEach(([key,label])=>{
+    [['growth','注册与活跃'],['experience','搜索与设备'],['review','搜索排查'],['aliases','别名库']].forEach(([key,label])=>{
       const tab = button(label,async()=>{
         state.analyticsWorkspace=key;render();
         if(key==='experience'&&!state.experience.data&&!state.experience.loading) await queryExperience(state.experience.start,state.experience.end);
@@ -1464,6 +1465,10 @@
       tabs.append(tab);
     });
     wrap.append(tabs);
+    if (state.analyticsWorkspace === 'aliases') {
+      wrap.append(aliases.view());
+      return wrap;
+    }
     if (state.analyticsWorkspace === 'review') {
       wrap.append(searchReview.view());
       return wrap;

@@ -1,6 +1,6 @@
 """Rank visible lineup titles. No user, season, result or query data in the title caches."""
 from bisect import bisect_right
-from functools import lru_cache
+from functools import lru_cache, partial
 import re
 from unicodedata import normalize
 
@@ -9,7 +9,6 @@ from pypinyin import lazy_pinyin
 from lineup_search_aliases import NAME_GROUPS
 
 
-_GROUP = {name: group for group in NAME_GROUPS for name in group}
 _SEPARATORS = re.compile(r"[\s·・'’【】\[\]（）()]+")
 _HAN = re.compile(r'[\u3400-\u9fff]+')
 _WORDS = re.compile(r'[a-zü]+|[0-9]+|[^\sa-zü0-9]+')
@@ -21,15 +20,29 @@ _MATCH_BANDS = (10, 14, 18, 24, 34, 39, 44, 64, 84)
 
 
 def _alternatives(names):
-    return '|'.join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    return '|'.join(re.escape(name) for name in sorted(names, key=len, reverse=True)) or r'(?!)'
 
 
-# Longest first (卡牌大师 before 卡牌). Match Latin handles and numbers as units.
-_ALIASES = re.compile(
-    _alternatives(n for n in _GROUP if not n.isascii())
-    + r'|(?<![a-z])(?:' + _alternatives(n for n in _GROUP if n.isascii() and not n.isdigit()) + r')(?![a-z])'
-    + r'|(?<!\d)(?:' + _alternatives(n for n in _GROUP if n.isdigit()) + r')(?!\d)'
-)
+class AliasIndex:
+    """Each search uses one immutable snapshot, including for cached title readings."""
+    def __init__(self, groups):
+        self.names = {name: group for group in groups for name in group}
+        # Longest first (卡牌大师 before 卡牌). Match Latin handles and numbers as units.
+        self.pattern = re.compile(
+            _alternatives(n for n in self.names if not n.isascii())
+            + r'|(?<![a-z])(?:' + _alternatives(n for n in self.names if n.isascii() and not n.isdigit()) + r')(?![a-z])'
+            + r'|(?<!\d)(?:' + _alternatives(n for n in self.names if n.isdigit()) + r')(?!\d)'
+        )
+
+        # Drop cached titles and derived spellings when this snapshot expires.
+        self.title = lru_cache(maxsize=8192)(partial(_title, self.pattern, self.names))
+        self.readings = lru_cache(maxsize=4096)(partial(_readings, self.names))
+
+    def canonical(self, text):
+        # Avoid treating the character in 容易 as a champion.
+        if text == '易':
+            return '易大师'
+        return self.pattern.sub(lambda m: self.names[m[0]][0], text)
 
 
 def _compact(value):
@@ -37,26 +50,18 @@ def _compact(value):
     return _SEPARATORS.sub('', text) or text
 
 
-def _canonical(text):
-    # The one-character champion name is also common in words such as 容易.
-    if text == '易':
-        return '易大师'
-    return _ALIASES.sub(lambda m: _GROUP[m[0]][0], text)
-
-
-@lru_cache(maxsize=8192)
-def _title(name):
+def _title(pattern, names, name):
     text = _compact(name)
     if text == '易':
         return text, '易大师', [(0, 1)] * 3, ((0, 1),)
-    units = tuple((m.start(), m.end()) for m in _ALIASES.finditer(text))
+    units = tuple((m.start(), m.end()) for m in pattern.finditer(text))
     # Each normalized character points back to its original compact title span.
     spans = []
     segments = []
     last = 0
     for start, end in units:
         spans.extend((i, i + 1) for i in range(last, start))
-        canonical = _GROUP[text[start:end]][0]
+        canonical = names[text[start:end]][0]
         segments.extend((text[last:start], canonical))
         if canonical == text[start:end]:
             spans.extend((i, i + 1) for i in range(start, end))
@@ -87,14 +92,13 @@ def _reading(parts, start=0, stop=0, delta=0):
     return parts, ''.join(parts), ''.join(s[0] for s in parts), tuple(offsets), start, stop, delta
 
 
-@lru_cache(maxsize=4096)
-def _readings(text, units):
+def _readings(names, text, units):
     """Expand one unit at a time. Track the replaced span to map hits back to the title."""
     original = _syllables(text)
     keys = [_reading(original)]
     for start, end in units:
         name = text[start:end]
-        for alias in _GROUP['易大师' if name == '易' else name]:
+        for alias in names['易大师' if name == '易' else name]:
             if alias == name or (alias.isascii() and not alias.isdigit()):
                 continue
             parts = original[:start] + _syllables(alias) + original[end:]
@@ -150,9 +154,10 @@ def _phonetic_hits(reading, term):
 
 
 class _Term:
-    def __init__(self, query):
+    def __init__(self, query, index):
+        self.index = index
         self.term = _compact(query)
-        self.canonical = _canonical(self.term)
+        self.canonical = index.canonical(self.term)
         self.latin = self.term.replace('ü', 'v').replace('nuqiang', 'nvqiang')
         self.use_pinyin = len(self.latin) >= 2 and self.latin.isascii() and self.latin.isalnum() and not self.latin.isdigit()
 
@@ -163,7 +168,7 @@ class _Term:
         if start >= 0:
             end = start + len(self.term)
             best = ((0, 60, 80, 100)[_position(len(text), start, end)], start, end)
-        if best[0] < 90 and (len(self.term) >= 2 or self.term in _GROUP or self.term != self.canonical):
+        if best[0] < 90 and (len(self.term) >= 2 or self.term in self.index.names or self.term != self.canonical):
             start = canonical.find(self.canonical)
             if start >= 0:
                 end = start + len(self.canonical)
@@ -171,7 +176,7 @@ class _Term:
                 if score > best[0]:
                     best = (score, spans[start][0], spans[end - 1][1])
         if self.use_pinyin and best[0] < 85:
-            for reading in _readings(text, units):
+            for reading in self.index.readings(text, units):
                 for score, start, end in _phonetic_hits(reading, self.latin):
                     # Short initials must not cut through a known name (ks in 贾克斯).
                     if len(self.latin) <= 3 and score <= 40:
@@ -184,14 +189,18 @@ class _Term:
         return best
 
 
+DEFAULT_ALIASES = AliasIndex(NAME_GROUPS)
+
+
 class LineupSearch:
-    def __init__(self, query):
-        self.phrase = _Term(query)
+    def __init__(self, query, index=DEFAULT_ALIASES):
+        self.index = index
+        self.phrase = _Term(query, index)
         words = dict.fromkeys(_WORDS.findall(normalize('NFKC', query).casefold()))
-        self.words = [_Term(word) for word in words] if 1 < len(words) <= 8 else []
+        self.words = [_Term(word, index) for word in words] if 1 < len(words) <= 8 else []
 
     def _match(self, name):
-        title = _title(name)
+        title = self.index.title(name)
         score, start, end = self.phrase.match(title)
         if score:
             return score, [(start, end)]
@@ -234,6 +243,6 @@ class LineupSearch:
         for index, char in enumerate(name):
             normalized = normalize('NFKC', char).casefold()
             positions.extend([index] * len(_SEPARATORS.sub('', normalized)))
-        if len(positions) != len(_title(name)[0]):
+        if len(positions) != len(self.index.title(name)[0]):
             return []
         return [[positions[a], positions[b - 1] + 1] for a, b in ranges]

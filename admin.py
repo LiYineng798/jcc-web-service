@@ -25,6 +25,7 @@ from admin_lineup_service import (
     preview_bulk_import_lineups,
     update_admin_lineup,
 )
+from lineup_alias_service import AliasConflict, edit_aliases, list_aliases
 from lineup_moderation_service import attach_admin_moderation
 from admin_pagination import paginate_rows, parse_page, parse_page_size
 from admin_report_service import build_report_list_query, resolve_report
@@ -185,6 +186,29 @@ def admin_disable_user(user_id):
         return error
     disable_user(get_db(), admin['id'], user_id)
     return '', 204
+
+
+@admin_bp.get('/api/admin/lineup-aliases')
+@admin_bp.put('/api/admin/lineup-aliases')
+@admin_bp.post('/api/admin/lineup-aliases/preview')
+def admin_lineup_aliases():
+    admin, error = admin_required()
+    if error:
+        return error
+    try:
+        if request.method in ('GET', 'HEAD'):
+            payload = list_aliases()
+        elif not request.headers.get('X-CSRF-Token'):
+            return jsonify(error='CSRF 校验失败'), 403
+        else:
+            payload = edit_aliases(admin['id'], request.get_json(silent=True), preview=request.method == 'POST')
+    except AliasConflict as error:
+        return jsonify(error=str(error)), 409
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    response = jsonify(payload)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @admin_bp.get('/api/admin/lineups')

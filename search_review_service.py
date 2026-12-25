@@ -10,7 +10,7 @@ from db import get_db
 from device_type import DEVICE_LABELS
 from experience_service import NON_ADMIN_SCOPE, SORT_LABELS, normalize_range
 from lineup_cache import TimedCache
-from lineup_search_service import LineupSearch
+from lineup_alias_service import active_search
 from lineups_utils import lineup_season_manifest
 from scoring import score_map
 
@@ -158,7 +158,7 @@ def review_search_results(data):
     if not isinstance(season, str) or not season or len(season) > 100:
         raise ValueError('请选择赛季')
     db = get_db()
-    search = LineupSearch(data['query'])
+    search = active_search(db, data['query'])
     seasons = [s['id'] for s in lineup_season_manifest()['seasons']]
     counts = {key: 0 for key in seasons}
     matches = []

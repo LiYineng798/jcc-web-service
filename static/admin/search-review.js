@@ -25,7 +25,7 @@
     return input;
   }
 
-  function inventory(data, seasons, item) {
+  function inventory(data, seasons, item, addAlias) {
     const content = el('div', 'review-inventory');
     const current = data.total == null ? '本赛季已下架' : '本赛季 ' + data.total + ' 套';
     const ss = data.ss == null || data.total == null ? '' : ' · SS ' + data.ss + ' 套';
@@ -55,11 +55,12 @@
     else if (elsewhere.length) reason = '仅在其他赛季有匹配，建议核对所属赛季。';
     else if (item.followup) reason = '核对改搜词与原词是否指同一阵容。';
     advice.append(el('p', '', reason));
+    if (data.total === 0 && !elsewhere.length) advice.append(button('添加别名', addAlias));
     content.append(local, other, advice);
     return content;
   }
 
-  function create({ api, workbenchPanel, shiftExperienceDate }) {
+  function create({ api, workbenchPanel, shiftExperienceDate, aliases }) {
     let panel, results, status, season, scope, device, start, end, week, month;
     let controller, activeDetail, loadedAt = 0;
     let period = '7';
@@ -144,7 +145,13 @@
           body: JSON.stringify({ query: item.query, season: item.season_id, scope: item.scope }),
         });
         if (!request.signal.aborted) {
-          cell.replaceChildren(inventory(data, seasons, item), comparison(item, request.signal));
+          const addAlias = (_, control) => aliases.suggest(item, control, () => {
+            if (request.signal.aborted || !row.isConnected) return;
+            closeDetail();
+            trigger.focus({ preventScroll: true });
+            toggleDetail(trigger, anchor, item, seasons);
+          });
+          cell.replaceChildren(inventory(data, seasons, item, addAlias), comparison(item, request.signal));
         }
       } catch (error) {
         if (request.signal.aborted) return;
@@ -282,6 +289,7 @@
     return {
       view() {
         if (!panel) setup();
+        if (!panel.isConnected) closeDetail();
         if (!controller && Date.now() - loadedAt > 30000) load(period);
         return panel;
       },

@@ -678,7 +678,11 @@ async function performLoadLineups(options, generation) {
   const controller = new AbortController();
   state.requestControllers.lineups = controller;
   try {
-    const response = cachedResponse || await fetchCachedJson('lineups', requestKey, `/api/lineups?${params}`, controller.signal);
+    // Query results and receipts depend on the server's current alias library.
+    const url = `/api/lineups?${params}`;
+    const response = state.query
+      ? await api(url, { signal: controller.signal })
+      : cachedResponse || await fetchCachedJson('lineups', requestKey, url, controller.signal);
     if (state.requestControllers.lineups !== controller || generation !== homeLoadGeneration) return;
     if (!Array.isArray(response.items) || !Number.isInteger(response.total)) throw new Error('阵容数据格式无效');
     state.lineups = response.items || [];

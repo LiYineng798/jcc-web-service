@@ -4,7 +4,7 @@ from lineup_cache import (
     home_view_cache_key,
     set_home_view_cache,
 )
-from lineup_search_service import LineupSearch
+from lineup_alias_service import active_search
 from lineups_query import (
     build_list_clauses,
     count_lineups,
@@ -40,9 +40,10 @@ def matching_other_seasons(user, query, current):
     ids = [s['id'] for s in lineup_season_manifest()['seasons'] if s['id'] != current]
     if not ids:
         return []
-    search = LineupSearch(query)
+    db = get_db()
+    search = active_search(db, query)
     found = set()
-    for row in cross_season_titles(get_db(), user, ids):
+    for row in cross_season_titles(db, user, ids):
         season = row['season_id']
         if season not in found and search.score(row['name']):
             found.add(season)
@@ -80,7 +81,7 @@ def build_lineups_list_payload(user, view, sort, query, season_id, wants_page, p
     ranked_tab = sort in {'hot', 'ss', 'rising', 'recommended'}
     if query or ranked_tab:
         if query:
-            search = LineupSearch(query)
+            search = active_search(db, query)
             candidates = lineup_search_candidates(db, clauses, params)
             relevance = {row['id']: key for row in candidates
                          if (key := search.sort_key(row['name'], row['updated_at']))}

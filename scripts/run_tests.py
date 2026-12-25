@@ -24,7 +24,7 @@ MODULES = {
     'seasons': 'season_packages season_lifecycle season_visibility season_registration '
                'time_card_packages season_library_build admin_season_display',
     'automation': 'automation automation_live_upload automation_live_images notice_targets',
-    'lineups': 'lineup_permissions lineup_moderation lineup_read_service lineup_search lineup_write_service '
+    'lineups': 'lineup_permissions lineup_moderation lineup_read_service lineup_search lineup_aliases lineup_write_service '
                'lineup_interaction_service lineup_account_service lineups_query lineups_serialization '
                'lineups_utils lineup_detail_ui interactions add_lineup_bug lineup_bridge_service scoring',
     'decks': 'orange_decks orange_deck_data_schema deck_codes_permissions deck_lineup_codes '
@@ -39,7 +39,7 @@ CORE = (
     QUICK, MODULES['accounts'], MODULES['db'], MODULES['library'], MODULES['simulator'],
     MODULES['automation'],
     'admin admin_user_service admin_audit_workspace admin_live_season_display experience search_review '
-    'lineup_permissions lineup_moderation lineup_search lineup_write_service deck_codes_permissions '
+    'lineup_permissions lineup_moderation lineup_search lineup_aliases lineup_write_service deck_codes_permissions '
     'deck_lineup_codes deck_submissions deck_copies live_comp_versions '
     'live_comp_upload_admin season_packages repository_safety suite_runner',
 )
