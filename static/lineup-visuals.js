@@ -1,0 +1,15 @@
+const UI_ROOT = "/static/tools/lineup-simulator/ui";
+const TRAIT_FRAMES = ["0.svg", "game-bronze.png", "game-silver.png", "game-gold.png", "game-colorful.png"];
+const STAR_IMAGES = ["hex-stars-1.png", "stars-silver-2.png", "stars-gold-3.png", "hero-star-4.png"];
+
+function lineupTraitFrame(styleIndex) {
+  const file = styleIndex === "unique" ? "unique.svg" : TRAIT_FRAMES[styleIndex] || TRAIT_FRAMES[0];
+  return `${UI_ROOT}/${file}`;
+}
+
+function unitStarIcons(stars) {
+  const file = STAR_IMAGES[stars - 1] || STAR_IMAGES[0];
+  const image = `<img src="${UI_ROOT}/${file}" draggable="false" alt="">`;
+  // The first three assets are complete rows. The green asset is a single star.
+  return `<span class="lineup-stars" data-stars="${stars}" aria-hidden="true">${stars === 4 ? image.repeat(4) : image}</span>`;
+}

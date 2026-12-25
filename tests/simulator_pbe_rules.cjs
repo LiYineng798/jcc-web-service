@@ -13,7 +13,7 @@ const sandbox = { URLSearchParams, TextEncoder, TextDecoder, Uint8Array, DataVie
   window: {parent: {postMessage: message => { sandbox.formation = message; }}},
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('static/unit-star-icons.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('static/lineup-visuals.js', 'utf8'), sandbox);
 vm.runInContext(source + `
 renderTraitSummary = () => {}; renderComponentSummary = () => {}; syncLibrarySelectionState = () => {}; renderSelectedAugments = () => {}; hidePopover = () => {};
 showToast = message => { globalThis.message = message; };
@@ -192,7 +192,13 @@ assert.equal(a.hydrateBoard([slot('919103',99)])[0].stars,4);
 assert.equal(a.hydrateBoard([{championId:'919103',items:[],star:3}])[0].stars,3); // Stored deck payload
 assert.equal(a.unitStars({stars:Infinity}),1);
 assert.match(a.unitStarsHtml(s.board[0],0),/4星/);
-assert.equal((a.unitStarsHtml(s.board[0],0).match(/<path /g)||[]).length,4);
+for (const [stars, file, count] of [[1,'hex-stars-1.png',1], [2,'stars-silver-2.png',1], [3,'stars-gold-3.png',1], [4,'hero-star-4.png',4]]) {
+  const html = a.unitStarsHtml(slot('919103', stars), 0);
+  assert.deepEqual([...html.matchAll(/<img src="[^"]+\/([^"/]+)"/g)].map(m => m[1]), Array(count).fill(file));
+}
+for (const [tier,file] of [[0,'0.svg'], [1,'game-bronze.png'], [2,'game-silver.png'], [3,'game-gold.png'], [4,'game-colorful.png'], ['unique','unique.svg']]) {
+  assert.equal(sandbox.lineupTraitFrame(tier), '/static/tools/lineup-simulator/ui/' + file);
+}
 s.board=[slot('rakan-clone')];a.cycleUnitStars(0);assert.equal(s.board[0].stars,1);
 s.board=[slot('919103',4)];a.removeUnit(0);assert.equal(s.board[0],null);a.applyHistory(s.historyIndex-1);assert.equal(s.board[0].stars,4);
 // Other seasons preserve stars through JSON, retaining JCC2 for one-star boards.

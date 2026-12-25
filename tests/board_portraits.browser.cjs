@@ -27,6 +27,26 @@ async function checkPortraits(page, selector, inset) {
   }
 }
 
+async function checkStarImages(page, selector) {
+  const stars = page.locator(selector + ' .lineup-stars');
+  assert.ok(await stars.count());
+  const sizes = await stars.evaluateAll(rows => Promise.all(rows.map(async row => {
+    const rank = Number(row.dataset.stars);
+    const image = row.querySelector('img');
+    await image.decode();
+    const core = [0, 44, 40, 40, 25][rank];
+    return {
+      count: row.childElementCount, rank,
+      visible: image.getBoundingClientRect().width * core / image.naturalWidth,
+      target: parseFloat(getComputedStyle(row).fontSize),
+    };
+  })));
+  for (const {count, rank, visible, target} of sizes) {
+    assert.equal(count, rank === 4 ? 4 : 1);
+    assert.ok(visible > 0 && Math.abs(visible - target) < .1);
+  }
+}
+
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
@@ -38,11 +58,21 @@ async function checkPortraits(page, selector, inset) {
       await page.locator('.formation-portrait img').first().waitFor();
       await page.locator('.formation-portrait img').evaluateAll(imgs => Promise.all(imgs.map(i => i.decode())));
       await checkPortraits(page, '.formation-portrait img', 3);
+      await checkStarImages(page, '.formation-unit');
       if (out) await page.locator('.formation-board').screenshot({path:path.join(out,`${name}-${mobile}-live.png`)});
       await page.goto(`${base}/tools/lineup-simulator`);
       await page.locator('.hero-button:not(.is-locked)').first().click();
       await page.locator('.unit-portrait-image').first().evaluate(i => i.decode());
       await checkPortraits(page, '.hex-board .unit-portrait-image', 3);
+      await checkStarImages(page, '#boardGrid');
+      if (!mobile) {
+        const stars = page.locator('#boardGrid .unit-stars').first();
+        for (const rank of [2, 3, 4, 1]) {
+          await stars.click();
+          assert.equal(await stars.locator('.lineup-stars').getAttribute('data-stars'), String(rank));
+          await checkStarImages(page, '#boardGrid');
+        }
+      }
       if (out) await page.locator('.hex-board').screenshot({path:path.join(out,`${name}-${mobile}-sim.png`)});
       if (!mobile) {
         const source = page.locator('.hex-cell.has-unit').first();

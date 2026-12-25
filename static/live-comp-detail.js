@@ -104,10 +104,9 @@
 
   if (traitPanel && activatedTraits.length > 0) {
     traitPanel.parentElement.hidden = false;
-    const UI_ROOT = '/static/tools/lineup-simulator/ui';
     traitPanel.innerHTML = activatedTraits.map(({ trait, count, styleIndex }) => {
       const breakpointText = [...new Set((trait.breakpoints || []).map(bp => Number(bp.min_units)))].sort((a, b) => a - b).join(' / ');
-      const background = styleIndex === 'unique' ? `${UI_ROOT}/unique.svg` : `${UI_ROOT}/${styleIndex}.svg`;
+      const background = lineupTraitFrame(styleIndex);
       const iconPath = trait.image?.optimized_local_path || trait.image?.local_path;
       return `<div class="trait-row" style="--trait-color:${TRAIT_STYLE_COLORS[styleIndex]}">
         <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${iconPath ? `<img class="trait-badge-icon" src="${asset(iconPath)}" alt="" />` : ''}</span>
@@ -150,12 +149,12 @@
       name.style.setProperty('--name-columns', Math.max(1, Math.ceil(Array.from(unitName).length / 2)));
       name.textContent = unitName;
       wrap.append(portrait, name);
-      const stars = Math.min(4, Math.max(1, Number(unit.star) || 1));
+      const stars = Math.min(4, Math.max(1, Math.floor(Number(unit.star)) || 1));
       const star = document.createElement('span');
       star.className = 'formation-star';
       star.setAttribute('role', 'img');
       star.setAttribute('aria-label', `${stars}星`);
-      star.innerHTML = unitStarIcons(stars, index);
+      star.innerHTML = unitStarIcons(stars);
       wrap.append(star);
       const equipment = document.createElement('span');
       equipment.className = 'formation-items';

@@ -32,9 +32,7 @@
 * { box-sizing: border-box; }
 
 /* Stars remain part of the board image; editing controls never enter exports. */
-.unit-stars { position: absolute; z-index: 32; bottom: 27%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 1px; padding: 3px 4px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; white-space: nowrap; }
-.unit-stars svg { width: clamp(9px, calc(var(--hex-w) * .135), 19px); height: clamp(9px, calc(var(--hex-w) * .135), 19px); filter: drop-shadow(0 1px 1px #271803); overflow: visible; }
-.unit-stars .star-palette { position: absolute; width: 0; height: 0; overflow: hidden; }
+.unit-stars { position: absolute; z-index: 32; bottom: 26%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; white-space: nowrap; }
 .unit-stars:focus-visible, .unit-remove:focus-visible, .hex-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .unit-remove { position: absolute; z-index: 45; right: -3px; top: 10%; display: grid; place-items: center; width: 24px; height: 24px; padding: 5px; border: 1px solid #ffffff36; border-radius: 50%; color: #f6eae7; background: #252932; box-shadow: 0 2px 6px #0009; opacity: 0; visibility: hidden; cursor: pointer; }
 .unit-remove svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -146,7 +144,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .trait-summary { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 416px; overflow-y: auto; scrollbar-width: thin; }
 .trait-row { min-height: 43px; display: grid; grid-template-columns: 36px 28px minmax(0, 1fr); align-items: center; gap: 6px; padding: 3px 2px; }
 .trait-badge { grid-column: 1; grid-row: 1; width: 36px; height: 36px; position: relative; display: grid; place-items: center; }
-.trait-badge-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.trait-badge-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .trait-badge-icon { position: relative; z-index: 1; width: 18px; height: 18px; object-fit: contain; filter: brightness(0); opacity: .76; }
 .trait-copy { grid-column: 3; grid-row: 1; min-width: 0; }
 .trait-copy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e5e8ec; font-size: 13px; line-height: 1.2; }
@@ -218,7 +216,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   height: calc(var(--row-step) * 3 + var(--hex-h));
   position: relative;
 }
-.hex-cell { position: absolute; width: var(--hex-w); height: var(--hex-h); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.hex-cell { --carry-size: clamp(13px, calc(var(--hex-w) * .21), 30px); position: absolute; width: var(--hex-w); height: var(--hex-h); padding: 0; border: 0; background: transparent; cursor: pointer; }
 .hex-cell.has-unit { z-index: 2; }
 .hex-cell.has-items { z-index: 20; }
 .hex-cell.has-unit { touch-action: manipulation; user-select: none; cursor: grab; }
@@ -244,8 +242,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   background: linear-gradient(90deg, #69e6cf 2%, #38dec649 5%, transparent 20% 80%, #38dec649 95%, #69e6cf 98%), linear-gradient(transparent 42%, rgba(0,0,0,.82));
 }
 .hex-cell.is-drop-target .hex-floor { background: var(--accent); }
+/* Shift only if the centered row would reach the carry marker. */
+.carry-mark ~ .unit-stars {
+  --clearance: calc(var(--carry-size) - var(--hex-gap) * .65 + 1px);
+  transform: translateX(min(-50%, calc(var(--hex-w) * .5 - var(--clearance) - 100%)));
+}
+.carry-mark ~ .unit-stars .lineup-stars[data-stars="4"] {
+  font-size: min(calc(var(--hex-w) * .15), calc((var(--hex-w) - var(--clearance) - 1px) / 4.88));
+}
 .carry-mark {
-  --size: clamp(13px, calc(var(--hex-w) * .21), 30px);
+  --size: var(--carry-size);
   position: absolute; z-index: 39; right: calc(var(--hex-gap) * -.65); top: calc(50% - var(--size) / 2);
   width: var(--size); height: var(--size); background: var(--unit-color); pointer-events: none;
   clip-path: polygon(17% 0, 83% 0, 100% 64%, 50% 100%, 0 64%);
@@ -266,7 +272,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .hex-board.hide-names .unit-name { display: none; }
 .unit-items { position: absolute; z-index: 40; top: 10px; left: 50%; display: flex; gap: 2px; transform: translateX(-50%); pointer-events: auto; }
 .unit-item { width: 22px; height: 22px; padding: 0; border: 1px solid #c6a84f; border-radius: 3px; background: #111; overflow: hidden; cursor: help; box-shadow: 0 2px 5px #000; }
-.unit-item img { width: 100%; height: 100%; object-fit: cover; }
+.unit-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .unlock-mark { position: absolute; z-index: 41; right: -1px; bottom: 18px; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; }
 .unlock-mark img { width: 100%; height: 100%; object-fit: contain; }
 
@@ -694,7 +700,7 @@ body.export-running { overflow: hidden; }
 .lineup-poster-traits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin-top: 18px; }
 .lineup-poster-trait { min-width: 0; height: 76px; display: grid; grid-template-columns: 48px 25px minmax(0, 1fr); align-items: center; gap: 6px; padding: 6px 0; }
 .lineup-poster-trait-badge { width: 48px; height: 48px; position: relative; display: grid; place-items: center; }
-.lineup-poster-trait-badge > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lineup-poster-trait-badge > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .lineup-poster-trait-icon { position: relative; z-index: 1; width: 25px; height: 25px; object-fit: contain; filter: brightness(0); opacity: .78; }
 .lineup-poster-trait-count { min-width: 25px; color: #f6e3ad; font-size: 17px; font-weight: 800; text-align: center; text-shadow: 0 2px 6px rgba(0,0,0,.75); }
 .lineup-poster-trait strong { min-width: 0; overflow: hidden; color: #f0f1f2; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
@@ -726,11 +732,10 @@ body.export-running { overflow: hidden; }
 }
 
 @container (max-width: 540px) {
-  .carry-mark { --size: max(11px, calc(var(--hex-w) * .24)); top: calc(44% - var(--size) / 2); }
+  .hex-cell { --carry-size: max(11px, calc(var(--hex-w) * .24)); }
+  .carry-mark { top: calc(44% - var(--size) / 2); }
   .unlock-mark { --size: max(10px, calc(var(--hex-w) * .23)); width: var(--size); height: var(--size); left: -1px; right: auto; bottom: calc(56% - var(--size) / 2); }
   .unit-name.is-long { left: 4px; right: 4px; bottom: 4px; font-size: 7px; }
-  .unit-stars { bottom: 28%; padding: 0; gap: .5px; }
-  .unit-stars svg { width: calc(var(--hex-w) * .165); height: calc(var(--hex-w) * .165); }
 }
 
 @container (max-width: 480px) {

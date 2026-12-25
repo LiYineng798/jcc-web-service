@@ -5,7 +5,6 @@ const CREATOR_SEASON = document.querySelector("#simulatorRoot")?.dataset.creator
 // The deck library embeds the creator editor without browser storage: the parent page
 // owns the deck's formation, so neither creator nor simulator drafts are read or replaced.
 const DECK_MODE = Boolean(CREATOR_SEASON) && new URLSearchParams(location.search).get("deck") === "1";
-const UI_ROOT = "/static/tools/lineup-simulator/ui";
 const STORAGE_PREFIX = PREVIEW_RELEASE ? `jcc-simulator-preview:${PREVIEW_RELEASE}:` : CREATOR_SEASON ? "jcc-orange-formation-v1:" : "jcc-simulator-v2:";
 function readPreference(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -1099,7 +1098,7 @@ function removeUnit(index) {
 
 function unitStarsHtml(slot, index) {
   const stars = unitStars(slot);
-  return `<button type="button" class="unit-stars" data-cycle-stars="${index}" aria-label="${stars}星，点击升星" title="右键弈子或点击星标升星">${unitStarIcons(stars, index)}</button>`;
+  return `<button type="button" class="unit-stars" data-cycle-stars="${index}" aria-label="${stars}星，点击升星" title="右键弈子或点击星标升星">${unitStarIcons(stars)}</button>`;
 }
 
 function renderBoard() {
@@ -1234,7 +1233,7 @@ function renderTraitSummary() {
       : "独特";
     if (trait.counting?.sides?.length) breakpointText = `${state.traitModes?.[trait.id] || "A"}面 · ${[...new Set(selectedTraitBreakpoints(trait).map(p => p.min_units))].join(" > ")}`;
     if (trait.counting?.count_mode === "star_sum") breakpointText += " 星";
-    const background = status.styleIndex === "unique" ? `${UI_ROOT}/unique.svg` : `${UI_ROOT}/${status.styleIndex}.svg`;
+    const background = lineupTraitFrame(status.styleIndex);
     return `<div class="trait-row" tabindex="0" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}" data-trait-id="${escapeHtml(trait.id)}" data-tier-rank="${traitTierRank(status)}">
       <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${trait.icon ? `<img class="trait-badge-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
       <span class="trait-copy"><strong>${escapeHtml(trait.name)}</strong><small>${escapeHtml(breakpointText)}</small></span>
@@ -1920,7 +1919,7 @@ function posterTraitHtml() {
   const visible = rows.slice(0, MAX_POSTER_TRAITS);
   const overflow = rows.length - visible.length;
   return `${visible.map(({ trait, count, status }) => {
-    const frame = status.styleIndex === "unique" ? `${UI_ROOT}/unique.svg` : `${UI_ROOT}/${status.styleIndex}.svg`;
+    const frame = lineupTraitFrame(status.styleIndex);
     return `<div class="lineup-poster-trait" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}">
       <span class="lineup-poster-trait-badge"><img src="${frame}" alt="" />${trait.icon ? `<img class="lineup-poster-trait-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
       <span class="lineup-poster-trait-count">${count}</span>

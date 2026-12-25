@@ -317,7 +317,8 @@ def test_simulator_trait_filter_is_a_single_select_and_badges_keep_full_backgrou
     assert 'if (status.styleIndex === "unique") return 5' in javascript
     assert 'traitTierRank(b.status) - traitTierRank(a.status)' in javascript
     assert '.filter(Boolean).sort(compareTraitRows)' in javascript
-    assert 'status.styleIndex === "unique" ? `${UI_ROOT}/unique.svg`' in javascript
+    assert 'const background = lineupTraitFrame(status.styleIndex);' in javascript
+    assert 'const frame = lineupTraitFrame(status.styleIndex);' in javascript
     assert 'data-tier-rank="${traitTierRank(status)}"' in javascript
 
 
@@ -501,7 +502,11 @@ def test_simulator_bundles_poster_font_and_license(client):
 
 
 def test_simulator_bundles_trait_and_status_assets(client):
-    for filename in ('0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png'):
+    for filename in (
+        '0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png',
+        'hex-stars-1.png', 'stars-silver-2.png', 'stars-gold-3.png', 'hero-star-4.png',
+        'game-bronze.png', 'game-silver.png', 'game-gold.png', 'game-colorful.png',
+    ):
         path = SIMULATOR_ROOT / 'ui' / filename
         assert path.is_file()
         assert client.get(f'/static/tools/lineup-simulator/ui/{filename}').status_code == 200

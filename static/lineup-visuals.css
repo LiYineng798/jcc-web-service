@@ -1,0 +1,27 @@
+/* One em is the visible width of a star, independent of the PNG's glow. */
+.lineup-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: clamp(5.5px, calc(var(--hex-w) * .15), 21px);
+  width: 4.1em;
+  height: 1.5em;
+}
+.lineup-stars > img {
+  display: block;
+  flex: none;
+  max-width: none;
+  height: auto;
+  /* The two- and three-star strips have a 40px star on a 164px canvas. */
+  width: 4.1em;
+}
+.lineup-stars[data-stars="1"] { width: 1.8em; }
+.lineup-stars[data-stars="1"] > img { width: 4.5em; } /* 198 / 44 */
+.lineup-stars[data-stars="2"] { width: 2.85em; }
+.lineup-stars[data-stars="4"] { width: 4.88em; }
+.lineup-stars[data-stars="4"] > img {
+  width: 3.24em; /* 81 / 25 */
+  margin-inline: -1.01em;
+}
