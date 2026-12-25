@@ -39,8 +39,10 @@ for (const cost of [1, 2, 3, 4, 5]) {
   const unit = s.champions.find(hero => hero.cost === cost);
   assert.ok(a.boardSlotHtml(slot(unit.id), 0).includes(`/ui/hex-frame-${cost}.png`));
 }
-for (const cost of [undefined, 0, 1.5, 6, 7]) assert.equal(sandbox.unitCostFrame(cost), '');
-assert.doesNotMatch(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame/);
+for (const cost of [6, 7, '7']) assert.match(sandbox.unitCostFrame(cost), /lineup-cost-frame-drawn/);
+for (const cost of [undefined, 0, 1.5, 8]) assert.equal(sandbox.unitCostFrame(cost), '');
+assert.match(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame-drawn/);
+assert.doesNotMatch(a.boardSlotHtml(slot(s.boardUnits[0].id), 0), /lineup-cost-frame/);
 const sona = s.champions.filter(h => h.baseChampionId === '919037');
 assert.equal(sona.length,5);
 assert.equal(new Set(sona.map(h => h.choiceTraitId)).size,5);

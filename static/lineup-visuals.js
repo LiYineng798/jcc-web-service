@@ -9,6 +9,9 @@ function lineupTraitFrame(styleIndex) {
 
 function unitCostFrame(cost) {
   const tier = Number(cost);
+  if (tier === 6 || tier === 7) {
+    return '<span class="lineup-cost-frame lineup-cost-frame-drawn" aria-hidden="true"></span>';
+  }
   if (!Number.isInteger(tier) || tier < 1 || tier > 5) return "";
   return `<img class="lineup-cost-frame" src="${UI_ROOT}/hex-frame-${tier}.png" alt="" draggable="false" />`;
 }

@@ -20,8 +20,17 @@
   max-width: none;
   pointer-events: none;
 }
-.unit-portrait:has(> .lineup-cost-frame),
-.formation-portrait:has(> .lineup-cost-frame) {
+/* Repaint the five-cost alpha mask at exactly the same scale as the PNGs.
+   Include the 2px bleed when sizing the gradient. The portrait underneath
+   keeps its original color if the mask fails to load. */
+.lineup-cost-frame-drawn {
+  background: var(--unit-color, var(--unit-cost-color)) center no-repeat;
+  background-size: calc(100% * 216 / 256) calc(100% * 240 / 256);
+  -webkit-mask: url("tools/lineup-simulator/ui/hex-frame-5.png") center / 100% 100% no-repeat;
+  mask: url("tools/lineup-simulator/ui/hex-frame-5.png") center / 100% 100% no-repeat;
+}
+.unit-portrait:has(> img.lineup-cost-frame),
+.formation-portrait:has(> img.lineup-cost-frame) {
   background: transparent;
 }
 .hex-cell:has(.lineup-cost-frame) > .hex-floor,

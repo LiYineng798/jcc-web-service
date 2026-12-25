@@ -7,7 +7,7 @@ const base = process.env.BOARD_PREVIEW_URL || 'http://127.0.0.1:5069';
 const out = process.env.BOARD_SCREENSHOT_DIR;
 
 async function checkPortraits(page, selector) {
-  await page.locator('.lineup-cost-frame').evaluateAll(frames => Promise.all(frames.map(frame => frame.decode())));
+  await page.locator('img.lineup-cost-frame').evaluateAll(frames => Promise.all(frames.map(frame => frame.decode())));
   const results = await page.locator(selector).evaluateAll(images => images.map(img => {
     const crop = img.parentElement;
     const outer = crop.parentElement;
@@ -15,7 +15,9 @@ async function checkPortraits(page, selector) {
     const style = getComputedStyle(img);
     const frame = outer.querySelector('.lineup-cost-frame');
     const frameBox = frame?.getBoundingClientRect();
-    const frameFits = frame && frame.naturalWidth === 256 && frame.naturalHeight === 256
+    const frameFits = frame && (frame.matches('img')
+      ? frame.naturalWidth === 256 && frame.naturalHeight === 256
+      : getComputedStyle(frame).maskImage.includes('/hex-frame-5.png'))
       && Math.abs(frameBox.width * 212 / 256 - c.width) < .1
       && Math.abs(frameBox.height * 236 / 256 - c.height) < .1
       && Math.abs(frameBox.left + frameBox.right - c.left - c.right) < .1
