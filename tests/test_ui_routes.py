@@ -451,8 +451,11 @@ def test_homepage_search_has_explicit_submit_and_accessible_controls(client):
     html = client.get('/').get_data(as_text=True)
     form = html.split('id="lineupSearch"', 1)[1].split('</form>', 1)[0]
 
-    assert 'role="search"' in form
-    assert 'for="searchInput"' in form and '搜索阵容名称' in form
+    assert 'id="searchToggle" type="button" aria-label="搜索阵容"' in html
+    assert 'aria-expanded="false" aria-controls="lineupSearch"' in html
+    assert 'role="search"' in form and 'inert hidden' in form
+    assert 'id="searchBack" type="button" aria-label="收起搜索"' in form
+    assert 'aria-label="搜索阵容名称"' in form
     assert 'id="searchInput" type="search"' in form
     assert 'enterkeyhint="search"' in form
     assert 'aria-controls="lineupList"' in form

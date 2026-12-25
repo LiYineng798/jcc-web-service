@@ -66,6 +66,7 @@ async function checkScrollExtent(page) {
           await waitForResults(page,1);
           await checkScrollExtent(page);
 
+          await page.locator('#searchToggle').click();
           await page.locator('#searchInput').fill('不存在的阵容测试');
           await page.locator('#searchInput').press('Enter');
           await waitForResults(page,0);

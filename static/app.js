@@ -52,6 +52,8 @@ const elements = {
   createLineupLink: $('#createLineupLink'),
   imageModeToggle: $('#imageModeToggle'),
   imageModeText: $('#imageModeText'),
+  searchToggle: $('#searchToggle'),
+  searchBack: $('#searchBack'),
   searchForm: $('#lineupSearch'),
   searchInput: $('#searchInput'),
   searchClearButton: $('#searchClearButton'),
@@ -131,13 +133,20 @@ document.addEventListener('click', closeAccountMenuOnOutsideClick);
 document.addEventListener('keydown', closeAccountMenuOnEscape);
 // The input holds the draft. Only a submitted query belongs in history, filters and analytics.
 let searchComposing = false;
+elements.searchToggle.addEventListener('click', () => setSearchExpanded(true));
+elements.searchBack.addEventListener('click', () => setSearchExpanded(false));
+elements.searchForm.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.isComposing || searchComposing) return;
+  event.preventDefault();
+  setSearchExpanded(false);
+});
 elements.searchInput.addEventListener('input', syncSearchClearButton);
 elements.searchClearButton.addEventListener('click', clearLineupSearch);
 elements.searchInput.addEventListener('compositionstart', () => { searchComposing = true; });
 elements.searchInput.addEventListener('compositionend', () => { searchComposing = false; });
 elements.searchForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (searchComposing || state.view === 'live-comps') return;
+  if (searchComposing || elements.searchForm.inert || state.view === 'live-comps') return;
   const query = elements.searchInput.value.trim();
   elements.searchInput.value = query;
   if (!query) return clearLineupSearch();
@@ -563,6 +572,8 @@ async function logout() {
 
 async function loadLineups(options = {}) {
   if (state.view === 'live-comps') return;
+  elements.searchToggle.classList.toggle('has-query', Boolean(state.query));
+  elements.searchToggle.setAttribute('aria-label', state.query ? `搜索阵容，当前关键词 ${state.query}` : '搜索阵容');
   elements.currentDisplayCount.textContent = '正在加载阵容…';
   const generation = ++homeLoadGeneration;
   try { await performLoadLineups(options, generation); } catch (error) {
@@ -622,14 +633,27 @@ async function performLoadLineups(options = {},generation) {
   }
 }
 
+function setSearchExpanded(expanded, focus = true) {
+  if (expanded) closeSeasonMenu();
+  elements.listHeading.classList.toggle('is-searching', expanded);
+  elements.searchToggle.setAttribute('aria-expanded', String(expanded));
+  elements.searchForm.inert = !expanded;
+  if (focus) {
+    const target = expanded ? elements.searchInput : elements.searchToggle;
+    target.focus({ preventScroll: true });
+  }
+}
+
 function syncSearchInputState(isLiveComps) {
   elements.liveCompsUpdatedAt.classList.toggle('hidden', !isLiveComps);
   elements.listHeading.classList.toggle('has-live-update', isLiveComps);
   if (isLiveComps || elements.searchForm.hidden) {
+    setSearchExpanded(false, false);
     elements.searchInput.value = isLiveComps ? '' : state.query;
     searchComposing = false;
   }
   elements.searchForm.hidden = isLiveComps;
+  elements.searchToggle.hidden = isLiveComps;
   elements.searchInput.disabled = isLiveComps;
   syncSearchClearButton();
 }
@@ -641,7 +665,8 @@ function syncSearchClearButton() {
 function clearLineupSearch() {
   elements.searchInput.value = '';
   syncSearchClearButton();
-  elements.searchInput.focus({ preventScroll: true });
+  const target = elements.searchForm.inert ? elements.searchToggle : elements.searchInput;
+  target.focus({ preventScroll: true });
   if (!state.query) return;
   cancelPaginationNavigation();
   state.query = '';
