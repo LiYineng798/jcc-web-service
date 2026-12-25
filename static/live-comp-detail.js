@@ -33,16 +33,6 @@
   const units = new Map((details.units || []).map((unit) => [Number(unit.position), unit]));
   const asset = (path) => path ? `${assetRoot}/${path}?v=${stamp}` : '';
 
-  const COST_COLORS = {
-    1: 'rgb(175, 175, 175)',
-    2: 'rgb(28, 195, 152)',
-    3: 'rgb(7, 165, 241)',
-    4: 'rgb(213, 105, 230)',
-    5: 'rgb(255, 183, 1)',
-    6: 'rgb(255, 183, 1)',
-    7: 'rgb(255, 183, 1)',
-  };
-
   // Calculate trait counts
   const traitContributors = new Map();
   const addContributor = (traitId, championId) => {
@@ -135,7 +125,7 @@
       const wrap = document.createElement('button');
       wrap.type = 'button';
       wrap.className = 'formation-unit';
-      wrap.style.setProperty('--unit-cost-color', champion ? COST_COLORS[champion.cost] || COST_COLORS[5] : COST_COLORS[1]);
+      wrap.style.setProperty('--unit-cost-color', costColor(champion ? champion.cost : 1));
       const portrait = document.createElement('span');
       portrait.className = 'formation-portrait';
       const portraitImage = document.createElement('img');

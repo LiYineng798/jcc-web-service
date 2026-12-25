@@ -1262,11 +1262,6 @@ function updateSelectedItemStatus() {
   elements.selectedHelp.textContent = item ? `待装备：${item.name}` : "";
 }
 
-function costColor(cost) {
-  const tier = Number(cost);
-  return `var(--cost-${[1, 2, 3, 4, 5, 7].includes(tier) ? tier : 5})`;
-}
-
 function firstEmptySlot() {
   return state.board.findIndex((slot) => slot === null);
 }

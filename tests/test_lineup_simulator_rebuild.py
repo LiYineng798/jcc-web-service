@@ -216,12 +216,13 @@ def test_every_simulator_emblem_maps_to_a_known_trait():
 def test_simulator_uses_flat_hex_board_and_requested_cost_colors():
     css = (SIMULATOR_ROOT / 'style.css').read_text(encoding='utf-8')
 
-    assert '--cost-1: rgb(175, 175, 175)' in css
-    assert '--cost-2: rgb(28, 195, 152)' in css
-    assert '--cost-3: rgb(7, 165, 241)' in css
-    assert '--cost-4: rgb(213, 105, 230)' in css
-    assert '--cost-5: rgb(255, 183, 1)' in css
-    assert '--cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%)' in css
+    palette = Path('static/lineup-visuals.css').read_text(encoding='utf-8')
+    assert '--cost-1: rgb(175, 175, 175)' in palette
+    assert '--cost-2: rgb(28, 195, 152)' in palette
+    assert '--cost-3: rgb(7, 165, 241)' in palette
+    assert '--cost-4: rgb(213, 105, 230)' in palette
+    assert '--cost-5: rgb(255, 183, 1)' in palette
+    assert '--cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%)' in palette
     assert 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)' in css
     assert '--col-step: calc(var(--hex-w) + var(--hex-gap))' in css
     assert '--hex-h: calc(var(--hex-w) * 1.15470054)' in css

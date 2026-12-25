@@ -344,8 +344,7 @@ def test_live_comp_detail_uses_simulator_cost_colors_and_stable_mobile_portraits
     assert 'position: absolute;' in css
     assert 'object-position: 50% 50%;' in css
     assert 'container-type: inline-size;' in css
-    assert "1: 'rgb(175, 175, 175)'" in javascript
-    assert "2: 'rgb(28, 195, 152)'" in javascript
+    assert "setProperty('--unit-cost-color', costColor(champion ? champion.cost : 1))" in javascript
     assert 'trait-panel' in css
     assert 'traitContributors' in javascript
     trait_icon_rule = css.split('.trait-badge-icon {', 1)[1].split('}', 1)[0]

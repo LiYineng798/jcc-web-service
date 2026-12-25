@@ -7,6 +7,11 @@ function lineupTraitFrame(styleIndex) {
   return `${UI_ROOT}/${file}`;
 }
 
+function costColor(cost) {
+  const tier = Number(cost);
+  return `var(--cost-${[1, 2, 3, 4, 5, 7].includes(tier) ? tier : 5})`;
+}
+
 function unitCostFrame(cost) {
   const tier = Number(cost);
   if (tier === 6 || tier === 7) {

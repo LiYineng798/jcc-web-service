@@ -39,6 +39,9 @@ for (const cost of [1, 2, 3, 4, 5]) {
   const unit = s.champions.find(hero => hero.cost === cost);
   assert.ok(a.boardSlotHtml(slot(unit.id), 0).includes(`/ui/hex-frame-${cost}.png`));
 }
+for (const cost of [1, 2, 3, 4, 5, 7]) assert.equal(sandbox.costColor(cost), 'var(--cost-' + cost + ')');
+assert.equal(sandbox.costColor(6), 'var(--cost-5)');
+assert.equal(sandbox.costColor('7'), 'var(--cost-7)');
 for (const cost of [6, 7, '7']) assert.match(sandbox.unitCostFrame(cost), /lineup-cost-frame-drawn/);
 for (const cost of [undefined, 0, 1.5, 8]) assert.equal(sandbox.unitCostFrame(cost), '');
 assert.match(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame-drawn/);

@@ -617,9 +617,9 @@ def test_augment_classifier_keeps_inference_rules_explicit():
 
 
 def test_champion_frames_match_simulator_cost_palette():
-    simulator = (ROOT / 'static/tools/lineup-simulator/style.css').read_text(encoding='utf-8')
+    lineup_css = (ROOT / 'static/lineup-visuals.css').read_text(encoding='utf-8')
     library = (ROOT / 'static/season-reference.css').read_text(encoding='utf-8')
-    palette = dict(re.findall(r'--cost-(\d+):\s*([^;]+);', simulator))
+    palette = dict(re.findall(r'--cost-(\d+):\s*([^;]+);', lineup_css))
     for cost in ('1', '2', '3', '4', '5', '7'):
         token = '7-frame' if cost == '7' else cost
         assert f'--s18-cost-{token}: {palette[cost]};' in library

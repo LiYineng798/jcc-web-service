@@ -20,12 +20,6 @@
   --accent-strong: #f1d176;
   --teal: #4fc6b1;
   --danger: #e56565;
-  --cost-1: rgb(175, 175, 175);
-  --cost-2: rgb(28, 195, 152);
-  --cost-3: rgb(7, 165, 241);
-  --cost-4: rgb(213, 105, 230);
-  --cost-5: rgb(255, 183, 1);
-  --cost-7: linear-gradient(135deg, #adf9f1 0%, #97c9ff 25%, #d8b5ff 50%, #ffeeff 75%, #fff0b3 100%);
   font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
 }
 
