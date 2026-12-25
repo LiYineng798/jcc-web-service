@@ -35,16 +35,17 @@ s.championById = new Map([...s.champions,...s.boardUnits].map(h => [h.id,h]));
 s.traitModes = a.hydrateTraitModes(null);
 const slot = (id, stars=1, items=[]) => ({championId:id,stars,items});
 const count = name => a.getTraitCounts().get(names.get(name).id);
-for (const cost of [1, 2, 3, 4, 5]) {
+for (const cost of [1, 2, 3, 4, 5, 7]) {
   const unit = s.champions.find(hero => hero.cost === cost);
   assert.ok(a.boardSlotHtml(slot(unit.id), 0).includes(`/ui/hex-frame-${cost}.png`));
 }
 for (const cost of [1, 2, 3, 4, 5, 7]) assert.equal(sandbox.costColor(cost), 'var(--cost-' + cost + ')');
 assert.equal(sandbox.costColor(6), 'var(--cost-5)');
 assert.equal(sandbox.costColor('7'), 'var(--cost-7)');
-for (const cost of [6, 7, '7']) assert.match(sandbox.unitCostFrame(cost), /lineup-cost-frame-drawn/);
+for (const cost of [6, '6']) assert.match(sandbox.unitCostFrame(cost), /lineup-cost-frame-drawn/);
+assert.match(sandbox.unitCostFrame('7'), /lineup-cost-frame-prismatic.*hex-frame-7\.png/);
 for (const cost of [undefined, 0, 1.5, 8]) assert.equal(sandbox.unitCostFrame(cost), '');
-assert.match(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame-drawn/);
+assert.match(a.boardSlotHtml(slot('919981'), 0), /lineup-cost-frame-prismatic/);
 assert.doesNotMatch(a.boardSlotHtml(slot(s.boardUnits[0].id), 0), /lineup-cost-frame/);
 const sona = s.champions.filter(h => h.baseChampionId === '919037');
 assert.equal(sona.length,5);

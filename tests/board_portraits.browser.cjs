@@ -15,13 +15,17 @@ async function checkPortraits(page, selector) {
     const style = getComputedStyle(img);
     const frame = outer.querySelector('.lineup-cost-frame');
     const frameBox = frame?.getBoundingClientRect();
+    const prismatic = frame?.classList.contains('lineup-cost-frame-prismatic');
+    const [w, h, left, top, innerW, innerH] = prismatic
+      ? [148, 161, 5.5, 1.65, 137, 157]
+      : [256, 256, 22, 10, 212, 236];
     const frameFits = frame && (frame.matches('img')
-      ? frame.naturalWidth === 256 && frame.naturalHeight === 256
+      ? frame.naturalWidth === w && frame.naturalHeight === h
       : getComputedStyle(frame).maskImage.includes('/hex-frame-5.png'))
-      && Math.abs(frameBox.width * 212 / 256 - c.width) < .1
-      && Math.abs(frameBox.height * 236 / 256 - c.height) < .1
-      && Math.abs(frameBox.left + frameBox.right - c.left - c.right) < .1
-      && Math.abs(frameBox.top + frameBox.bottom - c.top - c.bottom) < .1
+      && Math.abs(frameBox.width * innerW / w - c.width) < .1
+      && Math.abs(frameBox.height * innerH / h - c.height) < .1
+      && Math.abs(frameBox.left + frameBox.width * left / w - c.left) < .1
+      && Math.abs(frameBox.top + frameBox.height * top / h - c.top) < .1
       && getComputedStyle(frame).pointerEvents === 'none';
     return { loaded: img.complete && img.naturalWidth > 0,
       dx: a.x - b.x, dy: a.y - b.y, dw: a.width - b.width, dh: a.height - b.height,
