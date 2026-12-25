@@ -91,10 +91,9 @@ async function checkPreview(engine) {
     await unit.click({button: 'right'});
     await unit.locator('.carry-mark').evaluate(image => image.decode());
     await page.locator('.gold-stat img').evaluate(image => image.decode());
-    const frame = unit.locator('img.lineup-cost-frame-prismatic');
-    await frame.evaluate(el => el.decode());
-    assert.match(await frame.getAttribute('src'), /\/hex-frame-7\.png$/);
-    assert.deepEqual(await frame.evaluate(el => [el.naturalWidth, el.naturalHeight]), [148, 161]);
+    const frame = unit.locator('.lineup-cost-frame-drawn');
+    assert.match(await frame.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+    assert.match(await frame.evaluate(el => getComputedStyle(el).maskImage), /hex-frame-5\.png/);
     assert.ok(await page.locator('#boardSettings').isHidden());
     for (const id of ['919044', '919142', '919022']) await hero(id).click();
     const settings = page.locator('#boardSettings summary');
@@ -106,11 +105,9 @@ async function checkPreview(engine) {
     for (const width of [1440, 320, 390, 600, 768, 1280]) {
       await page.setViewportSize({ width, height: 960 });
       await checkGrid(page);
-      const regular = page.locator('#boardGrid img.lineup-cost-frame:not(.lineup-cost-frame-prismatic)').first();
-      const prismaticBox = await frame.boundingBox(), regularBox = await regular.boundingBox();
-      // Compare the visible hexes, since the two PNGs have different padding.
-      assert.ok(Math.abs(prismaticBox.width * 137 / 148 - regularBox.width * 212 / 256) < .1);
-      assert.ok(Math.abs(prismaticBox.height * 157 / 161 - regularBox.height * 236 / 256) < .1);
+      const nativeFrame = page.locator('#boardGrid img.lineup-cost-frame').first();
+      const drawn = await frame.boundingBox(), native = await nativeFrame.boundingBox();
+      assert.ok(Math.abs(drawn.width - native.width) < .1 && Math.abs(drawn.height - native.height) < .1);
       assert.ok(await page.locator('.recipe-matrix').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
       const overlap = await unit.evaluate(cell => {
         const marker = cell.querySelector('.carry-mark').getBoundingClientRect();

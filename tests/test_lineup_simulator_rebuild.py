@@ -506,7 +506,7 @@ def test_simulator_bundles_trait_and_status_assets(client):
     for filename in (
         '0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png',
         'hex-stars-1.png', 'stars-silver-2.png', 'stars-gold-3.png', 'hero-star-4.png',
-        'hex-frame-1.png', 'hex-frame-2.png', 'hex-frame-3.png', 'hex-frame-4.png', 'hex-frame-5.png', 'hex-frame-7.png',
+        'hex-frame-1.png', 'hex-frame-2.png', 'hex-frame-3.png', 'hex-frame-4.png', 'hex-frame-5.png',
         'pc-gray.png', 'pc-bronze.png', 'pc-silver.png', 'pc-gold.png', 'trait-plate-prismatic.png', 'hex-carry.png',
     ):
         path = SIMULATOR_ROOT / 'ui' / filename

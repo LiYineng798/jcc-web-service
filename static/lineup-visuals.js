@@ -14,12 +14,11 @@ function costColor(cost) {
 
 function unitCostFrame(cost) {
   const tier = Number(cost);
-  if (tier === 6) {
+  if (tier === 6 || tier === 7) {
     return '<span class="lineup-cost-frame lineup-cost-frame-drawn" aria-hidden="true"></span>';
   }
-  if (!Number.isInteger(tier) || tier < 1 || tier > 7) return "";
-  const variant = tier === 7 ? " lineup-cost-frame-prismatic" : "";
-  return `<img class="lineup-cost-frame${variant}" src="${UI_ROOT}/hex-frame-${tier}.png" alt="" draggable="false" />`;
+  if (!Number.isInteger(tier) || tier < 1 || tier > 5) return "";
+  return `<img class="lineup-cost-frame" src="${UI_ROOT}/hex-frame-${tier}.png" alt="" draggable="false" />`;
 }
 
 // Removing a failed frame restores the portrait's original CSS cost border.
