@@ -52,11 +52,8 @@ const elements = {
   createLineupLink: $('#createLineupLink'),
   imageModeToggle: $('#imageModeToggle'),
   imageModeText: $('#imageModeText'),
-  searchClear: $('#searchClear'),
+  searchForm: $('#lineupSearch'),
   searchInput: $('#searchInput'),
-  searchClearMirror: $('#searchClearMirror'),
-  searchClearPlaceholder: $('#searchClearPlaceholder'),
-  searchClearGlow: $('#searchClearGlow'),
   searchClearButton: $('#searchClearButton'),
   lineupList: $('#lineupList'),
   emptyState: $('#emptyState'),
@@ -82,15 +79,6 @@ const elements = {
   mobileResourceClose: $('#mobileResourceClose'),
 };
 
-const searchClear = window.JccHomeTransitions.createSearchClear({
-  root: elements.searchClear,
-  input: elements.searchInput,
-  mirror: elements.searchClearMirror,
-  placeholder: elements.searchClearPlaceholder,
-  glow: elements.searchClearGlow,
-  button: elements.searchClearButton,
-  onClear: clearLineupSearch,
-});
 const lineupLoader = window.JccHomeTransitions.createLineupLoader({
   container: elements.lineupList,
   count: 3,
@@ -98,10 +86,6 @@ const lineupLoader = window.JccHomeTransitions.createLineupLoader({
 const paginationCompactQuery = globalThis.matchMedia('(max-width: 520px)');
 const mobileResourceQuery = globalThis.matchMedia('(max-width: 520px)');
 let pendingPaginationScroll = false;
-let restoringHomeState = false;
-let searchAnalyticsTimer = null;
-window.addEventListener('pagehide', () => clearTimeout(searchAnalyticsTimer));
-let lastSearchSignature = '';
 let homeLoadGeneration = 0;
 let deferredLineupLoad = false;
 window.addEventListener('jcc:home-library', (event) => {
@@ -121,7 +105,6 @@ window.addEventListener('pageshow', async event => {
     await loadMe();
     if ((state.user?.id || 'guest') !== before) {
       invalidateHomeViewCache();
-      lastSearchSignature = '';
       state.view = 'live-comps'; state.sort = 'live'; state.page = 1; state.query = '';
       syncActiveTab(); await loadCurrentView();
       return;
@@ -146,33 +129,23 @@ elements.menuAuthLink.addEventListener('click', () => {
 });
 document.addEventListener('click', closeAccountMenuOnOutsideClick);
 document.addEventListener('keydown', closeAccountMenuOnEscape);
-elements.searchInput.addEventListener('input', (event) => {
-  clearTimeout(searchAnalyticsTimer);
-  if (!event.target.value.trim()) lastSearchSignature = '';
-  searchClear.sync(event.target.value);
-});
-let searchTimer, searchComposing = false;
-function scheduleHomeSearch() {
-  clearTimeout(searchTimer);
-  clearTimeout(searchAnalyticsTimer);
-  ++homeLoadGeneration;
-  abortHomeRequest('lineups');
+// The input holds the draft. Only a submitted query belongs in history, filters and analytics.
+let searchComposing = false;
+elements.searchInput.addEventListener('input', syncSearchClearButton);
+elements.searchClearButton.addEventListener('click', clearLineupSearch);
+elements.searchInput.addEventListener('compositionstart', () => { searchComposing = true; });
+elements.searchInput.addEventListener('compositionend', () => { searchComposing = false; });
+elements.searchForm.addEventListener('submit', event => {
+  event.preventDefault();
   if (searchComposing || state.view === 'live-comps') return;
-  searchTimer = setTimeout(() => {
-    if (searchComposing || state.view === 'live-comps') return;
-    cancelPaginationNavigation();
-    state.query = elements.searchInput.value.trim();
-    state.page = 1;
-    loadLineups();
-  }, 400);
-}
-elements.searchInput.addEventListener('compositionstart', () => { searchComposing = true; scheduleHomeSearch(); });
-elements.searchInput.addEventListener('compositionend', () => { searchComposing = false; scheduleHomeSearch(); });
-elements.searchInput.addEventListener('input', scheduleHomeSearch);
-elements.searchInput.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || event.isComposing || searchComposing || state.view === 'live-comps') return;
-  event.preventDefault(); clearTimeout(searchTimer);
-  cancelPaginationNavigation(); state.query = elements.searchInput.value.trim(); state.page = 1; loadLineups();
+  const query = elements.searchInput.value.trim();
+  elements.searchInput.value = query;
+  if (!query) return clearLineupSearch();
+  syncSearchClearButton();
+  cancelPaginationNavigation();
+  state.query = query;
+  state.page = 1;
+  loadLineups({ recordSearch: true });
 });
 elements.seasonFilterToggle?.addEventListener('click', toggleSeasonMenu);
 document.addEventListener('click', closeSeasonMenuOnOutsideClick);
@@ -252,8 +225,6 @@ async function boot() {
   await loadMe();
   const snapshot = window.JccHomeNavigation.read(state.user);
   if (snapshot) {
-    restoringHomeState = true;
-    lastSearchSignature = JSON.stringify([snapshot.query,snapshot.sort,snapshot.lineupSeason]);
     Object.assign(state, { sort: snapshot.sort, view: snapshot.view, query: snapshot.query, page: snapshot.page,
       selectedLineupSeasonId: snapshot.lineupSeason, selectedLiveCompSeasonId: snapshot.liveSeason });
     syncActiveTab();
@@ -269,7 +240,6 @@ async function boot() {
     await window.JccHomeNavigation.restorePosition(snapshot);
     window.JccHomeNavigation.save(state);
   }
-  restoringHomeState = false;
   renderGuestbookTrigger();
 }
 
@@ -595,9 +565,8 @@ async function loadLineups(options = {}) {
   if (state.view === 'live-comps') return;
   elements.currentDisplayCount.textContent = '正在加载阵容…';
   const generation = ++homeLoadGeneration;
-  clearTimeout(searchAnalyticsTimer);
-  try { await performLoadLineups(options,generation); } catch (error) {
-    if (!isAbortError(error) && generation === homeLoadGeneration) renderLoadError();
+  try { await performLoadLineups(options, generation); } catch (error) {
+    if (!isAbortError(error) && generation === homeLoadGeneration) renderLoadError(false, options.recordSearch);
   }
 }
 
@@ -641,7 +610,7 @@ async function performLoadLineups(options = {},generation) {
     renderPagination();
     completePaginationNavigation();
     window.JccHomeNavigation.save(state);
-    queueSearchAnalytics(response);
+    if (options.recordSearch && response.search_receipt) recordSearch(response.search_receipt);
   } catch (error) {
     if (isAbortError(error)) return;
     if (state.requestControllers.lineups !== controller || generation !== homeLoadGeneration) return;
@@ -656,15 +625,24 @@ async function performLoadLineups(options = {},generation) {
 function syncSearchInputState(isLiveComps) {
   elements.liveCompsUpdatedAt.classList.toggle('hidden', !isLiveComps);
   elements.listHeading.classList.toggle('has-live-update', isLiveComps);
-  elements.searchClear.hidden = isLiveComps;
-  elements.searchInput.value = isLiveComps ? '' : state.query;
-  searchClear.setDisabled(isLiveComps);
-  searchClear.sync(elements.searchInput.value);
+  if (isLiveComps || elements.searchForm.hidden) {
+    elements.searchInput.value = isLiveComps ? '' : state.query;
+    searchComposing = false;
+  }
+  elements.searchForm.hidden = isLiveComps;
+  elements.searchInput.disabled = isLiveComps;
+  syncSearchClearButton();
+}
+
+function syncSearchClearButton() {
+  elements.searchClearButton.disabled = elements.searchInput.disabled || !elements.searchInput.value;
 }
 
 function clearLineupSearch() {
-  clearTimeout(searchTimer);
-  lastSearchSignature = '';
+  elements.searchInput.value = '';
+  syncSearchClearButton();
+  elements.searchInput.focus({ preventScroll: true });
+  if (!state.query) return;
   cancelPaginationNavigation();
   state.query = '';
   state.page = 1;
@@ -672,8 +650,6 @@ function clearLineupSearch() {
 }
 
 async function loadCurrentView() {
-  clearTimeout(searchTimer);
-  clearTimeout(searchAnalyticsTimer);
   const isLiveComps = state.view === 'live-comps';
   abortHomeRequest(isLiveComps ? 'lineups' : 'liveComps');
   syncSearchInputState(isLiveComps);
@@ -917,12 +893,15 @@ function renderEmptyState() {
   if (state.total > 0 || !title || !description) return;
   const actions = document.createElement('div');
   actions.className = 'card-actions empty-actions';
-  const latest = () => { setActiveTab('latest', 'all'); state.query = ''; loadCurrentView(); };
-  const seasonName = elements.seasonFilterText?.textContent || '当前赛季';
+  const latest = () => {
+    setActiveTab('latest', 'all');
+    elements.searchInput.value = state.query = '';
+    loadCurrentView();
+  };
   if (state.view !== 'live-comps' && state.query) {
     title.textContent = '没有找到匹配的阵容';
-    description.textContent = `${seasonName} · “${state.query}”`;
-    actions.append(button('清除搜索', () => { searchClear.clear?.(); elements.searchInput.value = ''; searchClear.sync(''); clearLineupSearch(); }));
+    description.textContent = '';
+    actions.append(button('清除搜索', clearLineupSearch));
     if (state.view !== 'all' || state.sort !== 'latest') actions.append(button('查看最新阵容', latest));
     elements.emptyState.append(actions);
     return;
@@ -955,11 +934,10 @@ function renderEmptyState() {
   elements.emptyState.append(actions);
 }
 
-function renderLoadError(retryBoot = false) {
+function renderLoadError(retryBoot = false, retrySearch = false) {
   elements.currentDisplayCount.textContent = '加载失败';
   elements.liveCompsUpdatedAt.textContent = '更新时间暂不可用';
   if (!(state.view === 'live-comps' ? state.liveCompSeasons : state.lineupSeasons).length) elements.seasonFilterText.textContent = '赛季加载失败';
-  clearTimeout(searchAnalyticsTimer);
   lineupLoader.reset();
   elements.lineupList.replaceChildren();
   elements.pagination.replaceChildren();
@@ -970,23 +948,19 @@ function renderLoadError(retryBoot = false) {
   const actions = document.createElement('div'); actions.className='card-actions empty-actions';
   actions.append(button('重新加载', () => {
     invalidateHomeViewCache();
-    if (retryBoot) boot().catch(() => renderLoadError(true)); else loadCurrentView();
+    if (retryBoot) boot().catch(() => renderLoadError(true));
+    else if (retrySearch) loadLineups({ recordSearch: true });
+    else loadCurrentView();
   }));
   elements.emptyState.append(actions);
 }
 
-function queueSearchAnalytics(response) {
-  clearTimeout(searchAnalyticsTimer);
-  if (restoringHomeState || state.view !== 'all' || !state.query || !response.search_receipt) return;
-  const signature = JSON.stringify([state.query,state.sort,state.selectedLineupSeasonId]);
-  if (signature === lastSearchSignature) return;
-  searchAnalyticsTimer = setTimeout(() => {
-    if (state.view !== 'all' || elements.searchInput.value.trim() !== state.query || signature !== JSON.stringify([state.query,state.sort,state.selectedLineupSeasonId])) return;
-    lastSearchSignature = signature;
-    const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
-    const event_id = [...bytes].map(value => value.toString(16).padStart(2,'0')).join('');
-    api('/api/search-events', {method:'POST',body:JSON.stringify({event_id,receipt:response.search_receipt})}).catch(() => {});
-  }, 700);
+function recordSearch(receipt) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const event_id = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  api('/api/search-events', {
+    method: 'POST', keepalive: true, body: JSON.stringify({ event_id, receipt }),
+  }).catch(() => {});
 }
 
 function renderPagination() {
@@ -1327,7 +1301,8 @@ function openEditor(lineupId) {
 
 function openLineupDetail(lineupId) {
   window.JccHomeNavigation.save(state, `/lineup/${lineupId}`);
-  window.location.href = `/lineup/${lineupId}`;
+  // The card action is a button, so the shared link handler cannot add the return target.
+  window.location.href = `/lineup/${lineupId}?return_to=${encodeURIComponent('/?restore_list=1')}`;
 }
 
 function feedbackLineupAvatar(lineup, control, kind) {
@@ -1638,14 +1613,6 @@ function setTheme(theme) {
   try { localStorage.setItem('theme', theme); } catch (_) { /* Theme still works without storage. */ }
   window.jccApplyThemeToggleState?.(theme, elements.themeToggle, elements.themeIcon, elements.themeText);
   if (!window.jccApplyThemeToggleState && elements.themeText) elements.themeText.textContent = theme === 'dark' ? '白天模式' : '夜间模式';
-}
-
-function debounce(callback, delay) {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => callback(...args), delay);
-  };
 }
 
 (function initSiteNotice() {

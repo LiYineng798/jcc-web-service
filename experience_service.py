@@ -64,7 +64,7 @@ def record_search_result(data, user):
     from auth import get_client_ip
     if hit_limit('search_analytics', get_client_ip(), 120, 5):
         return 'limited'
-    # Normalization only affects analytics; search matching itself is unchanged.
+    # Keep the submitted spelling for analytics, never the expanded aliases or pinyin.
     query = ' '.join(payload['query'].split()).casefold()
     db.execute(insert_ignore_sql('search_events',
         ['event_id','visitor_key','user_id','query','season_id','sort_key','result_count','device_type','created_at'],

@@ -12,7 +12,7 @@ async function restored(page,query,key,offset){
   await page.waitForFunction(()=>history.state?.jccHome?.page===2);
   await page.waitForTimeout(950);
   assert.equal(await page.locator('#searchInput').inputValue(),query);
-  assert.equal(await page.locator('.tab.active').getAttribute('data-sort'),'latest');
+  assert.equal(await page.locator('#tabs .tab.active').getAttribute('data-sort'),'latest');
   assert.ok((await page.locator('#seasonFilterText').textContent()).includes('S11'));
   const top=await page.locator(`[data-lineup-key="${key}"]`).evaluate(node=>node.getBoundingClientRect().top);
   assert.ok(Math.abs(top-offset)<8,`restored offset ${top}, expected ${offset}`);
@@ -32,28 +32,52 @@ async function restored(page,query,key,offset){
         await page.locator('.tab[data-sort="latest"][data-view="all"]').click();
         await page.locator('.lineup-card[data-lineup-key]').first().waitFor();
         const before=await metrics(context);
+        const queries=[];
+        page.on('request',request=>{
+          const url=new URL(request.url());
+          if(url.pathname==='/api/lineups' && url.searchParams.has('q')) queries.push(url.searchParams.get('q'));
+        });
+        const input=page.getByRole('searchbox',{name:'搜索阵容名称'});
+        const submit=page.getByRole('search',{name:'普通阵容'}).getByRole('button',{name:'搜索',exact:true});
+        await input.dispatchEvent('compositionstart');
+        await input.fill('九');
+        await input.press('Enter');
+        await input.dispatchEvent('compositionend');
+        await page.waitForTimeout(500);
+        await input.fill('九五');
+        await page.waitForTimeout(600);
+        assert.deepEqual(queries,[]);
+        assert.equal(await metrics(context),before);
         const recorded=page.waitForResponse(r=>r.url().endsWith('/api/search-events')&&r.request().method()==='POST');
-        await page.locator('#searchInput').fill('九五');
+        await submit.click();
         assert.equal((await recorded).status(),204);
+        assert.deepEqual(queries,['九五']);
         assert.equal(await metrics(context),before+1);
+        assert.equal(await input.inputValue(),'九五');
+        assert.equal(await page.locator('#currentDisplayCount').textContent(),'24 套阵容');
+        await input.fill('未提交的草稿');
         await page.locator('[data-page="2"]').first().click();
         await page.waitForFunction(()=>history.state?.jccHome?.page===2);
+        assert.deepEqual(queries,['九五','九五']);
+        assert.equal(await input.inputValue(),'未提交的草稿');
+        await input.fill('九五');
         await page.waitForTimeout(850);
         const target=page.locator('.lineup-card[data-lineup-key]').nth(3);
         await target.evaluate(node=>scrollTo({top:scrollY+node.getBoundingClientRect().top-160,behavior:'instant'}));
         const key=await target.getAttribute('data-lineup-key');
         const offset=await target.evaluate(node=>node.getBoundingClientRect().top);
-        await Promise.all([page.waitForURL(/\/lineup\/\d+$/),target.getByRole('button',{name:'查看',exact:true}).click()]);
-        await page.locator('[data-home-return]').click();
+        await Promise.all([page.waitForURL(/\/lineup\/\d+\?/),target.getByRole('button',{name:'查看',exact:true}).click()]);
+        await page.locator('#lineupDetailBack').click();
         await restored(page,'九五',key,offset);
         assert.equal(await metrics(context),before+1);
         await page.reload();await restored(page,'九五',key,offset);
         assert.equal(await metrics(context),before+1);
-        await Promise.all([page.waitForURL(/\/lineup\/\d+$/),page.locator(`[data-lineup-key="${key}"]`).getByRole('button',{name:'查看',exact:true}).click()]);
+        await Promise.all([page.waitForURL(/\/lineup\/\d+\?/),page.locator(`[data-lineup-key="${key}"]`).getByRole('button',{name:'查看',exact:true}).click()]);
         await page.goBack();await restored(page,'九五',key,offset);
         assert.equal(await metrics(context),before+1);
         await page.route('**/api/lineups?**',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'preview network failure'})}));
         await page.locator('#searchInput').fill(`不存在阵容${name}${width}${theme}`);
+        await input.press('Enter');
         try { await page.getByRole('heading',{name:'阵容加载失败'}).waitFor({timeout:7000}); }
         catch(error) { console.error(await page.evaluate(()=>({empty:document.querySelector('#emptyState').outerHTML,query:state.query,generation:homeLoadGeneration,controller:!!state.requestControllers.lineups,input:document.querySelector('#searchInput').value})));throw error; }
         assert.equal(await page.locator('.lineup-card[data-lineup-key]').count(),0);
@@ -63,7 +87,7 @@ async function restored(page,query,key,offset){
         await page.getByRole('button',{name:'重新加载',exact:true}).click();
         await page.getByRole('heading',{name:'没有找到匹配的阵容'}).waitFor();
         assert.equal((await retried).status(),204);
-        assert.ok((await page.locator('#emptyState p').textContent()).includes('S11'));
+        assert.ok((await page.locator('#seasonFilterText').textContent()).includes('S11'));
         await page.screenshot({path:path.join(out,`${name}-${width}-${theme}-empty.png`),fullPage:true});
         await page.locator('#emptyState').getByRole('button',{name:'清除搜索',exact:true}).click();
         await page.locator('.lineup-card[data-lineup-key]').first().waitFor();assert.equal(await page.locator('#searchInput').inputValue(),'');
@@ -89,7 +113,7 @@ async function restored(page,query,key,offset){
         await Promise.all([page.waitForURL(/\/live-comps\//),liveLink.click()]);
         await page.locator('.formation-board').waitFor();await page.locator('[data-home-return]').click();
         await page.locator('.live-comp-card').first().waitFor();await page.waitForTimeout(950);
-        assert.equal(await page.locator('.tab.active').getAttribute('data-view'),'live-comps');
+        assert.equal(await page.locator('#tabs .tab.active').getAttribute('data-view'),'live-comps');
         const actual=await page.locator(`[data-lineup-key="${liveKey}"]`).evaluate(node=>node.getBoundingClientRect().top);
         assert.ok(Math.abs(actual-liveOffset)<8,`live restored ${actual}, expected ${liveOffset}`);
         await page.goto(base+'/__preview__/login/admin');
@@ -97,7 +121,7 @@ async function restored(page,query,key,offset){
         await page.getByRole('button',{name:'搜索与设备',exact:true}).click();
         await page.locator('.experience-stats').waitFor();
         assert.equal(await page.locator('.experience-stats .admin-row-card').count(),4);
-        assert.equal(await page.locator('.experience-section').first().locator('tbody tr').count(),4);
+        assert.equal(await page.locator('.experience-device-table tbody tr').count(),4);
         assert.ok((await page.locator('.experience-section').first().textContent()).includes('未知设备'));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         // The existing Safari bottom-bar fill paints beyond the viewport;
@@ -123,11 +147,13 @@ async function restored(page,query,key,offset){
       const p=await blocked.newPage(),blockedErrors=[];p.on('pageerror',error=>blockedErrors.push(error.message));await p.goto(base);await p.locator('.live-comp-card').first().waitFor();
       assert.equal(await p.locator('#imageModeText').textContent(),'有图');
       await p.locator('.tab[data-sort="latest"][data-view="all"]').click();await p.locator('.lineup-card[data-lineup-key]').first().waitFor();
-      await p.locator('#searchInput').fill('九五');await p.waitForFunction(()=>history.state?.jccHome?.query==='九五');
+      await p.locator('#searchInput').fill('九五');
+      await p.locator('#searchInput').press('Enter');
+      await p.waitForFunction(()=>history.state?.jccHome?.query==='九五');
       await p.waitForFunction(()=>!document.querySelector('#lineupList .lineup-loader') && document.querySelector('#lineupList .lineup-card button'));
       await p.waitForTimeout(850);
-      await Promise.all([p.waitForURL(/\/lineup\/\d+$/),p.locator('.lineup-card[data-lineup-key]').first().getByRole('button',{name:'查看',exact:true}).click()]);
-      await p.locator('[data-home-return]').click();await p.locator('.lineup-card[data-lineup-key]').first().waitFor();
+      await Promise.all([p.waitForURL(/\/lineup\/\d+\?/),p.locator('.lineup-card[data-lineup-key]').first().getByRole('button',{name:'查看',exact:true}).click()]);
+      await p.locator('#lineupDetailBack').click();await p.locator('.lineup-card[data-lineup-key]').first().waitFor();
       assert.equal(await p.locator('#searchInput').inputValue(),'九五');assert.deepEqual(blockedErrors,[]);await blocked.close();
       results.push(`${name}: blocked storage fallback passed`);
       const edge=await browser.newContext({viewport:{width:390,height:844},userAgent:phone});
@@ -143,16 +169,40 @@ async function restored(page,query,key,offset){
       });
       const beforeEdge=await metrics(edge);
       await e.locator('#searchInput').fill('天龙');
-      await e.waitForRequest(r=>r.url().includes('/api/lineups?')&&new URL(r.url()).searchParams.get('q')==='天龙');
+      await Promise.all([
+        e.waitForRequest(r=>r.url().includes('/api/lineups?')&&new URL(r.url()).searchParams.get('q')==='天龙'),
+        e.locator('#searchInput').press('Enter'),
+      ]);
       await e.locator('#searchInput').fill('卡莎');
+      await e.locator('#searchInput').press('Enter');
       await e.waitForFunction(()=>history.state?.jccHome?.query==='卡莎');await e.waitForTimeout(1600);
       for(const title of await e.locator('.lineup-card[data-lineup-key] .lineup-title').allTextContents())assert.ok(title.includes('卡莎'));
       assert.equal(await metrics(edge),beforeEdge+1);
-      await Promise.all([e.waitForURL(/\/lineup\/\d+$/),e.locator('.lineup-card[data-lineup-key]').first().getByRole('button',{name:'查看',exact:true}).click()]);
+      await e.locator('[data-sort="hot"]').click();
+      await e.waitForFunction(()=>history.state?.jccHome?.sort==='hot');
+      await e.locator('[data-sort="latest"][data-view="all"]').click();
+      await e.waitForFunction(()=>history.state?.jccHome?.sort==='latest');
+      assert.equal(await metrics(edge),beforeEdge+1);
+      // A new explicit submission gets its own event even if the list is cached.
+      await Promise.all([
+        e.waitForResponse(r=>r.url().endsWith('/api/search-events')),
+        e.locator('#searchInput').press('Enter'),
+      ]);
+      assert.equal(await metrics(edge),beforeEdge+2);
+      await e.locator('#searchClearButton').click();
+      await e.waitForFunction(()=>history.state?.jccHome?.query==='');
+      assert.equal(await e.locator('#searchInput').inputValue(),'');
+      assert.equal(await e.locator('#searchClearButton').isDisabled(),true);
+      assert.equal(await e.locator('#searchInput').evaluate(input=>input===document.activeElement),true);
+      assert.equal(await metrics(edge),beforeEdge+2);
+      await e.locator('#searchInput').fill('ka sha');
+      await e.locator('#searchInput').press('Enter');
+      await e.waitForFunction(()=>history.state?.jccHome?.query==='ka sha');
+      await Promise.all([e.waitForURL(/\/lineup\/\d+\?/),e.locator('.lineup-card[data-lineup-key]').first().getByRole('button',{name:'查看',exact:true}).click()]);
       await edge.request.get(base+'/__preview__/login/user');
       await e.goBack();await e.locator('.live-comp-card').first().waitFor();
       assert.equal(await e.locator('#searchInput').inputValue(),'');
-      assert.equal(await e.locator('.tab.active').getAttribute('data-view'),'live-comps');
+      assert.equal(await e.locator('#tabs .tab.active').getAttribute('data-view'),'live-comps');
       assert.deepEqual(edgeErrors,[]);await edge.close();
       results.push(`${name}: late response and account-change fallback passed`);
     }finally{await browser.close();}

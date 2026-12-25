@@ -5,7 +5,7 @@ from datetime import datetime
 from lineups_utils import visibility_clause
 
 
-def build_list_clauses(user, view, query, season_id, default_season_id):
+def build_list_clauses(user, view, season_id, default_season_id):
     visibility_sql, visibility_params = visibility_clause(user, alias='l')
     clauses = [visibility_sql]
     params = list(visibility_params)
@@ -21,9 +21,6 @@ def build_list_clauses(user, view, query, season_id, default_season_id):
     if view == 'favorites':
         clauses.append('EXISTS (SELECT 1 FROM favorites f WHERE f.lineup_id = l.id AND f.user_id = ?)')
         params.append(user['id'])
-    if query:
-        clauses.append('l.name LIKE ?')
-        params.append(f'%{query}%')
     return clauses, params
 
 
@@ -38,14 +35,14 @@ def matching_lineup_ids(db, clauses, params):
     return [row['id'] for row in rows]
 
 
-def order_by_ids_sql(lineup_ids):
-    if not lineup_ids:
-        return 'l.id ASC'
-    cases = ' '.join(f'WHEN {int(lineup_id)} THEN {index}' for index, lineup_id in enumerate(lineup_ids))
-    return f'CASE l.id {cases} ELSE {len(lineup_ids)} END'
+def lineup_search_candidates(db, clauses, params, *, latest):
+    sql = 'SELECT l.id, l.name FROM lineups l WHERE ' + ' AND '.join(clauses)
+    if latest:
+        sql += ' ORDER BY l.updated_at DESC, l.id DESC'
+    return db.execute(sql, params).fetchall()
 
 
-def fetch_lineup_rows(db, clauses, params, user=None, order_by='l.updated_at DESC, l.id DESC', limit=None, offset=None, lineup_ids=None):
+def fetch_lineup_rows(db, clauses, params, user=None, limit=None, offset=None, lineup_ids=None):
     joins = ['JOIN users owner ON owner.id = l.user_id']
     select_fields = [
         'l.*',
@@ -80,7 +77,9 @@ def fetch_lineup_rows(db, clauses, params, user=None, order_by='l.updated_at DES
 
     sql = 'SELECT ' + ', '.join(select_fields) + ' FROM lineups l ' + ' '.join(joins)
     sql += ' WHERE ' + ' AND '.join(where_clauses)
-    sql += f' ORDER BY {order_by}'
+    # Ranked pages already have a stable ID order, restored by the caller's row lookup.
+    if lineup_ids is None:
+        sql += ' ORDER BY l.updated_at DESC, l.id DESC'
 
     query_params = join_params + where_params
     if limit is not None:
