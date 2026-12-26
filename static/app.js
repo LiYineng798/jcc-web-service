@@ -1805,13 +1805,6 @@ function setTheme(theme) {
     return;
   }
 
-  const toggle = banner.querySelector('.site-notice-toggle');
-  const message = banner.querySelector('#siteNoticeMessage');
-  toggle.addEventListener('click', () => {
-    message.hidden = !message.hidden;
-    toggle.setAttribute('aria-expanded', String(!message.hidden));
-  });
-
   closeButton.addEventListener('click', function () {
     var expires = new Date(Date.now() + 86400000).toUTCString();
     document.cookie = 'notice_dismissed=1; expires=' + expires + '; path=/; SameSite=Lax';

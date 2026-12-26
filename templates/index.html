@@ -126,29 +126,24 @@
       </dialog>
 
 {% if notice %}
-      <section class="site-notice" id="siteNotice" aria-labelledby="siteNoticeTitle">
-        <button type="button" class="site-notice-toggle" aria-expanded="true" aria-controls="siteNoticeMessage">
-          <span class="site-notice-title" id="siteNoticeTitle">{{ notice.title }}</span>
-          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
+      <div class="site-notice" id="siteNotice">
+        <div class="site-notice-body">
+          <strong class="site-notice-title">{{ notice.title }}</strong>
+          <div class="site-notice-marquee" aria-label="通知内容">
+            <div class="site-notice-marquee-track{% if not notice.marquee_enabled %} static{% endif %}">
+          <p class="site-notice-text">{{ notice.message }}</p>
 {% if notice.link_url == '/#guestbook' and notice.link_text %}
-        <a class="site-notice-link site-notice-guestbook" href="#guestbook">{{ notice.link_text }}&nbsp;&rarr;</a>
+          <a class="site-notice-link site-notice-guestbook" href="#guestbook">{{ notice.link_text }} &rarr;</a>
 {% elif notice.jump_season_id and notice.jump_tab %}
-        <a class="site-notice-link site-notice-jump" href="#" data-jump-season="{{ notice.jump_season_id }}" data-jump-tab="{{ notice.jump_tab }}">{{ notice.link_text or '查看阵容' }}&nbsp;&rarr;</a>
+          <a class="site-notice-link site-notice-jump" href="#" data-jump-season="{{ notice.jump_season_id }}" data-jump-tab="{{ notice.jump_tab }}">{{ notice.link_text or '查看阵容' }} &rarr;</a>
 {% elif notice.link_url and notice.link_text %}
-        <a class="site-notice-link" href="{{ notice.link_url }}"{% if not notice.link_url.startswith('/') %} target="_blank" rel="noopener"{% endif %}>{{ notice.link_text }}&nbsp;&rarr;</a>
+          <a class="site-notice-link" href="{{ notice.link_url }}"{% if not notice.link_url.startswith('/') %} target="_blank" rel="noopener"{% endif %}>{{ notice.link_text }} &rarr;</a>
 {% endif %}
-        <button type="button" class="site-notice-close" id="siteNoticeClose" aria-label="关闭通知">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M3.5 3.5l9 9m0-9-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-          </svg>
-        </button>
-        <div class="site-notice-marquee" id="siteNoticeMessage">
-          <p class="site-notice-text site-notice-marquee-track{% if not notice.marquee_enabled %} static{% endif %}">{{ notice.message }}</p>
+            </div>
+          </div>
         </div>
-      </section>
+        <button class="site-notice-close" id="siteNoticeClose" aria-label="关闭通知">&times;</button>
+      </div>
 {% endif %}
 
       <main class="content-grid">
