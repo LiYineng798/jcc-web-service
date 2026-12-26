@@ -67,7 +67,8 @@ assert.equal(a.traitState(td,5).active.style,'gold');
 s.traitModes[td.id] = 'B';
 assert.match(a.traitState(td,5).active.effect,/B面/);
 assert.equal(a.traitState(td,5).active.style,'gold');
-assert.equal(a.traitState(names.get('心之钢'),7).active.style,'prismatic');
+const heartsteel = names.get('心之钢');
+assert.equal(a.traitState(heartsteel,7).active.style,'prismatic');
 assert.equal(a.traitState(a.normalizeTrait({id:'zero-test',breakpoints:[{min_units:0,style:'gold'}]}),0).active,null);
 assert.equal(s.traits.length,47);
 assert.equal(s.traits.filter(t=>t.breakpoints.some(p=>p.style==='unique')).length,19);
@@ -81,6 +82,12 @@ assert.equal(a.traitState(names.get('合奏'),5).styleIndex,3);
 for (const [level,style] of [[3,1],[5,1],[7,2],[10,2],[13,3],[16,3],[23,4]]) assert.equal(a.traitState(names.get('K/DA'),level).styleIndex,style);
 assert.ok(s.championById.get('919103').traitIds.includes(names.get('编舞师').id));
 assert.ok(s.championById.get('919800').traitIds.includes(names.get('法师').id));
+
+s.board = s.champions.filter(h => !h.choiceTraitId && h.traitIds.includes(heartsteel.id)).map(h => slot(h.id));
+assert.equal(count('心之钢'),7);
+const prismaticPoster = a.posterTraitHtml();
+assert.match(prismaticPoster, /data-tier-rank="4"/);
+assert.match(prismaticPoster, /\/game-colorful\.png/);
 
 s.board = [slot('919103',3),slot('919245'),slot('919235'),slot('919085')];
 assert.doesNotMatch(a.posterTraitHtml(),/[AB]面/);
@@ -207,7 +214,7 @@ for (const [stars, file, count] of [[1,'hex-stars-1.png',1], [2,'stars-silver-2.
   const html = a.unitStarsHtml(slot('919103', stars), 0);
   assert.deepEqual([...html.matchAll(/<img src="[^"]+\/([^"/]+)"/g)].map(m => m[1]), Array(count).fill(file));
 }
-for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'trait-plate-prismatic.png'], ['unique','pc-orange.png']]) {
+for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'game-colorful.png'], ['unique','pc-orange.png']]) {
   assert.equal(sandbox.lineupTraitFrame(tier), '/static/tools/lineup-simulator/ui/' + file);
 }
 s.board=[slot('rakan-clone')];a.cycleUnitStars(0);assert.equal(s.board[0].stars,1);

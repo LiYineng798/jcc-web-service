@@ -508,7 +508,7 @@ def test_simulator_bundles_trait_and_status_assets(client):
         'hex-stars-1.png', 'stars-silver-2.png', 'stars-gold-3.png', 'hero-star-4.png',
         'hex-frame-1.png', 'hex-frame-2.png', 'hex-frame-3.png', 'hex-frame-4.png', 'hex-frame-5.png',
         'pc-gray.png', 'pc-bronze.png', 'pc-silver.png', 'pc-gold.png', 'pc-orange.png',
-        'trait-plate-prismatic.png', 'hex-carry.png',
+        'game-colorful.png', 'hex-carry.png',
     ):
         path = SIMULATOR_ROOT / 'ui' / filename
         assert path.is_file()

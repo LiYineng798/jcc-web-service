@@ -15,6 +15,10 @@
   object-fit: contain;
   filter: drop-shadow(0 1px 0 #14131bcc) drop-shadow(0 1px 1px #0004);
 }
+/* Bg_Colorful already has a dark rim along its lower edge. */
+[data-tier-rank="4"] .trait-badge-frame {
+  filter: drop-shadow(0 1px 1px #0004);
+}
 
 /* Each 256px frame has a dark outer stroke. Keep the inner 212 × 236
    centered in the existing hex clip, leaving 2px of color past each edge

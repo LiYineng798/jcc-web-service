@@ -1915,7 +1915,7 @@ function posterTraitHtml() {
   const overflow = rows.length - visible.length;
   return `${visible.map(({ trait, count, status }) => {
     const frame = lineupTraitFrame(status.styleIndex);
-    return `<div class="lineup-poster-trait" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}">
+    return `<div class="lineup-poster-trait" data-tier-rank="${traitTierRank(status)}" style="--trait-color:${TRAIT_STYLE_COLORS[status.styleIndex]}">
       <span class="lineup-poster-trait-badge"><img class="trait-badge-frame" src="${frame}" alt="" />${trait.icon ? `<img class="lineup-poster-trait-icon" src="${escapeHtml(trait.icon)}" alt="" />` : ""}</span>
       <span class="lineup-poster-trait-count">${count}</span>
       <strong>${escapeHtml(trait.name)}</strong>

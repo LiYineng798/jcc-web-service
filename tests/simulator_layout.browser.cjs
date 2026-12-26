@@ -127,7 +127,17 @@ async function checkPreview(engine) {
       await card.waitFor();
       assert.equal((await card.boundingBox()).width, width);
     }
-    console.log(`${engine.name()}: board geometry, carry, recipes, toolbar and detail widths passed`);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#resetButton').click();
+    for (const id of ['919141', '919875', '919081', '919897', '919955', '919777']) await hero(id).first().click();
+    const heartsteel = page.locator('#traitSummary .trait-row').filter({ hasText: '心之钢' }).locator('.trait-badge-frame');
+    const shadowCount = () => heartsteel.evaluate(img => getComputedStyle(img).filter.split('drop-shadow(').length - 1);
+    assert.equal(await shadowCount(), 2);
+    await hero('919523').first().click();
+    await heartsteel.evaluate(image => image.decode());
+    assert.match(await heartsteel.getAttribute('src'), /\/game-colorful\.png$/);
+    assert.equal(await shadowCount(), 1);
+    console.log(`${engine.name()}: board geometry, carry, recipes, toolbar, detail widths and trait frames passed`);
   } finally {
     await browser.close();
   }

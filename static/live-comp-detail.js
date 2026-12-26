@@ -94,11 +94,11 @@
 
   if (traitPanel && activatedTraits.length > 0) {
     traitPanel.parentElement.hidden = false;
-    traitPanel.innerHTML = activatedTraits.map(({ trait, count, styleIndex }) => {
+    traitPanel.innerHTML = activatedTraits.map(({ trait, count, styleIndex, tierRank }) => {
       const breakpointText = [...new Set((trait.breakpoints || []).map(bp => Number(bp.min_units)))].sort((a, b) => a - b).join(' / ');
       const background = lineupTraitFrame(styleIndex);
       const iconPath = trait.image?.optimized_local_path || trait.image?.local_path;
-      return `<div class="trait-row" style="--trait-color:${TRAIT_STYLE_COLORS[styleIndex]}">
+      return `<div class="trait-row" data-tier-rank="${tierRank}" style="--trait-color:${TRAIT_STYLE_COLORS[styleIndex]}">
         <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${iconPath ? `<img class="trait-badge-icon" src="${asset(iconPath)}" alt="" />` : ''}</span>
         <span class="trait-copy"><strong>${trait.name}</strong><small>${breakpointText}</small></span>
         <span class="trait-count">${count}</span>
