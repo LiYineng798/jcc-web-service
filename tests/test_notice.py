@@ -169,6 +169,9 @@ def test_notice_appears_on_index_when_enabled(client):
     html = client.get('/').get_data(as_text=True)
     assert 'site-notice' in html
     assert 'site-notice-title' in html
+    assert 'aria-expanded="true" aria-controls="siteNoticeMessage"' in html
+    assert 'id="siteNoticeMessage"' in html
+    assert 'site-notice-link' not in html
     assert 'site-notice-marquee' in html
     assert 'site-notice-marquee-track' in html
     assert 'S8即将返场' in html
@@ -228,22 +231,23 @@ def test_notice_marquee_styles_bounce_between_visible_edges():
     assert 'alternate' in css
     assert '@keyframes site-notice-marquee-bounce' in css
     assert 'from { transform: translateX(0); }' in css
-    assert 'to { transform: translateX(max(0px, calc(100cqw - 100%))); }' in css
+    assert 'to { transform: translateX(calc(100cqw - 100%)); }' in css
 
 
-def test_notice_marquee_is_static_and_wrapped_on_small_screens():
-    with open('static/styles.css', 'r', encoding='utf-8') as file:
-        css = file.read()
-
-    mobile_css = css[css.index('@media (max-width: 640px)'):]
-    assert '.site-notice-marquee {' in mobile_css
-    assert 'overflow: visible;' in mobile_css
-    assert 'white-space: normal;' in mobile_css
-    assert '.site-notice-marquee-track {' in mobile_css
-    assert 'animation: none;' in mobile_css
-    assert 'transform: none;' in mobile_css
-    assert 'min-width: 0;' in mobile_css
-    assert 'flex-wrap: wrap;' in mobile_css
+def test_notice_marquee_setting_only_applies_to_the_message(client):
+    headers = login_admin(client)
+    for enabled in (False, True):
+        response = client.put('/api/admin/notice', headers=headers, json={
+            'enabled': True, 'title': '版本说明', 'message': '本次更新\n第二行',
+            'target_kind': 'custom', 'link_url': '/patch-notes', 'link_text': '阅读详情',
+            'marquee_enabled': enabled,
+        })
+        assert response.status_code == 200
+        html = client.get('/').get_data(as_text=True)
+        header, message = html.split('id="siteNoticeMessage"', 1)
+        assert '版本说明' in header and '阅读详情' in header
+        assert '本次更新\n第二行' in message
+        assert ('site-notice-marquee-track static' in message) == (not enabled)
 
 
 def test_notice_hidden_when_disabled(client):
