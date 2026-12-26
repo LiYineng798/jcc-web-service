@@ -85,6 +85,9 @@ async function checkPreview(engine) {
     await page.goto(`${base}/tools/lineup-simulator?season_id=s19`);
     const hero = id => page.locator(`#heroGroups [data-hero-id="${id}"]`);
     await hero('919981').click();
+    const uniqueFrame = page.locator('#traitSummary [data-tier-rank="5"] .trait-badge-frame');
+    await uniqueFrame.evaluate(image => image.decode());
+    assert.match(await uniqueFrame.getAttribute('src'), /\/pc-orange\.png$/);
     const unit = page.locator('#boardGrid .has-unit').first();
     await unit.dblclick();
     await unit.click({button: 'right'});
