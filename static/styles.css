@@ -1834,6 +1834,7 @@ a.author-link:hover {
     border-radius: var(--radius-md, 14px);
   }
   .site-notice-body {
+    align-items: center;
     gap: 4px 6px;
   }
   .site-notice-marquee {

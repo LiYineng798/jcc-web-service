@@ -95,6 +95,13 @@ const base = process.env.NOTICE_PREVIEW_URL || 'http://127.0.0.1:5138';
       await publicPage.goto(base);
       await publicPage.locator('#siteNotice').hover();
       assert.equal(await publicPage.locator('.site-notice-marquee-track').evaluate(el => getComputedStyle(el).animationPlayState), 'paused');
+      await publicPage.setViewportSize({ width: 320, height: 800 });
+      const titleOffset = await publicPage.locator('#siteNotice').evaluate(banner => {
+        const title = banner.querySelector('.site-notice-title').getBoundingClientRect();
+        const box = banner.getBoundingClientRect();
+        return title.top + title.height / 2 - (box.top + box.height / 2);
+      });
+      assert.ok(Math.abs(titleOffset) < 1, `Mobile notice title is off center by ${titleOffset}px`);
       await publicPage.locator('#siteNotice .site-notice-link').click();
       await publicPage.waitForURL('**/tools/orange-fortune');
       await publicPage.close();

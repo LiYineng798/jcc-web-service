@@ -1,9 +1,11 @@
 const UI_ROOT = "/static/tools/lineup-simulator/ui";
-const TRAIT_FRAMES = ["pc-gray.png", "pc-bronze.png", "pc-silver.png", "pc-gold.png", "trait-plate-prismatic.png"];
+// Tier 4 keeps Bg_Colorful's colors on the rounded silhouette of pc-gold.png.
+const TRAIT_FRAMES = ["pc-gray.png", "pc-bronze.png", "pc-silver.png", "pc-gold.png", "prismatic-rounded.png"];
 const STAR_IMAGES = ["hex-stars-1.png", "stars-silver-2.png", "stars-gold-3.png", "hero-star-4.png"];
 
 function lineupTraitFrame(styleIndex) {
-  const file = styleIndex === "unique" ? "unique.svg" : TRAIT_FRAMES[styleIndex] || TRAIT_FRAMES[0];
+  // The PC client maps unique traits (tier 5) to Bg_Orange_pc.
+  const file = styleIndex === "unique" ? "pc-orange.png" : TRAIT_FRAMES[styleIndex] || TRAIT_FRAMES[0];
   return `${UI_ROOT}/${file}`;
 }
 

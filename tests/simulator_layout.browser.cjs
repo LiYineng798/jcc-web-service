@@ -85,6 +85,9 @@ async function checkPreview(engine) {
     await page.goto(`${base}/tools/lineup-simulator?season_id=s19`);
     const hero = id => page.locator(`#heroGroups [data-hero-id="${id}"]`);
     await hero('919981').click();
+    const uniqueFrame = page.locator('#traitSummary [data-tier-rank="5"] .trait-badge-frame');
+    await uniqueFrame.evaluate(image => image.decode());
+    assert.match(await uniqueFrame.getAttribute('src'), /\/pc-orange\.png$/);
     const unit = page.locator('#boardGrid .has-unit').first();
     await unit.dblclick();
     await unit.click({button: 'right'});
@@ -124,7 +127,18 @@ async function checkPreview(engine) {
       await card.waitFor();
       assert.equal((await card.boundingBox()).width, width);
     }
-    console.log(`${engine.name()}: board geometry, carry, recipes, toolbar and detail widths passed`);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#resetButton').click();
+    for (const id of ['919141', '919875', '919081', '919897', '919955', '919777']) await hero(id).first().click();
+    const heartsteel = page.locator('#traitSummary .trait-row').filter({ hasText: '心之钢' }).locator('.trait-badge-frame');
+    const frameFilter = () => heartsteel.evaluate(img => getComputedStyle(img).filter);
+    const silverFilter = await frameFilter();
+    assert.match(silverFilter, /drop-shadow/);
+    await hero('919523').first().click();
+    await heartsteel.evaluate(image => image.decode());
+    assert.match(await heartsteel.getAttribute('src'), /\/prismatic-rounded\.png$/);
+    assert.equal(await frameFilter(), silverFilter);
+    console.log(`${engine.name()}: board geometry, carry, recipes, toolbar, detail widths and trait frames passed`);
   } finally {
     await browser.close();
   }
