@@ -131,12 +131,13 @@ async function checkPreview(engine) {
     await page.locator('#resetButton').click();
     for (const id of ['919141', '919875', '919081', '919897', '919955', '919777']) await hero(id).first().click();
     const heartsteel = page.locator('#traitSummary .trait-row').filter({ hasText: '心之钢' }).locator('.trait-badge-frame');
-    const shadowCount = () => heartsteel.evaluate(img => getComputedStyle(img).filter.split('drop-shadow(').length - 1);
-    assert.equal(await shadowCount(), 2);
+    const frameFilter = () => heartsteel.evaluate(img => getComputedStyle(img).filter);
+    const silverFilter = await frameFilter();
+    assert.match(silverFilter, /drop-shadow/);
     await hero('919523').first().click();
     await heartsteel.evaluate(image => image.decode());
-    assert.match(await heartsteel.getAttribute('src'), /\/game-colorful\.png$/);
-    assert.equal(await shadowCount(), 1);
+    assert.match(await heartsteel.getAttribute('src'), /\/prismatic-rounded\.png$/);
+    assert.equal(await frameFilter(), silverFilter);
     console.log(`${engine.name()}: board geometry, carry, recipes, toolbar, detail widths and trait frames passed`);
   } finally {
     await browser.close();

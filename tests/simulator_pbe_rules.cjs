@@ -87,7 +87,7 @@ s.board = s.champions.filter(h => !h.choiceTraitId && h.traitIds.includes(hearts
 assert.equal(count('心之钢'),7);
 const prismaticPoster = a.posterTraitHtml();
 assert.match(prismaticPoster, /data-tier-rank="4"/);
-assert.match(prismaticPoster, /\/game-colorful\.png/);
+assert.match(prismaticPoster, /\/prismatic-rounded\.png/);
 
 s.board = [slot('919103',3),slot('919245'),slot('919235'),slot('919085')];
 assert.doesNotMatch(a.posterTraitHtml(),/[AB]面/);
@@ -214,7 +214,7 @@ for (const [stars, file, count] of [[1,'hex-stars-1.png',1], [2,'stars-silver-2.
   const html = a.unitStarsHtml(slot('919103', stars), 0);
   assert.deepEqual([...html.matchAll(/<img src="[^"]+\/([^"/]+)"/g)].map(m => m[1]), Array(count).fill(file));
 }
-for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'game-colorful.png'], ['unique','pc-orange.png']]) {
+for (const [tier,file] of [[0,'pc-gray.png'], [1,'pc-bronze.png'], [2,'pc-silver.png'], [3,'pc-gold.png'], [4,'prismatic-rounded.png'], ['unique','pc-orange.png']]) {
   assert.equal(sandbox.lineupTraitFrame(tier), '/static/tools/lineup-simulator/ui/' + file);
 }
 s.board=[slot('rakan-clone')];a.cycleUnitStars(0);assert.equal(s.board[0].stars,1);
