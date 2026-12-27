@@ -1,4 +1,5 @@
 """Run against the isolated S19 preview with python tests/check_strategy_layout.py."""
+import math
 import os
 from playwright.sync_api import expect, sync_playwright
 
@@ -12,18 +13,19 @@ def check_board(page):
     names = page.locator('.formation-name')
     for name in ['努努和威朗普', '弗拉基米尔']:
         expect(page.locator('.formation-name', has_text=name)).to_be_visible()
-    # Check the centers of the actual tiles. A wrapped caption must never set the row pitch.
+    # Measure visible edges, including empty tiles. Adjacent centers form equilateral triangles.
     tiles = cells.evaluate_all("""cells => cells.map(cell => {
-      const tile = cell.getBoundingClientRect();
-      return [tile.x + tile.width / 2, tile.y + tile.height / 2, tile.height];
+      const tile = cell.querySelector('.formation-floor, .formation-portrait').getBoundingClientRect();
+      return [tile.x + tile.width / 2, tile.y + tile.height / 2, tile.width, tile.height];
     })""")
-    x0, y0, height = tiles[0]
+    x0, y0, width, height = tiles[0]
     pitch = tiles[1][0] - x0
-    for i, (x, y, h) in enumerate(tiles):
+    assert pitch > width
+    for i, (x, y, w, h) in enumerate(tiles):
         row, col = divmod(i, 7)
-        assert abs(h - height) < 1
-        assert abs(x - (x0 + (col + (row % 2) / 2) * pitch)) < 1
-        assert abs(y - (y0 + row * height * .78)) < 1
+        assert abs(w - width) < .05 and abs(h - height) < .05
+        assert abs(x - (x0 + (col + (row % 2) / 2) * pitch)) < .1
+        assert abs(y - (y0 + row * pitch * math.sqrt(3) / 2)) < .1
     # Check text fragments, including wrapped lines, against their actual cell.
     failures = names.evaluate_all("""labels => labels.filter(label => {
       const cell = label.closest('.formation-cell');
@@ -43,6 +45,12 @@ def check_board(page):
     condition = mission.locator('p').inner_text().strip()
     assert condition and '暂未收录' not in condition
     expect(hero).to_have_accessible_description(condition)
+    assert page.locator('.formation-items:not(:empty)').evaluate_all("""rows => rows.every(row => {
+      const cell = row.closest('.formation-cell').getBoundingClientRect();
+      const left = row.firstElementChild.getBoundingClientRect().left;
+      const right = row.lastElementChild.getBoundingClientRect().right;
+      return Math.abs(left + right - cell.left - cell.right) < .1;
+    })""")
     assert page.locator('.formation-unit .unlock-mark').evaluate_all("""marks => marks.every(mark => {
       const box = mark.getBoundingClientRect();
       return [...mark.parentElement.querySelectorAll('.formation-items img')].every(item =>

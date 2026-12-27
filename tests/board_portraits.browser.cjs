@@ -15,7 +15,10 @@ function checkLiveFrame(r) {
   const vertices = clip => clip.match(/[\d.]+/g).map(Number);
   const outer = vertices(r.outerClip);
   assert.deepEqual(outer, [50, 0, 100, 25, 100, 75, 50, 100, 0, 75, 0, 25]);
-  assert.deepEqual(vertices(r.cropClip), outer.map(v => 50 + (v - 50) * .92));
+  const inner = vertices(r.cropClip);
+  const scale = 1 - inner[1] / 50;
+  assert.ok(scale > 0 && scale < 1);
+  assert.deepEqual(inner, outer.map(v => 50 + (v - 50) * scale));
 }
 
 async function checkPortraits(page, selector) {

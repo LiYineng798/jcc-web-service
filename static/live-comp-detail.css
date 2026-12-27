@@ -89,10 +89,9 @@
 .formation-board {
   --hex-w: min(70px, calc((100cqw - 6.5 * var(--hex-gap)) / 7.5));
   --hex-h: calc(var(--hex-w) * 1.15470054); /* Regular hexagon, 2 / sqrt(3). */
-  --unlock-size: clamp(9px, calc(var(--hex-w) * .24), 17px);
-  --hex-gap: clamp(2px, 0.8cqw, 5px);
+  --hex-gap: clamp(4px, 1.4cqw, 9px);
   --col-step: calc(var(--hex-w) + var(--hex-gap));
-  --row-step: calc(var(--hex-h) * .78);
+  --row-step: calc(var(--col-step) * .8660254); /* Equal center distances in all six directions. */
   display: grid;
   grid-template-columns: repeat(7, var(--hex-w));
   grid-template-rows: repeat(3, var(--row-step)) var(--hex-h);
@@ -110,20 +109,28 @@
 .formation-cell:nth-child(n+8):nth-child(-n+14),
 .formation-cell:nth-child(n+22) { left: calc(var(--col-step) / 2); }
 
+/* Empty cells, portraits and their inner edges share one concentric hexagon.
+   Insetting the vertices in the same box avoids independent pixel rounding. */
 .formation-floor,
-.formation-portrait {
+.formation-portrait,
+.formation-portrait-crop {
+  --hex-inset: 0%;
+  --hex-end: calc(100% - var(--hex-inset));
+  --hex-upper: calc(25% + var(--hex-inset) / 2);
+  --hex-lower: calc(100% - var(--hex-upper));
   position: absolute;
   inset: 0;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  clip-path: polygon(50% var(--hex-inset), var(--hex-end) var(--hex-upper),
+    var(--hex-end) var(--hex-lower), 50% var(--hex-end),
+    var(--hex-inset) var(--hex-lower), var(--hex-inset) var(--hex-upper));
 }
-.formation-floor { inset: 2px; background: color-mix(in srgb, var(--muted) 18%, var(--line)); }
-.formation-floor::after {
+.formation-floor::before,
+.formation-portrait::before {
   content: "";
   position: absolute;
-  inset: 2px;
-  clip-path: inherit;
-  background: color-mix(in srgb, var(--surface-solid) 96%, var(--muted));
+  inset: -1px; /* Cover the outer clip even between device pixels. */
 }
+.formation-floor::before { background: color-mix(in srgb, var(--surface-solid) 90%, var(--muted)); }
 .formation-unit { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; padding: 0; }
 .formation-unit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .unit-detail { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
@@ -136,18 +143,9 @@
 .formation-portrait[data-cost="4"] { --unit-cost-color: #a900cc; }
 .formation-portrait[data-cost="5"] { --unit-cost-color: #e29620; }
 .formation-unit[aria-pressed="true"] .formation-portrait { --unit-cost-color: var(--text); }
-.formation-portrait::before {
-  content: "";
-  position: absolute;
-  inset: -1px; /* Cover the outer clip even when its edges land between pixels. */
-  background: var(--unit-cost-color, var(--accent));
-}
-/* Scale the same polygon to 92% about its center. Using one reference box
-   avoids independent pixel rounding of the two edges, especially on Safari. */
+.formation-portrait::before { background: var(--unit-cost-color, var(--accent)); }
 .formation-portrait-crop {
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(50% 4%, 96% 27%, 96% 73%, 50% 96%, 4% 73%, 4% 27%);
+  --hex-inset: 3.5%;
   overflow: hidden;
   background: #11151c;
 }
@@ -166,7 +164,7 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(transparent 32%, rgba(10, 12, 16, .76) 76%, rgba(10, 12, 16, .86));
+  background: linear-gradient(transparent 36%, rgba(10, 12, 16, .82) 78%, rgba(10, 12, 16, .92));
 }
 .formation-name {
   position: absolute;
@@ -192,20 +190,20 @@
 .formation-items {
   position: absolute;
   z-index: 6;
-  top: 3%;
-  left: 50%;
+  inset: 9% 0 auto;
   display: flex;
-  gap: 2px;
-  transform: translateX(-50%);
+  justify-content: center;
+  gap: 2%;
 }
 .formation-items:empty { display: none; }
 .formation-items img {
-  width: clamp(10px, calc(var(--hex-w) * .25), 18px);
-  height: clamp(10px, calc(var(--hex-w) * .25), 18px);
+  width: 22%;
+  min-width: 0;
+  aspect-ratio: 1;
   border: 1px solid #c6a84f;
-  border-radius: 3px;
+  border-radius: clamp(1.5px, calc(var(--hex-w) * .04), 3px);
   background: #111;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .55);
+  box-shadow: 0 1px 2px #0004;
   object-fit: cover;
 }
 
@@ -215,22 +213,14 @@
   height: auto;
   pointer-events: none;
 }
+/* Three items occupy the central 70%. Anchor the lock just beyond them. */
 .formation-unit .unlock-mark {
   z-index: 7;
-  top: 9%;
-  right: -1px;
-  width: var(--unlock-size);
+  top: 21%;
+  right: -8%;
+  width: 22%;
   pointer-events: auto;
 }
-/* Reserve the right corner even when a champion has three items. */
-.unlock-mark + .formation-items {
-  left: -1px;
-  width: calc(100% + 1px - var(--unlock-size));
-  transform: none;
-  justify-content: center;
-  gap: 1px;
-}
-.unlock-mark + .formation-items img { min-width: 0; height: auto; aspect-ratio: 1; }
 .unlock-panel { margin-top: 16px; }
 #unlockList { list-style: none; padding: 0; margin: 0; }
 .unlock-task {
@@ -286,7 +276,6 @@
   .board-container { grid-template-areas: "board" "traits"; }
   #traitPanel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
   .formation-board-wrapper { padding: 12px 6px; }
-  .formation-items { gap: 1px; }
 }
 @media (max-width: 359px) {
   .live-copy svg { display: none; }
