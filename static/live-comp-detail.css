@@ -88,7 +88,7 @@
 
 .formation-board {
   --hex-w: min(70px, calc((100cqw - 6.5 * var(--hex-gap)) / 7.5));
-  --hex-h: calc(var(--hex-w) * 1.14);
+  --hex-h: calc(var(--hex-w) * 1.15470054); /* Regular hexagon, 2 / sqrt(3). */
   --unlock-size: clamp(9px, calc(var(--hex-w) * .24), 17px);
   --hex-gap: clamp(2px, 0.8cqw, 5px);
   --col-step: calc(var(--hex-w) + var(--hex-gap));
@@ -113,10 +113,10 @@
 .formation-floor,
 .formation-portrait {
   position: absolute;
-  inset: 2px;
+  inset: 0;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
-.formation-floor { bottom: auto; height: calc(var(--hex-h) - 4px); background: color-mix(in srgb, var(--muted) 18%, var(--line)); }
+.formation-floor { inset: 2px; background: color-mix(in srgb, var(--muted) 18%, var(--line)); }
 .formation-floor::after {
   content: "";
   position: absolute;
@@ -126,20 +126,28 @@
 }
 .formation-unit { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; padding: 0; }
 .formation-unit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.formation-unit[aria-pressed="true"] .formation-portrait { background: var(--text); }
-.formation-unit[aria-pressed="true"] .lineup-cost-frame { visibility: hidden; }
 .unit-detail { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
 .unit-detail:empty { display: none; }
-.formation-portrait {
-  inset: 0;
-  pointer-events: auto;
+.formation-portrait { pointer-events: auto; }
+/* Solid colors of the simulator's hex-frame PNGs. Higher tiers use the shared gold/gradient. */
+.formation-portrait[data-cost="1"] { --unit-cost-color: #5a5a6f; }
+.formation-portrait[data-cost="2"] { --unit-cost-color: #4c8635; }
+.formation-portrait[data-cost="3"] { --unit-cost-color: #3b8fd1; }
+.formation-portrait[data-cost="4"] { --unit-cost-color: #a900cc; }
+.formation-portrait[data-cost="5"] { --unit-cost-color: #e29620; }
+.formation-unit[aria-pressed="true"] .formation-portrait { --unit-cost-color: var(--text); }
+.formation-portrait::before {
+  content: "";
+  position: absolute;
+  inset: -1px; /* Cover the outer clip even when its edges land between pixels. */
   background: var(--unit-cost-color, var(--accent));
 }
-/* Keep image, crop and gradient in one non-transformed paint space on Safari. */
+/* Scale the same polygon to 92% about its center. Using one reference box
+   avoids independent pixel rounding of the two edges, especially on Safari. */
 .formation-portrait-crop {
   position: absolute;
-  inset: 3px;
-  clip-path: inherit;
+  inset: 0;
+  clip-path: polygon(50% 4%, 96% 27%, 96% 73%, 50% 96%, 4% 73%, 4% 27%);
   overflow: hidden;
   background: #11151c;
 }

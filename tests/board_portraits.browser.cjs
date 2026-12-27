@@ -6,6 +6,18 @@ const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_MODULE || '
 const base = process.env.BOARD_PREVIEW_URL || 'http://127.0.0.1:5069';
 const out = process.env.BOARD_SCREENSHOT_DIR;
 
+function checkLiveFrame(r) {
+  assert.ok(!r.framed, 'A bitmap over the portrait would change the visible edge widths');
+  assert.ok(Math.abs(r.height - r.width * 2 / Math.sqrt(3)) < .05);
+  for (const offset of r.cropOffsets) assert.ok(Math.abs(offset) < .05, JSON.stringify(r));
+  // Both polygons use the same box. Scaling every vertex about the center
+  // preserves the perpendicular distance between each pair of parallel edges.
+  const vertices = clip => clip.match(/[\d.]+/g).map(Number);
+  const outer = vertices(r.outerClip);
+  assert.deepEqual(outer, [50, 0, 100, 25, 100, 75, 50, 100, 0, 75, 0, 25]);
+  assert.deepEqual(vertices(r.cropClip), outer.map(v => 50 + (v - 50) * .92));
+}
+
 async function checkPortraits(page, selector) {
   await page.locator('img.lineup-cost-frame').evaluateAll(frames => Promise.all(frames.map(frame => frame.decode())));
   const results = await page.locator(selector).evaluateAll(images => images.map(img => {
@@ -25,16 +37,22 @@ async function checkPortraits(page, selector) {
       && getComputedStyle(frame).pointerEvents === 'none';
     return { loaded: img.complete && img.naturalWidth > 0,
       dx: a.x - b.x, dy: a.y - b.y, dw: a.width - b.width, dh: a.height - b.height,
-      framed: !!frame, frameFits, inset: b.y - c.y, expectedInset: frame ? c.height * .02 : 3,
+      live: outer.matches('.formation-portrait'), width: c.width, height: c.height,
+      cropOffsets: [b.x - c.x, b.y - c.y, b.right - c.right, b.bottom - c.bottom],
+      outerClip: getComputedStyle(outer).clipPath, framed: !!frame, frameFits,
       clip: style.clipPath, transform: style.transform,
       outerFilter: getComputedStyle(outer).filter, cropClip: getComputedStyle(crop).clipPath };
   }));
-  assert.ok(results.some(r => r.framed));
+  assert.ok(results.some(r => r.live || r.framed));
   for (const r of results) {
     assert.equal(r.loaded, true);
     for (const key of ['dx', 'dy', 'dw', 'dh']) assert.ok(Math.abs(r[key]) < .1, JSON.stringify(r));
-    assert.ok(Math.abs(r.inset - r.expectedInset) < .1, JSON.stringify(r));
-    if (r.framed) assert.ok(r.frameFits, JSON.stringify(r));
+    if (r.live) {
+      checkLiveFrame(r);
+    } else {
+      assert.ok(Math.abs(r.cropOffsets[1] - (r.framed ? r.height * .02 : 3)) < .1, JSON.stringify(r));
+      if (r.framed) assert.ok(r.frameFits, JSON.stringify(r));
+    }
     assert.equal(r.clip, 'none'); assert.equal(r.transform, 'none'); assert.equal(r.outerFilter, 'none');
     assert.ok(r.cropClip.startsWith('polygon('));
   }

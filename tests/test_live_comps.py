@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from db import get_db
 import live_comps
@@ -379,6 +380,16 @@ def test_live_comp_detail_uses_simulator_cost_colors_and_stable_mobile_portraits
     assert 'height: 16px;' in trait_icon_rule
     assert 'filter: brightness(0);' in trait_icon_rule
     assert 'opacity: .76;' in trait_icon_rule
+
+
+def test_live_board_uses_the_solid_colors_of_the_simulator_frames():
+    css = Path('static/live-comp-detail.css').read_text(encoding='utf-8')
+    for cost in range(1, 6):
+        with Image.open(f'static/tools/lineup-simulator/ui/hex-frame-{cost}.png') as frame:
+            # Sample the middle of the left edge, away from the dark outline.
+            color = bytes(frame.convert('RGB').getpixel((25, 128))).hex()
+        rule = css.split(f'.formation-portrait[data-cost="{cost}"] {{', 1)[1].split('}', 1)[0]
+        assert f'--unit-cost-color: #{color};' in rule
 
 
 def test_live_comp_details_reject_invalid_positions(client):

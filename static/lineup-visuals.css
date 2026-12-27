@@ -38,16 +38,13 @@
   -webkit-mask: url("tools/lineup-simulator/ui/hex-frame-5.png") center / 100% 100% no-repeat;
   mask: url("tools/lineup-simulator/ui/hex-frame-5.png") center / 100% 100% no-repeat;
 }
-.unit-portrait:has(> img.lineup-cost-frame),
-.formation-portrait:has(> img.lineup-cost-frame) {
+.unit-portrait:has(> img.lineup-cost-frame) {
   background: transparent;
 }
-.hex-cell:has(.lineup-cost-frame) > .hex-floor,
-.formation-cell:has(.lineup-cost-frame) > .formation-floor {
+.hex-cell:has(.lineup-cost-frame) > .hex-floor {
   visibility: hidden;
 }
-.lineup-cost-frame + .unit-portrait-crop,
-.lineup-cost-frame + .formation-portrait-crop {
+.lineup-cost-frame + .unit-portrait-crop {
   inset: 2%;
 }
 

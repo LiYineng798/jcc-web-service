@@ -151,16 +151,12 @@
     return task;
   }
 
-  board.addEventListener('error', restoreCostBorder, true);
   const unitDetail = document.querySelector('#unitDetail');
   let selectedUnit;
   let selectedTask;
   for (let index = 0; index < 28; index += 1) {
     const cell = document.createElement('div');
     cell.className = 'formation-cell';
-    const floor = document.createElement('span');
-    floor.className = 'formation-floor';
-    cell.append(floor);
     const unit = units.get(index);
     const champion = unit?.champion;
     // Captured boards can contain a named summon outside the season's champion catalog.
@@ -173,13 +169,13 @@
       wrap.style.setProperty('--unit-cost-color', costColor(champion ? champion.cost : 1));
       const portrait = document.createElement('span');
       portrait.className = 'formation-portrait';
+      if (champion) portrait.dataset.cost = champion.cost;
       const portraitImage = document.createElement('img');
       portraitImage.src = champion ? asset(champion.images?.icon?.optimized_local_path || champion.images?.icon?.local_path) : fallbackPortrait;
       portraitImage.alt = unitName;
       const portraitCrop = document.createElement('span');
       portraitCrop.className = 'formation-portrait-crop';
       portraitCrop.append(portraitImage);
-      portrait.insertAdjacentHTML('beforeend', unitCostFrame(champion?.cost));
       portrait.append(portraitCrop);
       const name = document.createElement('span');
       name.className = 'formation-name';
@@ -220,6 +216,10 @@
       });
       wrap.append(equipment);
       cell.append(wrap);
+    } else {
+      const floor = document.createElement('span');
+      floor.className = 'formation-floor';
+      cell.append(floor);
     }
     board.append(cell);
   }
