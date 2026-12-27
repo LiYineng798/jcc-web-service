@@ -794,8 +794,20 @@ body.export-running { overflow: hidden; }
   .cost-heading { min-height: 28px; }
   .cost-dot { width: 26px; height: 4px; }
   .cost-heading strong { display: inline; margin-right: 4px; }
-  .hero-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .hero-button span { font-size: 8px; }
+  .hero-grid {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(48px, 13vw, 52px), 1fr));
+    gap: 5px;
+  }
+  .hero-button span {
+    padding: 8px 1px 2px;
+    font-size: clamp(8px, 2.25vw, 9px);
+    line-height: 1.15;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .hero-button .hero-unlock { top: 2px; right: 2px; width: 14px; height: 14px; }
+  .hero-special-mark { top: 2px; right: 2px; min-width: 16px; height: 16px; padding-inline: 3px; }
   .trait-summary { grid-template-columns: 1fr; }
   .augment-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
