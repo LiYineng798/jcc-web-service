@@ -152,16 +152,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 }
 .board-toolbar { min-height: 38px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .board-stat { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
-.population-icon { flex: none; width: 20px; height: 20px; background: var(--helmet) center / contain no-repeat; }
+/* Both glyphs appear about 15px tall after accounting for their different transparent margins. */
+.population-icon, .gold-stat img { position: relative; flex: none; width: 22px; height: 22px; margin-inline-end: -2px; }
+.population-icon { top: .5px; background: var(--helmet) center / 18px no-repeat; }
 @supports (mask-image: none) or (-webkit-mask-image: none) {
   .population-icon {
     background: var(--teal);
-    -webkit-mask: var(--helmet) center / contain no-repeat;
-    mask: var(--helmet) center / contain no-repeat;
+    -webkit-mask: var(--helmet) center / 18px no-repeat;
+    mask: var(--helmet) center / 18px no-repeat;
   }
 }
 .board-stat strong { color: var(--text); font-size: 15px; }
-.gold-stat img { width: 21px; height: 21px; object-fit: contain; }
+.gold-stat img { top: 1px; object-fit: contain; }
 .gold-stat span { margin-left: 2px; }
 .board-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
 .board-hint svg { flex: none; width: 14px; height: 14px; }
