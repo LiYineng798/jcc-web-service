@@ -90,6 +90,7 @@
   --hex-w: min(70px, calc((100cqw - 6.5 * var(--hex-gap)) / 7.5));
   --hex-h: calc(var(--hex-w) * 1.15470054); /* Regular hexagon, 2 / sqrt(3). */
   --hex-gap: clamp(4px, 1.4cqw, 9px);
+  --portrait-inset: 4%;
   --col-step: calc(var(--hex-w) + var(--hex-gap));
   --row-step: calc(var(--col-step) * .8660254); /* Equal center distances in all six directions. */
   display: grid;
@@ -145,7 +146,7 @@
 .formation-unit[aria-pressed="true"] .formation-portrait { --unit-cost-color: var(--text); }
 .formation-portrait::before { background: var(--unit-cost-color, var(--accent)); }
 .formation-portrait-crop {
-  --hex-inset: 3.5%;
+  --hex-inset: var(--portrait-inset);
   overflow: hidden;
   background: #11151c;
 }
@@ -168,7 +169,7 @@
 }
 .formation-name {
   position: absolute;
-  inset: auto 1% 32%;
+  inset: auto var(--portrait-inset) 32%;
   color: white;
   --label-size: clamp(7px, calc(var(--hex-w) * .18), 11px);
   font-size: min(var(--label-size), max(7px, calc(var(--hex-w) * .96 / var(--name-columns))));
