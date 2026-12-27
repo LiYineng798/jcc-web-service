@@ -23,13 +23,17 @@ async function writeClipboard(text) {
   }
 }
 
-async function copyLiveCompCode(item, control, { seasonId, source, csrfToken }) {
+async function copyLiveCompCode(item, control, { seasonId, source, csrfToken, onCopied }) {
   if (!item.jccCode || !await writeClipboard(item.jccCode)) {
     window.jccNotify.show('复制失败，请手动复制阵容码', { variant: 'error' });
     return false;
   }
-  window.jccNotify.show('阵容码已复制', { variant: 'success', title: '复制成功' });
-  window.jccChristmas?.snowman(control);
+  if (onCopied) {
+    onCopied();
+  } else {
+    window.jccNotify.show('阵容码已复制', { variant: 'success', title: '复制成功' });
+    window.jccChristmas?.snowman(control);
+  }
 
   // The public detail page has no session data. Keep the clipboard gesture synchronous
   // and obtain a token only for the subsequent, best-effort statistics request.

@@ -1,6 +1,7 @@
 """Run against the isolated S19 preview with python tests/check_strategy_layout.py."""
 import math
 import os
+import re
 from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get('STRATEGY_PREVIEW_URL', 'http://127.0.0.1:5194')
@@ -36,15 +37,22 @@ def check_board(page):
         r.right > bounds.right + 1 || r.bottom > bounds.bottom + 1);
     }).map(label => label.textContent)""")
     assert not failures, failures
-    hero = page.get_by_role('button', name='弗拉基米尔', exact=False)
+    board = page.locator('#formationBoard')
+    expect(board).to_have_attribute('aria-busy', 'false')
+    hero = board.get_by_role('button', name='弗拉基米尔')
     expect(hero.locator('.unlock-mark')).to_have_attribute('src', '/static/tools/lineup-simulator/ui/unlock.png')
     expect(page.get_by_role('button', name='努努和威朗普').locator('.unlock-mark')).to_have_count(0)
     mission = page.locator('.unlock-task').filter(has=page.locator('strong', has_text='弗拉基米尔'))
     expect(mission).to_have_count(1)
-    expect(mission.locator('p')).to_have_id(hero.get_attribute('aria-describedby'))
-    condition = mission.locator('p').inner_text().strip()
-    assert condition and '暂未收录' not in condition
-    expect(hero).to_have_accessible_description(condition)
+    expect(mission.locator('.unlock-mark')).to_have_count(0)
+    expect(mission.locator('em')).to_have_text('8级起')
+    expect(mission).to_have_attribute('aria-describedby', hero.get_attribute('aria-describedby'))
+    expect(mission.locator('.unlock-condition')).to_have_text('仅1个弈子处在战场的前两排。')
+    expect(hero).to_have_accessible_description(re.compile(r'8级起\s+仅\s*1个\s*弈子处在战场的前两排。'))
+    frame = hero.locator('.formation-portrait')
+    read_color = "el => getComputedStyle(el, '::before').backgroundColor"
+    frame_color = frame.evaluate(read_color)
+    expect(mission.locator('.unlock-avatar')).to_have_css('background-color', frame_color)
     assert page.locator('.formation-items:not(:empty)').evaluate_all("""rows => rows.every(row => {
       const cell = row.closest('.formation-cell').getBoundingClientRect();
       const left = row.firstElementChild.getBoundingClientRect().left;
@@ -56,16 +64,75 @@ def check_board(page):
       return [...mark.parentElement.querySelectorAll('.formation-items img')].every(item =>
         item.getBoundingClientRect().right <= box.left + 0.5);
     })""")
+    top = board.evaluate('el => el.getBoundingClientRect().top + scrollY')
     hero.press('Enter')
     expect(page.locator('#unitDetail')).to_contain_text('弗拉基米尔')
-    expect(page.locator('.unlock-task.is-selected')).to_contain_text('弗拉基米尔')
+    expect(mission).to_have_attribute('aria-pressed', 'true')
+    assert abs(board.evaluate('el => el.getBoundingClientRect().top + scrollY') - top) < .5
+    assert frame.evaluate(read_color) == frame_color
     hero.press('Space')
-    expect(page.locator('.unlock-task.is-selected')).to_have_count(0)
+    expect(mission).to_have_attribute('aria-pressed', 'false')
+    mission.click()
+    expect(hero).to_have_attribute('aria-pressed', 'true')
+    trait = page.locator('.trait-row', has_text='古典乐')
+    expect(trait.locator('small b')).to_have_text('6')
+    trait.click()
+    expect(mission).to_have_attribute('aria-pressed', 'false')
+    expect(hero).to_have_attribute('aria-pressed', 'false')
+    expect(trait).to_have_attribute('aria-pressed', 'true')
+    expect(board.locator('.formation-unit:not(.is-dimmed)')).to_have_count(6)
+    page.keyboard.press('Escape')
+    expect(board.locator('.is-dimmed')).to_have_count(0)
+    expect(trait).to_have_attribute('aria-pressed', 'false')
     page.locator('.toolbox-trigger').click()
     menu = page.locator('.toolbox-panel').bounding_box()
     assert 0 <= menu['x'] and menu['x'] + menu['width'] <= page.viewport_size['width'] + 1
     page.locator('.toolbox-trigger').click()
-    return page.locator('.board-panel').bounding_box()
+    panel = page.locator('.board-panel').bounding_box()
+    shell = page.locator('.strategy-heading').bounding_box()
+    width = page.viewport_size['width']
+    assert abs(shell['x'] * 2 + shell['width'] - width) < 1
+    assert abs(panel['x'] + panel['width'] - shell['x'] - shell['width']) < 1
+    if width >= 960:
+        traits = page.locator('.trait-panel').bounding_box()
+        assert abs(panel['x'] - traits['x'] - traits['width'] - 32) < 1
+        assert abs(panel['width'] - traits['width'] * 2.5) < 1
+    else:
+        assert abs(panel['width'] - min(720, width - (32 if width <= 720 else 40))) < 1
+        assert page.locator('.trait-panel').bounding_box()['y'] > panel['y'] + panel['height']
+    if width == 320:
+        expect(page.locator('h1 span')).to_have_text(['古典乐', '弗拉基米尔'])
+
+
+def check_detail_recovery(page):
+    # A missing trait file must not take the board, unlocks or public code down with it.
+    page.route('**/traits.json?*', lambda route: route.fulfill(status=503), times=1)
+    page.goto(f'{BASE}/live-comps/s19/16351')
+    expect(page.locator('#traitPanel')).to_contain_text('羁绊资料加载失败')
+    expect(page.locator('.formation-unit').first).to_be_visible()
+    expect(page.locator('.unlock-task').first).to_be_visible()
+    page.locator('#traitPanel button').click()
+    expect(page.locator('.trait-row').first).to_be_visible()
+
+    page.route('**/api/live-comps/*/details?*', lambda route: route.abort(), times=1)
+    page.reload()
+    expect(page.locator('#boardError')).to_contain_text('阵容详情加载失败')
+    expect(page.locator('.formation-floor')).to_have_count(28)
+    expect(page.locator('#formationBoard')).to_have_attribute('aria-busy', 'false')
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', { configurable: true,
+      value: { writeText: async value => { window.copied = value; } } })""")
+    page.route('**/api/live-comps/*/copy?*', lambda route: route.fulfill(status=503), times=1)
+    copy = page.locator('#copyLiveComp')
+    width = copy.bounding_box()['width']
+    copy.click()
+    expect(copy).to_have_accessible_name('已复制')
+    assert page.evaluate('window.copied') == page.locator('#liveCode').input_value()
+    assert abs(copy.bounding_box()['width'] - width) < .5
+    expect(page.locator('.jcc-notification.is-success')).to_have_count(0)
+    expect(copy).to_have_accessible_name('复制阵容码')
+    page.locator('#boardError button').click()
+    expect(page.locator('.formation-unit').first).to_be_visible()
+    expect(page.locator('#boardError')).to_be_hidden()
 
 
 def check_frames(frames):
@@ -307,12 +374,20 @@ if __name__ == '__main__':
                 page = browser.new_page(viewport={'width': width, 'height': 900}, color_scheme='light')
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                board = check_board(page)
+                check_board(page)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                if width in (1440, 390):
+                    check_detail_recovery(page)
                 results = check_solver(page)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                assert abs(board['x'] - results['x']) < 1
-                assert abs(board['width'] - results['width']) < 1
+                shell = page.locator('.strategy-heading').bounding_box()
+                assert abs(shell['x'] + shell['width'] - results['x'] - results['width']) < 1
+                conditions = page.locator('#conditions').bounding_box()
+                if width <= 720:
+                    assert abs(conditions['width'] - results['width']) < 1
+                else:
+                    gap = min(40, max(22, width * .03))
+                    assert abs(conditions['x'] + conditions['width'] + gap - results['x']) < 1
                 check_ensemble(page)
                 check_sona(page)
                 check_emblems(page)

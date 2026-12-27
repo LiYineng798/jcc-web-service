@@ -8,10 +8,17 @@
   const code = document.querySelector('#liveCode');
   const copy = document.querySelector('#copyLiveComp');
   if (code) {
+    let reset;
+    const onCopied = () => {
+      clearTimeout(reset);
+      copy.classList.add('is-copied');
+      reset = setTimeout(() => copy.classList.remove('is-copied'), 1500);
+    };
     copy.addEventListener('click', async () => {
       code.hidden = true;
-      const copied = await copyLiveCompCode({ id: liveCompId, jccCode: code.value }, copy, { seasonId, source: 'detail' });
+      const copied = await copyLiveCompCode({ id: liveCompId, jccCode: code.value }, copy, { seasonId, source: 'detail', onCopied });
       if (!copied) {
+        copy.classList.remove('is-copied');
         code.hidden = false;
         code.focus();
         code.select();
@@ -19,24 +26,32 @@
     });
   }
 
-  const response = await fetch(`/api/live-comps/${encodeURIComponent(liveCompId)}/details?season=${encodeURIComponent(seasonId)}`);
-  if (!response.ok) throw new Error('阵容详情加载失败');
-  const details = await response.json();
+  async function readJson(url, label) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return await response.json();
+    } catch { /* Use the same localized message for network and content errors. */ }
+    throw new Error(`${label}加载失败`);
+  }
+  const [details, catalog] = await Promise.all([
+    readJson(`/api/live-comps/${encodeURIComponent(liveCompId)}/details?season=${encodeURIComponent(seasonId)}`, '阵容详情'),
+    readJson('/api/season-catalog?surface=library', '赛季资料'),
+  ]);
   const librarySeason = details.season_data_id || details.season_id;
-  const catalog = await fetch('/api/season-catalog?surface=library').then((value) => value.json());
   const season = (catalog.seasons || []).find((item) => item.season_id === librarySeason);
   if (!season) throw new Error('当前阵容的赛季资料不可用');
+  meta.textContent = season.display_name;
   const stamp = encodeURIComponent(season.version_id || '0');
   const dataRoot = season.data_root || `/static/season-data/${encodeURIComponent(librarySeason)}`;
   const assetRoot = season.asset_root || `/static/season-data/${encodeURIComponent(librarySeason)}`;
   const [championDoc, itemDoc, traitDoc, codebook] = await Promise.all([
-    fetch(`${dataRoot}/champions.json?v=${stamp}`).then((value) => value.json()),
-    fetch(`${dataRoot}/items.json?v=${stamp}`).then((value) => value.json()),
-    fetch(`${dataRoot}/traits.json?v=${stamp}`).then((value) => value.json()),
-    fetch(`${dataRoot}/tft-codebook.json?v=${stamp}`).then((value) => value.ok ? value.json() : ({ source_ids: {} })),
+    readJson(`${dataRoot}/champions.json?v=${stamp}`, '弈子资料'),
+    readJson(`${dataRoot}/items.json?v=${stamp}`, '装备资料'),
+    readJson(`${dataRoot}/traits.json?v=${stamp}`, '羁绊资料').catch(() => null),
+    readJson(`${dataRoot}/tft-codebook.json?v=${stamp}`, '弈子编号').catch(() => ({})),
   ]);
   const champions = new Map((championDoc.champions || []).map((item) => [String(item.id), item]));
-  const traits = new Map((traitDoc.traits || []).map((item) => [String(item.id), item]));
+  const traits = new Map((traitDoc?.traits || []).map((item) => [String(item.id), item]));
   const items = new Map();
   (itemDoc.items || []).forEach((item) => {
     Object.values(item.source_ids || {}).forEach((sourceId) => {
@@ -49,6 +64,7 @@
     return [Number(unit.position), { ...unit, champion: champions.get(String(id)) }];
   }));
   const asset = (path) => path ? `${assetRoot}/${path}?v=${stamp}` : '';
+  groupTitleNames(root.querySelector('h1'), units, traits);
 
   // Calculate trait counts
   const traitContributors = new Map();
@@ -92,71 +108,143 @@
     traitContributors.set(String(trait.id), composite);
   });
 
+  // A unit and a trait are mutually exclusive selections. Hover never overwrites a selection.
+  const pieces = [];
+  const unitDetail = document.querySelector('#unitDetail');
+  let selectedUnit = null;
+  let selectedTrait = null;
+
+  function select({ piece = null, trait = null } = {}) {
+    selectedUnit?.button.setAttribute('aria-pressed', 'false');
+    selectedUnit?.task?.setAttribute('aria-pressed', 'false');
+    selectedTrait?.setAttribute('aria-pressed', 'false');
+    selectedUnit = piece;
+    selectedTrait = trait;
+    selectedTrait?.setAttribute('aria-pressed', 'true');
+    highlightTrait(trait);
+    unitDetail.replaceChildren();
+    if (!piece) return;
+    piece.button.setAttribute('aria-pressed', 'true');
+    piece.task?.setAttribute('aria-pressed', 'true');
+    const name = document.createElement('strong');
+    name.textContent = piece.name + ' · ' + piece.stars + '星';
+    unitDetail.append(name);
+    if (piece.items.length) {
+      const items = document.createElement('span');
+      items.textContent = piece.items.join(' · ');
+      unitDetail.append(items);
+    }
+  }
+
+  function highlightTrait(trait) {
+    const contributors = trait && traitContributors.get(trait.dataset.traitId);
+    for (const piece of pieces) {
+      piece.button.classList.toggle('is-dimmed', !!contributors && !contributors.has(piece.id));
+    }
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) select();
+  });
+
   // Render traits panel
-  const TRAIT_STYLE_COLORS = { 0: '#667080', 1: '#b66e3d', 2: '#aab3bd', 3: '#d7a934', 4: '#7fd2e8', unique: '#d7a934' };
   const TRAIT_STYLE_INDEX = { bronze: 1, silver: 2, gold: 3, chromatic: 4, prismatic: 4, unique: 'unique' };
   const activatedTraits = [];
   traitContributors.forEach((contributors, traitId) => {
     const count = contributors.size;
     const trait = traits.get(traitId);
     if (!trait) return;
-    const activeBreakpoint = (trait.breakpoints || []).filter((bp) => count >= Number(bp.min_units)).at(-1);
+    const breakpoints = [...(trait.breakpoints || [])].sort((a, b) => a.min_units - b.min_units);
+    const activeBreakpoint = breakpoints.filter(bp => count >= Number(bp.min_units)).at(-1);
     if (!activeBreakpoint) return;
     const isUnique = activeBreakpoint.style === 'unique' || trait.category === 'unique' || (trait.tags || []).some((tag) => String(tag).toLowerCase().includes('unique') || String(tag).includes('独特'));
     const styleIndex = isUnique ? 'unique' : (TRAIT_STYLE_INDEX[activeBreakpoint.style] || 1);
-    activatedTraits.push({ trait, count, styleIndex, tierRank: styleIndex === 'unique' ? 5 : Number(styleIndex) || 1 });
+    const steps = [...new Set(breakpoints.map(bp => Number(bp.min_units)))];
+    activatedTraits.push({
+      trait, count, steps, current: Number(activeBreakpoint.min_units), styleIndex,
+      tierRank: styleIndex === 'unique' ? 5 : styleIndex,
+    });
   });
   activatedTraits.sort((a, b) => b.tierRank - a.tierRank || b.count - a.count || a.trait.name.localeCompare(b.trait.name, 'zh-CN'));
 
-  if (traitPanel && activatedTraits.length > 0) {
-    traitPanel.parentElement.hidden = false;
-    traitPanel.innerHTML = activatedTraits.map(({ trait, count, styleIndex, tierRank }) => {
-      const breakpointText = [...new Set((trait.breakpoints || []).map(bp => Number(bp.min_units)))].sort((a, b) => a - b).join(' / ');
-      const background = lineupTraitFrame(styleIndex);
-      const iconPath = trait.image?.optimized_local_path || trait.image?.local_path;
-      return `<div class="trait-row" data-tier-rank="${tierRank}" style="--trait-color:${TRAIT_STYLE_COLORS[styleIndex]}">
-        <span class="trait-badge"><img class="trait-badge-frame" src="${background}" alt="" />${iconPath ? `<img class="trait-badge-icon" src="${asset(iconPath)}" alt="" />` : ''}</span>
-        <span class="trait-copy"><strong>${trait.name}</strong><small>${breakpointText}</small></span>
-        <span class="trait-count">${count}</span>
-      </div>`;
-    }).join('');
+  if (!traitDoc) showLoadError(traitPanel, '羁绊资料加载失败');
+  for (const { trait, count, styleIndex, steps, current } of activatedTraits) {
+    const row = document.querySelector('#traitRow').content.firstElementChild.cloneNode(true);
+    row.dataset.traitId = trait.id;
+    row.querySelector('.trait-badge-frame').src = lineupTraitFrame(styleIndex);
+    const icon = row.querySelector('.trait-badge-icon');
+    const path = trait.image?.optimized_local_path || trait.image?.local_path;
+    if (path) icon.src = asset(path);
+    else icon.remove();
+    row.querySelector('strong').textContent = trait.name;
+    row.querySelector('.trait-count').textContent = count;
+    const list = row.querySelector('small');
+    if (steps.length === 1) {
+      list.remove();
+    } else {
+      if (steps.length > 4) list.classList.add('many-steps');
+      steps.forEach((step, index) => {
+        if (index) list.append(steps.length > 4 ? ' ' : ' / ');
+        const value = document.createElement(step === current ? 'b' : 'span');
+        value.textContent = step;
+        list.append(value);
+      });
+    }
+    row.setAttribute('aria-label', `${trait.name}，${count} 名弈子${steps.length > 1 ? '，当前档位 ' + current : ''}`);
+    row.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse' && !selectedTrait && !selectedUnit) highlightTrait(row);
+    });
+    row.addEventListener('pointerleave', () => highlightTrait(selectedTrait));
+    row.addEventListener('click', () => {
+      select({ trait: selectedTrait === row ? null : row });
+      if (selectedTrait && board.getBoundingClientRect().top < 0) board.scrollIntoView({ block: 'nearest' });
+    });
+    traitPanel.append(row);
   }
+  traitPanel.parentElement.hidden = !traitPanel.childElementCount;
 
   const unlockList = document.querySelector('#unlockList');
   const unlockTasks = new Map();
 
-  function addUnlock(champion, wrap, portrait) {
+  function addUnlock(champion, piece, portrait) {
     const mark = document.createElement('img');
     mark.className = 'unlock-mark';
     mark.src = `${UI_ROOT}/unlock.png`;
     mark.alt = '';
-    wrap.append(mark);
+    piece.button.append(mark);
 
     // Repeated board copies share one mission, including units mapped via the codebook.
     if (!unlockTasks.has(champion.id)) {
-      const row = document.querySelector('#unlockTask').content.firstElementChild.cloneNode(true);
+      const entry = document.querySelector('#unlockTask').content.firstElementChild.cloneNode(true);
+      const row = entry.querySelector('button');
       const avatar = row.querySelector('.unlock-avatar');
-      avatar.style.background = costColor(champion.cost);
+      avatar.dataset.cost = champion.cost;
+      row.style.setProperty('--unit-cost-color', costColor(champion.cost));
       avatar.firstElementChild.src = portrait.src;
-      avatar.append(mark.cloneNode());
       row.querySelector('strong').textContent = champion.name;
-      const condition = row.querySelector('p');
+      const condition = row.querySelector('.unlock-condition');
+      const level = row.querySelector('em');
       condition.id = `unlock-${unlockTasks.size}`;
-      renderUnlockCondition(condition, champion.availability);
+      level.id = condition.id + '-level';
+      renderUnlockCondition(condition, level, champion.availability);
+      row.setAttribute('aria-label', `定位${champion.name}的站位`);
+      row.setAttribute('aria-describedby', level.hidden ? condition.id : level.id + ' ' + condition.id);
+      row.addEventListener('click', () => {
+        select({ piece: selectedUnit?.task === row ? null : piece });
+        if (selectedUnit && piece.button.getBoundingClientRect().top < 0) {
+          board.scrollIntoView({ block: 'nearest' });
+        }
+      });
       unlockTasks.set(champion.id, row);
-      unlockList.append(row);
+      unlockList.append(entry);
     }
     const task = unlockTasks.get(champion.id);
-    wrap.setAttribute('aria-describedby', task.querySelector('p').id);
-    return task;
+    piece.button.setAttribute('aria-describedby', task.getAttribute('aria-describedby'));
+    piece.task = task;
   }
 
-  const unitDetail = document.querySelector('#unitDetail');
-  let selectedUnit;
-  let selectedTask;
-  for (let index = 0; index < 28; index += 1) {
-    const cell = document.createElement('div');
-    cell.className = 'formation-cell';
+  for (let index = 0; index < board.children.length; index += 1) {
+    const cell = board.children[index];
     const unit = units.get(index);
     const champion = unit?.champion;
     // Captured boards can contain a named summon outside the season's champion catalog.
@@ -201,34 +289,57 @@
         image.title = item.name;
         equipment.append(image);
       });
-      const label = [unitName, `${stars}星`, ...Array.from(equipment.children, img => img.alt)].join(' · ');
-      const task = champion?.availability?.type === 'unlock' ? addUnlock(champion, wrap, portraitImage) : null;
-      wrap.setAttribute('aria-label', `第${Math.floor(index / 7) + 1}行第${index % 7 + 1}列，${label}${task ? '，需解锁' : ''}`);
+      const piece = {
+        id: champion && String(champion.id), button: wrap, name: unitName, stars,
+        items: Array.from(equipment.children, img => img.alt),
+      };
+      pieces.push(piece);
+      if (champion?.availability?.type === 'unlock') addUnlock(champion, piece, portraitImage);
+      const label = [unitName, `${stars}星`, ...piece.items].join(' · ');
+      wrap.setAttribute('aria-label', `第${Math.floor(index / 7) + 1}行第${index % 7 + 1}列，${label}${piece.task ? '，需解锁' : ''}`);
       wrap.setAttribute('aria-pressed', 'false');
-      wrap.addEventListener('click', () => {
-        selectedUnit?.setAttribute('aria-pressed', 'false');
-        selectedTask?.classList.remove('is-selected');
-        selectedUnit = selectedUnit === wrap ? null : wrap;
-        selectedTask = selectedUnit && task;
-        selectedTask?.classList.add('is-selected');
-        wrap.setAttribute('aria-pressed', String(selectedUnit === wrap));
-        unitDetail.textContent = selectedUnit ? label : '';
-      });
+      wrap.addEventListener('click', () => select({ piece: selectedUnit === piece ? null : piece }));
       wrap.append(equipment);
-      cell.append(wrap);
-    } else {
-      const floor = document.createElement('span');
-      floor.className = 'formation-floor';
-      cell.append(floor);
+      cell.replaceChildren(wrap);
     }
-    board.append(cell);
   }
   unlockList.parentElement.hidden = !unlockTasks.size;
-  board.setAttribute('aria-label', `4 行 7 列阵容棋盘，${units.size} 名弈子`);
-  meta.textContent = season.display_name;
-})().catch((error) => { document.querySelector('#detailSeason').textContent = error.message; });
+  board.setAttribute('aria-label', `4 行 7 列阵容棋盘，${pieces.length} 名弈子`);
+})().catch(error => {
+  showLoadError(document.querySelector('#boardError'), error instanceof TypeError ? '阵容详情加载失败' : error.message);
+}).finally(() => document.querySelector('#formationBoard').setAttribute('aria-busy', 'false'));
 
-function renderUnlockCondition(target, { description, rules }) {
+function showLoadError(target, message) {
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '重试';
+  retry.addEventListener('click', () => location.reload());
+  target.classList.add('load-error');
+  target.replaceChildren(message, retry);
+  target.hidden = false;
+}
+
+function groupTitleNames(heading, units, traits) {
+  const title = heading.textContent;
+  const names = [...units.values()].map(unit => unit.champion?.name)
+    .concat([...traits.values()].map(trait => trait.name))
+    .filter(name => name && title.includes(name)).sort((a, b) => b.length - a.length);
+  if (!names.length) return;
+  const parts = [];
+  let start = 0;
+  for (let i = 0; i < title.length;) {
+    const name = names.find(value => title.startsWith(value, i));
+    if (!name) { i += 1; continue; }
+    const term = document.createElement('span');
+    term.textContent = name;
+    parts.push(title.slice(start, i), term);
+    i += name.length;
+    start = i;
+  }
+  heading.replaceChildren(...parts, title.slice(start));
+}
+
+function renderUnlockCondition(target, levelLabel, { description, rules }) {
   const mission = Array.isArray(rules) ? rules.find(rule => rule?.type === 'official_mission')?.params : null;
   const combat = String(mission?.task_tips || '').trim().match(/^(\d+级起)?[，\s]*在战斗中登场$/);
   // The level may be a separate clause before or after the actual mission.
@@ -244,21 +355,17 @@ function renderUnlockCondition(target, { description, rules }) {
   const level = [...parts].find(part => /^(需求达到\d+级|\d+级起)$/.test(part)) || combat?.[1];
   if (level) {
     parts.delete(level);
-    const emphasis = document.createElement('em');
-    emphasis.textContent = level.replace(/需求达到(\d+)级/, '$1级起');
-    target.append(emphasis, parts.size ? '，' : '');
+    levelLabel.textContent = level.replace(/需求达到(\d+)级/, '$1级起');
+    levelLabel.hidden = false;
   }
-  if (combat && parts.size && !text.includes('战斗中登场')) {
-    target.append('在战斗中登场');
-  }
-  // Keep bracketed champion and trait names together on narrow screens.
-  for (const part of [...parts].join('\n').split(/(【[^】]+】)/)) {
-    if (part.startsWith('【')) {
-      const term = document.createElement('span');
-      term.textContent = part;
-      target.append(term);
-    } else {
-      target.append(part);
-    }
-  }
+  const prefix = combat && parts.size && !text.includes('战斗中登场') ? '在战斗中登场' : '';
+  const body = (prefix + [...parts].join('\n')).replace(/^在战斗中登场[：:]\s*(?=\d+个)/, '在战斗中登场');
+  // Keep punctuation with the preceding term. Use text nodes for season-provided content.
+  const tokens = body.split(/(【[^】]+】[、，。；！？]?|\d+(?:\.\d+)?(?:星|级|秒|次|件|个|名|金币|层|%)[、，。；！？]?)/);
+  tokens.forEach((value, index) => {
+    if (index % 2 === 0) return target.append(value);
+    const term = document.createElement(value.startsWith('【') ? 'span' : 'b');
+    term.textContent = value;
+    target.append(term);
+  });
 }

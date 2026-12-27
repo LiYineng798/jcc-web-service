@@ -323,6 +323,9 @@ def test_live_comp_details_are_opt_in_and_hidden_code_is_not_public(client):
     html = page.get_data(as_text=True)
     assert '/static/live-comp-badges/badge-s.png' in html
     assert html.index('/static/lineup-copy.js?v=') < html.index('/static/live-comp-detail.js?v=')
+    assert 'id="formationBoard"' in html and 'aria-busy="true"' in html
+    assert html.count('class="formation-cell"') == html.count('class="formation-floor"') == 28
+    assert 'id="unitDetail" role="status"' in html
     assert '复制阵容码' in html and f'value="{public_item["jccCode"]}"' in html
     assert item['tftCode'] not in html
 

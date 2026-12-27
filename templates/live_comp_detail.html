@@ -9,26 +9,32 @@
 <link rel="stylesheet" href="{{ static_v('live-comp-detail.css') }}">
 <script src="{{ static_v('toolbox.js') }}" defer></script>
 <script src="{{ static_v('theme-toggle.js') }}" defer></script>
-</head><body class="strategy-page" data-page-theme-toggle>
+</head><body class="strategy-page live-detail-page" data-page-theme-toggle>
 <div class="strategy-shell">
   {{ strategy_nav(return_to_live=True) }}
   <main id="liveCompDetail" data-season-id="{{ season_id }}" data-live-comp-id="{{ live_comp_id }}">
-    <header class="strategy-heading">
-      <div>
-        <div class="live-comp-heading">
-          {% if item.tier in ('S', 'A', 'B', 'C', 'D') %}
-          <img src="{{ static_v('live-comp-badges/badge-' ~ item.tier|lower ~ ('.svg' if item.tier == 'D' else '.png')) }}" alt="{{ item.tier }}级" width="38" height="44" />
-          {% endif %}
+    <header class="strategy-heading{% if item.title|string|length > 12 %} long-title{% endif %}">
+      <div class="live-comp-heading">
+        {% if item.tier in ('S', 'A', 'B', 'C', 'D') %}
+        <img src="{{ static_v('live-comp-badges/badge-' ~ item.tier|lower ~ ('.svg' if item.tier == 'D' else '.png')) }}" alt="{{ item.tier }}级" width="38" height="44" />
+        {% endif %}
+        <div>
           <h1>{{ item.title }}</h1>
+          <p id="detailSeason"></p>
         </div>
-        <p id="detailSeason" role="status"></p>
       </div>
-      <button class="live-copy" type="button" id="copyLiveComp" {% if not item.jccCode %}disabled{% endif %}>
+      <button class="live-copy" type="button" id="copyLiveComp" {% if item.jccCode %}aria-live="polite"{% else %}disabled{% endif %}>
         {% if item.jccCode %}
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
-        </svg>
-        复制阵容码
+        <span class="copy-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+          </svg>
+          复制阵容码
+        </span>
+        <span class="copy-result">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+          已复制
+        </span>
         {% else %}暂无阵容码{% endif %}
       </button>
     </header>
@@ -37,18 +43,30 @@
     {% endif %}
     <div class="strategy-workspace board-container">
       <div class="strategy-column board-panel">
-        <header class="section-heading"><h2 id="boardHeading">阵容站位</h2></header>
+        <header class="section-heading board-heading">
+          <h2 id="boardHeading">阵容站位</h2>
+          <p class="unit-detail" id="unitDetail" role="status" aria-atomic="true"></p>
+        </header>
         <section class="formation-board-wrapper strategy-card" aria-labelledby="boardHeading">
-          <div class="formation-board" id="formationBoard" role="group" aria-label="4 行 7 列阵容棋盘"></div>
-          <p class="unit-detail" id="unitDetail" role="status"></p>
+          <div class="formation-board" id="formationBoard" role="group" aria-label="4 行 7 列阵容棋盘" aria-busy="true">
+            {% for _ in range(28) %}
+            <div class="formation-cell"><span class="formation-floor"></span></div>
+            {% endfor %}
+          </div>
+          <p class="board-error" id="boardError" role="alert" hidden></p>
         </section>
         <section class="unlock-panel" aria-labelledby="unlockHeading" hidden>
           <header class="section-heading"><h2 id="unlockHeading">解锁任务</h2></header>
           <ul id="unlockList"></ul>
           <template id="unlockTask">
-            <li class="unlock-task">
-              <span class="unlock-avatar"><img alt=""></span>
-              <div><strong></strong><p></p></div>
+            <li>
+              <button class="unlock-task" type="button" aria-pressed="false" aria-controls="formationBoard">
+                <span class="unlock-avatar"><img alt=""></span>
+                <span class="unlock-body">
+                  <span class="unlock-name"><strong></strong><em hidden></em></span>
+                  <span class="unlock-condition"></span>
+                </span>
+              </button>
             </li>
           </template>
         </section>
@@ -56,6 +74,13 @@
       <section class="strategy-column trait-panel" aria-labelledby="traitHeading" hidden>
         <header class="section-heading"><h2 id="traitHeading">激活羁绊</h2></header>
         <div id="traitPanel"></div>
+        <template id="traitRow">
+          <button type="button" class="trait-row" aria-pressed="false" aria-controls="formationBoard">
+            <span class="trait-badge"><img class="trait-badge-frame" alt=""><img class="trait-badge-icon" alt=""></span>
+            <span class="trait-copy"><strong></strong><small></small></span>
+            <span class="trait-count"></span>
+          </button>
+        </template>
       </section>
     </div>
   </main>
