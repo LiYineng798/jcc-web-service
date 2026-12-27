@@ -1369,7 +1369,9 @@ function renderLiveCompCard(item) {
   const actions = document.createElement('div');
   actions.className = 'live-comp-actions';
   actions.append(item.jccCode
-    ? button('复制阵容码', (control) => copyLiveCompCode(item, control))
+    ? button('复制阵容码', (control) => copyLiveCompCode(item, control, {
+      seasonId: state.selectedLiveCompSeasonId, source: 'home', csrfToken: state.csrfToken,
+    }))
     : button('暂无阵容码', () => {}, '', true));
   if (item.hasFormationDetails) {
     const detail = document.createElement('a');
@@ -1449,27 +1451,6 @@ function renderLiveCompCard(item) {
   header.append(tierBadge, name, caption);
   card.append(header, actions);
   return card;
-}
-
-async function copyLiveCompCode(item, control) {
-  if (!item.jccCode) {
-    showMessage('当前阵容暂无可复制的阵容码', 'warning');
-    return;
-  }
-  const copied = await writeClipboard(item.jccCode);
-  if (!copied) {
-    showMessage('复制失败，请长按阵容码手动复制', 'error');
-    return;
-  }
-  showToast('✓ 阵容码已复制');
-  window.jccChristmas?.snowman(control);
-  try {
-    const seasonQuery = state.selectedLiveCompSeasonId ? `?season=${encodeURIComponent(state.selectedLiveCompSeasonId)}` : '';
-    const separator = seasonQuery ? '&' : '?';
-    await api(`/api/live-comps/${encodeURIComponent(item.id)}/copy${seasonQuery}${separator}source=home`, { method: 'POST' });
-  } catch (_) {
-    // Silent fail on stats recording - user already has the code
-  }
 }
 
 function button(label, handler, extraClass = '', disabled = false) {
@@ -1559,28 +1540,6 @@ async function copyLineup(lineup, control) {
   invalidateHomeViewCache('lineups');
   clearTimeout(copyLineup.refreshTimer);
   copyLineup.refreshTimer = setTimeout(() => loadLineups({ preserveContent: true }), 1600);
-}
-
-async function writeClipboard(text) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) {
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', 'readonly');
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  textarea.style.pointerEvents = 'none';
-  document.body.append(textarea);
-  textarea.select();
-  textarea.setSelectionRange(0, textarea.value.length);
-  try { return document.execCommand('copy'); }
-  catch (_) { return false; }
-  finally { textarea.remove(); }
 }
 
 function requireAuthIntent(intent, message) {

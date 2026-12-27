@@ -1,6 +1,35 @@
 .live-comp-heading { display: flex; align-items: center; gap: .6rem; }
 .live-comp-heading img { flex: none; width: clamp(28px, 3.5vw, 38px); height: auto; }
-.live-comp-heading h1 { overflow-wrap: anywhere; }
+.live-comp-heading h1 { overflow-wrap: anywhere; text-wrap: balance; }
+#detailSeason { min-height: 1.4em; }
+.live-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-strong);
+  color: var(--surface-solid);
+  font-size: 14px;
+  font-weight: 600;
+}
+.live-copy svg { width: 17px; height: 17px; }
+.live-copy:hover:enabled { background: color-mix(in srgb, var(--accent-strong) 85%, var(--text)); }
+.live-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.live-copy:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
+#liveCode {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface-solid);
+}
 .board-container { grid-template-areas: "traits board"; }
 .board-panel { grid-area: board; }
 .trait-panel { grid-area: traits; }
@@ -60,6 +89,7 @@
 .formation-board {
   --hex-w: min(70px, calc((100cqw - 6.5 * var(--hex-gap)) / 7.5));
   --hex-h: calc(var(--hex-w) * 1.14);
+  --unlock-size: clamp(9px, calc(var(--hex-w) * .24), 17px);
   --hex-gap: clamp(2px, 0.8cqw, 5px);
   --col-step: calc(var(--hex-w) + var(--hex-gap));
   --row-step: calc(var(--hex-h) * .78);
@@ -134,7 +164,7 @@
   position: absolute;
   inset: auto 1% 32%;
   color: white;
-  --label-size: clamp(8px, calc(var(--hex-w) * .16), 11px);
+  --label-size: clamp(7px, calc(var(--hex-w) * .18), 11px);
   font-size: min(var(--label-size), max(7px, calc(var(--hex-w) * .96 / var(--name-columns))));
   letter-spacing: -.04em;
   font-weight: 700;
@@ -171,9 +201,87 @@
   object-fit: cover;
 }
 
+.unlock-mark {
+  position: absolute;
+  width: 17px;
+  height: auto;
+  pointer-events: none;
+}
+.formation-unit .unlock-mark {
+  z-index: 7;
+  top: 9%;
+  right: -1px;
+  width: var(--unlock-size);
+  pointer-events: auto;
+}
+/* Reserve the right corner even when a champion has three items. */
+.unlock-mark + .formation-items {
+  left: -1px;
+  width: calc(100% + 1px - var(--unlock-size));
+  transform: none;
+  justify-content: center;
+  gap: 1px;
+}
+.unlock-mark + .formation-items img { min-width: 0; height: auto; aspect-ratio: 1; }
+.unlock-panel { margin-top: 16px; }
+#unlockList { list-style: none; padding: 0; margin: 0; }
+.unlock-task {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.unlock-task p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--text) 35%, var(--muted));
+  line-height: 1.6;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.unlock-task em { font-style: normal; font-weight: 600; color: var(--accent-strong); }
+.unlock-task p span { display: inline-block; max-width: 100%; }
+.unlock-task.is-selected strong { color: var(--accent-strong); }
+.unlock-avatar {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  border-radius: 10px;
+}
+.unlock-avatar img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.unlock-avatar .unlock-mark { right: -5px; top: -5px; }
+
+@media (min-width: 721px) and (max-height: 830px) {
+  .strategy-heading { min-height: 0; padding-block: 20px; }
+  .formation-board-wrapper { padding-block: 15px; }
+}
 @media (max-width: 720px) {
+  .strategy-heading { gap: 10px; }
+  .strategy-heading h1 { font-size: clamp(21px, 6.1vw, 26px); }
+  .live-comp-heading { gap: 6px; }
+  .live-copy { padding-inline: 11px; gap: 5px; font-size: 13px; }
+  .unlock-panel { margin-top: 10px; }
+  .unlock-task { align-items: flex-start; gap: 13px; }
+  .unlock-avatar { margin-top: 3px; width: 42px; height: 42px; }
   .board-container { grid-template-areas: "board" "traits"; }
   #traitPanel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
   .formation-board-wrapper { padding: 12px 6px; }
   .formation-items { gap: 1px; }
+}
+@media (max-width: 359px) {
+  .live-copy svg { display: none; }
+  .formation-board-wrapper { padding-inline: 4px; }
+  .formation-name { line-height: 1; }
 }

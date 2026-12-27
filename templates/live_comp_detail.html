@@ -21,17 +21,38 @@
           {% endif %}
           <h1>{{ item.title }}</h1>
         </div>
-        <p id="detailSeason" role="status">正在加载阵容资料…</p>
+        <p id="detailSeason" role="status"></p>
       </div>
+      <button class="live-copy" type="button" id="copyLiveComp" {% if not item.jccCode %}disabled{% endif %}>
+        {% if item.jccCode %}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+        </svg>
+        复制阵容码
+        {% else %}暂无阵容码{% endif %}
+      </button>
     </header>
+    {% if item.jccCode %}
+    <input id="liveCode" aria-label="阵容码" value="{{ item.jccCode }}" readonly hidden>
+    {% endif %}
     <div class="strategy-workspace board-container">
-      <section class="strategy-column board-panel" aria-labelledby="boardHeading">
+      <div class="strategy-column board-panel">
         <header class="section-heading"><h2 id="boardHeading">阵容站位</h2></header>
-        <div class="formation-board-wrapper strategy-card">
+        <section class="formation-board-wrapper strategy-card" aria-labelledby="boardHeading">
           <div class="formation-board" id="formationBoard" role="group" aria-label="4 行 7 列阵容棋盘"></div>
           <p class="unit-detail" id="unitDetail" role="status"></p>
-        </div>
-      </section>
+        </section>
+        <section class="unlock-panel" aria-labelledby="unlockHeading" hidden>
+          <header class="section-heading"><h2 id="unlockHeading">解锁任务</h2></header>
+          <ul id="unlockList"></ul>
+          <template id="unlockTask">
+            <li class="unlock-task">
+              <span class="unlock-avatar"><img alt=""></span>
+              <div><strong></strong><p></p></div>
+            </li>
+          </template>
+        </section>
+      </div>
       <section class="strategy-column trait-panel" aria-labelledby="traitHeading" hidden>
         <header class="section-heading"><h2 id="traitHeading">激活羁绊</h2></header>
         <div id="traitPanel"></div>
@@ -40,6 +61,7 @@
   </main>
 </div>
 <script src="{{ static_v('lineup-visuals.js') }}" defer></script>
+<script src="{{ static_v('lineup-copy.js') }}" defer></script>
 <script src="{{ static_v('live-comp-detail.js') }}" defer></script>
 <script src="{{ static_v('home-navigation.js') }}" defer></script>
 </body></html>

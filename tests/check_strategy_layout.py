@@ -35,8 +35,24 @@ def check_board(page):
     }).map(label => label.textContent)""")
     assert not failures, failures
     hero = page.get_by_role('button', name='弗拉基米尔', exact=False)
+    expect(hero.locator('.unlock-mark')).to_have_attribute('src', '/static/tools/lineup-simulator/ui/unlock.png')
+    expect(page.get_by_role('button', name='努努和威朗普').locator('.unlock-mark')).to_have_count(0)
+    mission = page.locator('.unlock-task').filter(has=page.locator('strong', has_text='弗拉基米尔'))
+    expect(mission).to_have_count(1)
+    expect(mission.locator('p')).to_have_id(hero.get_attribute('aria-describedby'))
+    condition = mission.locator('p').inner_text().strip()
+    assert condition and '暂未收录' not in condition
+    expect(hero).to_have_accessible_description(condition)
+    assert page.locator('.formation-unit .unlock-mark').evaluate_all("""marks => marks.every(mark => {
+      const box = mark.getBoundingClientRect();
+      return [...mark.parentElement.querySelectorAll('.formation-items img')].every(item =>
+        item.getBoundingClientRect().right <= box.left + 0.5);
+    })""")
     hero.press('Enter')
     expect(page.locator('#unitDetail')).to_contain_text('弗拉基米尔')
+    expect(page.locator('.unlock-task.is-selected')).to_contain_text('弗拉基米尔')
+    hero.press('Space')
+    expect(page.locator('.unlock-task.is-selected')).to_have_count(0)
     page.locator('.toolbox-trigger').click()
     menu = page.locator('.toolbox-panel').bounding_box()
     assert 0 <= menu['x'] and menu['x'] + menu['width'] <= page.viewport_size['width'] + 1

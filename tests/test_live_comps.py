@@ -3,6 +3,8 @@ import base64
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from db import get_db
 import live_comps
 import live_comps_helpers
@@ -317,7 +319,32 @@ def test_live_comp_details_are_opt_in_and_hidden_code_is_not_public(client):
     assert 'tftCode' not in details.get_json()
     page = client.get(f"/live-comps/s17-star-god/{item['id']}")
     assert page.status_code == 200
-    assert '/static/live-comp-badges/badge-s.png' in page.get_data(as_text=True)
+    html = page.get_data(as_text=True)
+    assert '/static/live-comp-badges/badge-s.png' in html
+    assert html.index('/static/lineup-copy.js?v=') < html.index('/static/live-comp-detail.js?v=')
+    assert '复制阵容码' in html and f'value="{public_item["jccCode"]}"' in html
+    assert item['tftCode'] not in html
+
+
+def test_live_comp_detail_copy_follows_manual_code_without_exposing_provider_code(client):
+    payload = sample_live_comps_payload()
+    item = payload['tiers']['A'][0]
+    item.update(jccCode='', tftCode='ProviderOnlyTFTSet16', formationDetails={
+        'season_id': 's16_5', 'units': [{'champion_id': '2400', 'position': 3}],
+    })
+    write_live_comps_seed(client, payload)
+    url = '/live-comps/s17-star-god/a-01'
+    html = client.get(url).get_data(as_text=True)
+    assert '暂无阵容码' in html and 'id="copyLiveComp" disabled' in html
+    assert 'id="liveCode"' not in html and item['tftCode'] not in html
+
+    set_manual_code_overlay_value(
+        client.application.config['LIVE_COMPS_MANUAL_CODE_DIR'], 's17-star-god', 'a-01',
+        '【阵容码】##MANUALA01', admin_id=1, now_value='2026-05-24T10:00:00',
+    )
+    html = client.get(url).get_data(as_text=True)
+    assert '复制阵容码' in html and 'value="#MANUALA01"' in html
+    assert '暂无阵容码' not in html and item['tftCode'] not in html
 
 
 def test_live_comp_tier_badges_including_custom_d(client):
@@ -650,11 +677,12 @@ def test_live_comp_copy_deduplicates_same_user_even_when_ip_changes(client):
     assert second['counted'] is False
 
 
-def test_live_comp_copy_records_raw_copy_action_with_season(client):
+@pytest.mark.parametrize('source', ['home', 'detail'])
+def test_live_comp_copy_records_raw_copy_action_with_season(client, source):
     write_live_comps_seed(client, sample_live_comps_payload())
     csrf = client.get('/api/me').get_json()['csrf_token']
 
-    response = client.post('/api/live-comps/s-01/copy?season=s17-star-god&source=home', headers={'X-CSRF-Token': csrf})
+    response = client.post(f'/api/live-comps/s-01/copy?season=s17-star-god&source={source}', headers={'X-CSRF-Token': csrf})
 
     assert response.status_code == 200
     with client.application.app_context():
@@ -665,7 +693,7 @@ def test_live_comp_copy_records_raw_copy_action_with_season(client):
         'target_type': 'live_comp',
         'target_id': 's-01',
         'season_id': 's17-star-god',
-        'source_page': 'home',
+        'source_page': source,
         'success': 1,
         'counted': 1,
     }

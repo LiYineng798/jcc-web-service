@@ -536,7 +536,7 @@ def test_home_avatar_feedback_follows_success_and_excludes_unfavorite():
 def test_home_card_success_feedback_is_local_but_errors_remain_visible():
     from pathlib import Path
     js = Path('static/app.js').read_text(encoding='utf-8')
-    copy = js.split('async function copyLineup(lineup, control)', 1)[1].split('async function writeClipboard', 1)[0]
+    copy = js.split('async function copyLineup(lineup, control)', 1)[1].split('function requireAuthIntent', 1)[0]
     actions = js.split('async function likeLineup(lineup, control)', 1)[1].split('async function reportLineup', 1)[0]
     assert 'showToast(' not in copy
     assert "textContent = '已复制'" in copy
@@ -1092,12 +1092,17 @@ def test_app_js_updates_home_tab_indicator():
     assert "window.addEventListener('resize', updateTabIndicator)" in js
 
 
-def test_app_js_contains_live_comps_mode_and_copy_only_actions():
+def test_app_js_contains_live_comps_mode_and_copy_only_actions(client):
     with open('static/app.js', 'r', encoding='utf-8') as file:
         js = file.read()
+    with open('static/lineup-copy.js', 'r', encoding='utf-8') as file:
+        copy = file.read()
 
+    html = client.get('/').get_data(as_text=True)
+    assert html.index('/static/lineup-copy.js?v=') < html.index('/static/app.js?v=')
     assert 'live-comps' in js
-    assert '/api/live-comps/${encodeURIComponent(item.id)}/copy' in js
+    assert 'copyLiveCompCode(item, control' in js and "source: 'home'" in js
+    assert '/api/live-comps/${encodeURIComponent(item.id)}/copy' in copy
     assert '/api/live-comps/summary' in js
     assert '/api/live-comps?page=' in js
     assert 'elements.searchForm.hidden = isLiveComps' in js
