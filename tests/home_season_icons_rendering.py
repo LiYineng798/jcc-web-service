@@ -13,6 +13,16 @@ SEASONS = [
 ]
 
 
+def picker_layout(toggle):
+    return toggle.evaluate("""node => {
+        const box = node.getBoundingClientRect();
+        const heading = node.closest('#listHeading').getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return [box.x - heading.x, box.y - heading.y, box.width, box.height,
+                style.borderRadius, style.boxShadow];
+    }""")
+
+
 def check(browser, width, theme):
     page = browser.new_page(viewport={'width': width, 'height': 844}, has_touch=width < 600)
     errors, requests = [], []
@@ -37,6 +47,15 @@ def check(browser, width, theme):
     expect(current.locator('span')).to_be_hidden()
     assert 's19.png' in current.evaluate("el => getComputedStyle(el, '::before').maskImage")
     assert page.evaluate('document.documentElement.dataset.theme') == theme
+    count = page.locator('#currentDisplayCount')
+    latest = page.get_by_role('tab', name='最新', exact=True)
+    expect(count).to_have_text('31 套实时阵容')
+    compact = picker_layout(toggle)
+    latest.click()
+    expect(count).to_have_text('31 套阵容')
+    assert picker_layout(toggle) == compact
+    page.get_by_role('tab', name='实时阵容排行', exact=True).click()
+    expect(count).to_have_text('31 套实时阵容')
     toggle.press('ArrowDown')
     expect(options.first).to_be_focused()
     expect(options).to_have_count(len(SEASONS))
@@ -51,14 +70,16 @@ def check(browser, width, theme):
     expect(toggle).to_be_focused()
     expect(current.locator('span')).to_be_visible()
     expect(current).to_have_text('S16.5')
-    expect(page.locator('#currentDisplayCount')).to_have_text('31 套实时阵容')
+    expect(count).to_have_text('31 套实时阵容')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    if width >= 390:
-        stamp = page.locator('#liveCompsUpdatedAt').bounding_box()
-        box = toggle.bounding_box()
-        assert abs(stamp['y'] + stamp['height'] / 2 - box['y'] - box['height'] / 2) <= 1
-    page.get_by_role('tab', name='最新', exact=True).click()
+    stamp = page.locator('#liveCompsUpdatedAt').bounding_box()
+    box = toggle.bounding_box()
+    assert abs(stamp['y'] + stamp['height'] / 2 - box['y'] - box['height'] / 2) <= 1
+    with_code = picker_layout(toggle)
+    latest.click()
+    expect(count).to_have_text('31 套阵容')
     expect(toggle).to_have_accessible_name('切换赛季，当前为 S16.5 · 英雄联盟传奇')
+    assert picker_layout(toggle) == with_code
     for i, short in ((4, 'S20'), (5, '限时挑战'), (6, 'S8')):
         toggle.click()
         options.nth(i).click()
@@ -85,7 +106,7 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         for engine in (p.chromium, p.webkit):
             browser = engine.launch()
-            for size, appearance in ((320, 'light'), (390, 'dark'), (768, 'light'), (1440, 'dark')):
+            for size, appearance in ((320, 'light'), (390, 'dark'), (601, 'light'), (768, 'light'), (1440, 'dark')):
                 check(browser, size, appearance)
                 print(engine.name, size, appearance, 'OK')
             browser.close()

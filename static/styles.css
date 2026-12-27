@@ -885,28 +885,28 @@ textarea:focus {
   padding: 8px 13px;
 }
 
-#listHeading:not(.has-live-update) .list-heading-left {
+#listHeading .list-heading-left {
   container: lineup-heading / inline-size;
   width: 100%;
   min-width: 0;
 }
 
-#listHeading:not(.has-live-update) .list-heading-main {
+/* Reserve the same count and picker positions when the timestamp switches to search. */
+#listHeading .list-heading-main {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) 44px;
+  grid-template-columns: auto 7em minmax(0, 1fr) 44px;
 }
 
-#listHeading:not(.has-live-update) .season-menu-wrap {
-  max-width: 100%;
+#listHeading.has-live-update .season-context {
+  grid-column: 3 / -1;
 }
 
-#listHeading:not(.has-live-update) .season-toggle {
-  width: 100%;
+#listHeading .current-display-count {
   min-width: 0;
-  transform: none;
-  border-radius: 12px;
-  box-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: center;
 }
 
 .lineup-search-toggle:not([hidden]) {
@@ -1045,13 +1045,8 @@ textarea:focus {
 
 /* Use the free space after the season picker when the entire toolbar fits. */
 @container lineup-heading (min-width: 760px) {
-  #listHeading:not(.has-live-update) .list-heading-main {
-    grid-template-columns: auto auto auto minmax(0, 1fr);
-  }
-
-  #listHeading .current-display-count {
-    min-width: 7em;
-    justify-content: center;
+  #listHeading .list-heading-main {
+    grid-template-columns: auto 7em auto minmax(0, 1fr);
   }
 
   .lineup-search-toggle { justify-self: end; }
@@ -1070,14 +1065,16 @@ textarea:focus {
   }
 }
 
-@media (max-width: 600px) {
-  #listHeading:not(.has-live-update) .list-heading-main {
-    grid-template-columns: minmax(0, 1fr) auto 44px;
-    column-gap: 10px;
+@media (max-width: 680px) {
+  #listHeading .list-heading-main {
+    grid-template-columns: 7em minmax(0, 1fr) 44px;
+    gap: 8px 10px;
   }
+  #listHeading.has-live-update .season-context { grid-column: 2 / -1; }
 
   /* The library switch occupies its own row on phones. */
   #listHeading .home-library-switch { grid-column: 1 / -1; }
+  #listHeading .home-library-switch a { flex: 1; }
   #listHeading.is-searching .home-library-switch {
     visibility: visible;
     opacity: 1;
@@ -1086,14 +1083,7 @@ textarea:focus {
   }
 
   .lineup-search { grid-row: 2; }
-  #listHeading:not(.has-live-update) .current-display-count {
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  #listHeading.has-live-update .list-heading-main { gap: 8px 10px; }
+  #listHeading .current-display-count { justify-content: flex-start; }
 }
 
 #listHeading:not(.has-live-update) .current-display-count:has(> bdi) {
@@ -1231,6 +1221,9 @@ textarea:focus {
   max-width: min(180px, 44vw);
   gap: 7px;
   padding: 6px 12px;
+  border-radius: 12px;
+  box-shadow: none;
+  transform: none;
   color: var(--accent-strong);
   font-weight: 600;
 }
@@ -1361,28 +1354,17 @@ textarea:focus {
 
 .live-comps-updated-at {
   margin: 0;
-  flex-shrink: 0;
   color: var(--muted);
   font: inherit;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 @media (max-width: 860px) {
-  .list-heading.has-live-update .season-context {
-    gap: 8px;
-  }
-
-  .list-heading.has-live-update .season-menu-wrap {
-    min-width: 0;
-    flex: 0 1 auto;
-  }
-
-  .list-heading.has-live-update .season-toggle {
-    width: 100%;
-    min-width: 0;
-    padding: 10px 14px;
-  }
+  #listHeading .list-heading-main { column-gap: 10px; }
+  #listHeading .season-context { gap: 8px; }
 }
 
 @media (max-width: 520px) {
@@ -1396,19 +1378,14 @@ textarea:focus {
 
   #listHeading #seasonFilterToggle { gap: 4px; padding-inline: 9px; }
   #listHeading .season-context { gap: 6px; }
-  #listHeading.has-live-update .list-heading-main { column-gap: 6px; }
+  #listHeading .list-heading-main { column-gap: 6px; }
 }
 
 @media (max-width: 379px) {
-  #listHeading.has-live-update .list-heading-main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 0;
-  }
-  #listHeading.has-live-update .home-library-switch { margin-bottom: 10px; }
-  #listHeading.has-live-update .season-context { display: contents; }
-  #listHeading.has-live-update #seasonMenuWrap { grid-column: 2; grid-row: 2 / 4; }
-  #listHeading.has-live-update #liveCompsUpdatedAt { grid-column: 1; }
+  #listHeading .list-heading-main { grid-template-columns: 6.5em minmax(0, 1fr) 44px; }
+  #listHeading #seasonFilterToggle { padding-inline: 7px; }
+  #seasonFilterToggle .home-season-mark > span { max-width: 3em; }
+  #liveCompsUpdatedAt { font-size: 12px; line-height: 18px; }
 }
 
 .live-comps-season-switch {
