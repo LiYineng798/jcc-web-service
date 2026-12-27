@@ -6,7 +6,7 @@ from PIL import Image
 
 from db import get_db
 from orange_deck_service import create_deck
-from orange_fortune_service import CATALOG, parse_catalog
+from orange_fortune_service import CATALOG, card_guide, parse_catalog
 from season_package_format import PackageError, dump
 from test_season_packages import prepared, manager, package, upload, work
 
@@ -138,6 +138,22 @@ def test_time_cards_required_and_version_bound(cards_source):
         package(cards_source)
 
 
+def test_packaged_category_filter_recovers_old_imports_without_overriding_valid_ids(cards_source, monkeypatch):
+    path = cards_source / 'time_cards.json'
+    doc = json.loads(path.read_text('utf8'))
+    wrong, valid, standalone = doc['time_cards']
+    wrong.update(category_id='10016', source={'sTags': '400001|1001|10016'})
+    valid.update(category_id='1002', source={'sTags': '0|1001|10000'})
+    standalone.pop('source')
+    dump(path, doc)
+    monkeypatch.setattr('orange_fortune_service.data_directory', lambda _: cards_source)
+
+    guide = card_guide(category='1001')
+    assert guide['visible_ids'] == {wrong['id'], standalone['id']}
+    assert [c['category'] for c in guide['catalog']['cards']] == ['经济', '弈子', '经济']
+    assert json.loads(path.read_text('utf8')) == doc
+
+
 def test_official_archive_conversion_uses_current_images(tmp_path):
     from scripts.season_library.time_cards import import_time_cards
 
@@ -146,11 +162,14 @@ def test_official_archive_conversion_uses_current_images(tmp_path):
     Image.new('RGB', (326, 524), 'green').save(source / 'images/card.png')
     legacy = json.loads(CATALOG.read_text('utf8'))
     legacy['data'] = {key: legacy['data'][key] for key in IDS[:2]}
+    legacy['data'][IDS[0]]['sTags'] = '400001|1001|10016'
     records = {IDS[0]: {'local_path': 'images/card.png'}, IDS[1]: {'error': 'http_404'}}
     dump(source / 'images/manifest.json', records)
     dest = tmp_path / 'prepared'
     assert import_time_cards(source, legacy, dest, SID, 'v1', legacy['version']) == 2
     doc = json.loads((dest / 'time_cards.json').read_text('utf8'))
+    assert [c['category_id'] for c in doc['time_cards']] == ['1001', '1002']
+    assert doc['time_cards'][0]['source']['sTags'] == '400001|1001|10016'
     assert doc['time_cards'][0]['layout'] == 'portrait'
     assert doc['time_cards'][1]['image'] is None
     records[IDS[1]] = {'error': 'timeout'}

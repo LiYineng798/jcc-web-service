@@ -1,7 +1,9 @@
 import json
 from collections import Counter
 
-from orange_fortune_service import CATALOG, card_guide, catalog, parse_arguments
+import pytest
+
+from orange_fortune_service import CATALOG, card_guide, catalog, parse_arguments, parse_catalog
 
 PAGE = '/tools/orange-fortune'
 
@@ -28,6 +30,23 @@ def test_catalog_preserves_official_text_and_matches_local_art():
     assert card['source']['sIcon'].endswith('/7210025_icon.png')
     assert card['image'].endswith('/7210024.png')
     assert source['provenance']['card_url'].endswith('/16/18.18.1-S400001/card.js')
+
+
+@pytest.mark.parametrize('tags,category_id,category', [
+    ('0|1001', '1001', '经济'),
+    ('0|1001|10000', '1001', '经济'),
+    ('400001|1002', '1002', '弈子'),
+    ('400001|1002|10016', '1002', '弈子'),
+    ('0|1999|1001', '1999', '其他'),
+    ('1003', '1003', '装备'),
+    ('', '', '其他'),
+])
+def test_category_uses_second_tag_and_preserves_raw_tags(tags, category_id, category):
+    payload = json.loads(CATALOG.read_text(encoding='utf-8'))
+    payload['data'] = {'7210014': {**payload['data']['7210014'], 'sTags': tags}}
+    card, = parse_catalog(payload)['cards']
+    assert (card['category_id'], card['category']) == (category_id, category)
+    assert card['source']['sTags'] == tags
 
 
 def test_filters_combine_and_include_secondary_rounds():

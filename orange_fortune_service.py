@@ -59,12 +59,18 @@ def _read_catalog(path, stamp, size):
     return data
 
 
+def _tag_category_id(value):
+    # Both scope|category and scope|category|extra use the second field.
+    tags = value.split('|', 2)
+    return tags[1] if len(tags) > 1 else tags[0]
+
+
 def parse_catalog(payload, image_prefix='tools/orange-fortune'):
     """Normalize an archived official card response without any network access."""
     cards = []
     for source in payload['data'].values():
         args = parse_arguments(source['sArgs'])
-        tags = source['sTags'].split('|')
+        category_id = _tag_category_id(source['sTags'])
         round_keys = sorted((key for key in args if re.fullmatch(r'round\d*', key)),
                             key=lambda key: int(key[5:] or 0))
         rounds = [args[key] for key in round_keys if ROUND.fullmatch(args[key])]
@@ -72,8 +78,8 @@ def parse_catalog(payload, image_prefix='tools/orange-fortune'):
         cards.append({
             'id': source['id'], 'tier': int(source['iRarityTier']), 'name': source['sName'],
             'tier_name': TIERS[int(source['iRarityTier'])], 'energy': int(source['iRarityTier']),
-            'description': source['sDesc'], 'category': CATEGORIES.get(tags[-1], '其他'),
-            'category_id': tags[-1], 'round': args.get('round', ''), 'rounds': rounds,
+            'description': source['sDesc'], 'category': CATEGORIES.get(category_id, '其他'),
+            'category_id': category_id, 'round': args.get('round', ''), 'rounds': rounds,
             'image': f"{image_prefix}/{asset['file']}" if asset else None,
             'layout': asset['layout'] if asset else 'missing', 'source': source,
         })
@@ -84,15 +90,31 @@ def parse_catalog(payload, image_prefix='tools/orange-fortune'):
     return {**{key: payload[key] for key in ('version', 'season', 'setId', 'time')}, 'cards': cards}
 
 
+def _packaged_category_id(card):
+    # Older importers stored the last tag. Repair only that mismatch, in memory.
+    stored = card['category_id']
+    source = card.get('source')
+    if stored in CATEGORIES or not isinstance(source, dict):
+        return stored
+    tags = source.get('sTags')
+    if isinstance(tags, str) and tags.endswith('|' + stored):
+        category_id = _tag_category_id(tags)
+        if category_id in CATEGORIES:
+            return category_id
+    return stored
+
+
 @lru_cache(maxsize=8)
 def _read_time_cards(path, stamp, size):
     payload = json.loads(Path(path).read_text(encoding='utf-8'))
     manifest = Path(path).parent.parent / 'manifest.json'
     # ZIPs store data/time_cards.json and assets/ as siblings; bundled data keeps assets below its data directory.
     asset_root = manifest.parent if manifest.is_file() else Path(path).parent
-    cards = [{**card, 'tier_name': TIERS[card['tier']], 'energy': card['tier'],
-              'category': CATEGORIES.get(card['category_id'], '其他')} for card in payload['time_cards']]
+    cards = payload['time_cards']
     for card in cards:
+        category_id = _packaged_category_id(card)
+        card.update(tier_name=TIERS[card['tier']], energy=card['tier'],
+                    category_id=category_id, category=CATEGORIES.get(category_id, '其他'))
         card.update(presentation(asset_root / card['image']) if card['image'] else {'framed': False, 'art_style': ''})
     result = {**{key: payload[key] for key in ('version', 'season', 'setId', 'time')}, 'cards': cards}
     if manifest.is_file():
