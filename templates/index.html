@@ -5,8 +5,8 @@
 {% from "orange_deck_macros.html" import bezel_templates %}
 {% macro library_switch() -%}
 <nav class="home-library-switch" aria-label="内容库">
-  <a href="/" data-home-library="lineups"{% if home_library == 'lineups' %} aria-current="page"{% endif %}>阵容库</a>
-  <a href="/?library=decks" data-home-library="decks"{% if home_library == 'decks' %} aria-current="page"{% endif %}>卡组库</a>
+  <a href="/" data-home-library="lineups"{% if home_library == 'lineups' %} aria-current="page"{% endif %}><span aria-hidden="true" style="--library-icon:url('{{ static_v('home-icons/lineups.png') }}')"></span>阵容库</a>
+  <a href="/?library=decks" data-home-library="decks"{% if home_library == 'decks' %} aria-current="page"{% endif %}><span aria-hidden="true" style="--library-icon:url('{{ static_v('home-icons/orange.png') }}')"></span>卡组库</a>
 </nav>
 {%- endmacro %}
 <html lang="zh-CN">
@@ -156,13 +156,13 @@
                 <span class="current-display-count" id="currentDisplayCount" role="status">正在加载阵容…</span>
                 <div class="season-context">
                   <div class="season-menu-wrap" id="seasonMenuWrap">
-                    <button class="account-toggle season-toggle" id="seasonFilterToggle" type="button" disabled aria-haspopup="menu" aria-expanded="false">
+                    <button class="account-toggle season-toggle" id="seasonFilterToggle" type="button" disabled aria-haspopup="menu" aria-controls="seasonFilterMenu" aria-expanded="false">
                       <span id="seasonFilterText">加载赛季…</span>
                       <svg class="account-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
                         <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                       </svg>
                     </button>
-                    <div class="account-menu hidden season-menu" id="seasonFilterMenu" role="menu"></div>
+                    <div class="account-menu hidden season-menu" id="seasonFilterMenu" role="menu" aria-label="选择赛季"></div>
                   </div>
                   <p class="live-comps-updated-at" id="liveCompsUpdatedAt" role="status">正在加载更新时间…</p>
                 </div>
@@ -268,6 +268,7 @@
     <script src="{{ static_v('lineup-notifications.js') }}" defer></script>
     <script src="{{ static_v('home-navigation.js') }}" defer></script>
     <script src="{{ static_v('home-card-icons/app.js') }}" defer></script>
+    <script src="{{ static_v('home-season-icons.js') }}" defer></script>
     <script src="{{ static_v('app.js') }}" defer></script>
     <script src="{{ static_v('orange-deck-core.js') }}" defer></script>
     <script src="{{ static_v('orange-deck-library.js') }}" defer></script>

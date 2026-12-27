@@ -183,8 +183,9 @@ elements.searchForm.addEventListener('submit', event => {
   loadLineups({ recordSearch: true });
 });
 elements.seasonFilterToggle?.addEventListener('click', toggleSeasonMenu);
+elements.seasonMenuWrap?.addEventListener('keydown', navigateSeasonMenu);
+window.addEventListener('resize', positionSeasonMenu);
 document.addEventListener('click', closeSeasonMenuOnOutsideClick);
-document.addEventListener('keydown', closeSeasonMenuOnEscape);
 elements.tabs.addEventListener('click', (event) => {
   const tab = event.target.closest('.tab');
   if (!tab) return;
@@ -500,17 +501,33 @@ async function loadLiveCompSeasons() {
 
 function toggleSeasonMenu(event) {
   event.stopPropagation();
-  const willOpen = elements.seasonFilterMenu.classList.contains('hidden');
-  elements.seasonFilterMenu.classList.toggle('hidden', !willOpen);
-  elements.seasonFilterToggle.classList.toggle('is-open', willOpen);
-  elements.seasonFilterToggle.setAttribute('aria-expanded', String(willOpen));
+  if (!elements.seasonFilterMenu.classList.contains('hidden')) return closeSeasonMenu();
+  elements.seasonFilterMenu.classList.remove('hidden');
+  elements.seasonFilterToggle.classList.add('is-open');
+  elements.seasonFilterToggle.setAttribute('aria-expanded', 'true');
+  positionSeasonMenu();
+  const current = elements.seasonFilterMenu.querySelector('[aria-checked="true"]');
+  if (current) {
+    current.focus({ preventScroll: true });
+    current.scrollIntoView({ block: 'nearest' });
+  }
+  elements.seasonFilterMenu.scrollIntoView({ block: 'nearest' });
 }
 
-function closeSeasonMenu() {
+function positionSeasonMenu() {
+  const menu = elements.seasonFilterMenu;
+  if (!menu || menu.classList.contains('hidden')) return;
+  const left = elements.seasonMenuWrap.getBoundingClientRect().left;
+  const available = document.documentElement.clientWidth - left - 12;
+  menu.style.left = Math.min(0, available - menu.offsetWidth) + 'px';
+}
+
+function closeSeasonMenu(restoreFocus = false) {
   if (!elements.seasonFilterMenu || !elements.seasonFilterToggle) return;
   elements.seasonFilterMenu.classList.add('hidden');
   elements.seasonFilterToggle.classList.remove('is-open');
   elements.seasonFilterToggle.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) elements.seasonFilterToggle.focus({ preventScroll: true });
 }
 
 function closeSeasonMenuOnOutsideClick(event) {
@@ -518,8 +535,29 @@ function closeSeasonMenuOnOutsideClick(event) {
   closeSeasonMenu();
 }
 
-function closeSeasonMenuOnEscape(event) {
-  if (event.key === 'Escape') closeSeasonMenu();
+function navigateSeasonMenu(event) {
+  const menu = elements.seasonFilterMenu;
+  if (menu.classList.contains('hidden')) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      toggleSeasonMenu(event);
+    }
+    return;
+  }
+  if (event.key === 'Tab') return closeSeasonMenu(true);
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeSeasonMenu(true);
+    return;
+  }
+  const options = Array.from(menu.children);
+  const i = options.indexOf(document.activeElement);
+  const n = options.length;
+  const next = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1 };
+  if (options[next[event.key]]) {
+    event.preventDefault();
+    options[next[event.key]].focus();
+  }
 }
 
 function renderAuth() {
@@ -834,17 +872,24 @@ function renderLineupSeasonFilter() {
   const isLiveComps = state.view === 'live-comps';
   const seasons = isLiveComps ? state.liveCompSeasons : state.lineupSeasons;
   const selectedSeasonId = isLiveComps ? state.selectedLiveCompSeasonId : state.selectedLineupSeasonId;
-  const selectedSeason = seasons.find((season) => season.id === selectedSeasonId) || seasons[0] || {};
-  elements.seasonFilterToggle.disabled = !seasons.length;
-  elements.seasonFilterText.textContent = selectedSeason.name || selectedSeason.id || '暂无可用赛季';
-  elements.seasonFilterText.title = elements.seasonFilterText.textContent;
-  seasons.forEach((season) => {
+  const index = Math.max(0, seasons.findIndex(season => season.id === selectedSeasonId));
+  const icons = window.JccHomeSeasonIcons;
+  const entries = icons?.describe(seasons);
+  const toggle = elements.seasonFilterToggle;
+  const labelText = entries?.[index]?.label || seasons[index]?.name || seasons[index]?.id || '暂无可用赛季';
+  toggle.disabled = !seasons.length;
+  toggle.title = labelText;
+  toggle.setAttribute('aria-label', seasons.length ? '切换赛季，当前为 ' + labelText : labelText);
+  elements.seasonFilterText.textContent = labelText;
+  toggle.querySelector('.home-season-mark')?.remove();
+  if (entries?.[index]) toggle.prepend(icons.mark(entries[index], true));
+  seasons.forEach((season, i) => {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = `account-menu-item season-option${season.id === selectedSeasonId ? ' is-active' : ''}`;
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(season.id === selectedSeasonId));
-    item.title = season.name || season.id;
+    item.title = entries?.[i]?.label || season.name || season.id;
     const label = document.createElement('span');
     label.className = 'season-option-label';
     label.textContent = item.title;
@@ -852,12 +897,11 @@ function renderLineupSeasonFilter() {
     check.className = 'season-option-check';
     check.setAttribute('aria-hidden', 'true');
     check.textContent = '✓';
+    if (entries) item.append(icons.mark(entries[i]));
     item.append(label, check);
     item.addEventListener('click', async () => {
-      if (selectedSeasonId === season.id) {
-        closeSeasonMenu();
-        return;
-      }
+      closeSeasonMenu(true);
+      if (selectedSeasonId === season.id) return;
       if (isLiveComps) {
         state.selectedLiveCompSeasonId = season.id;
       } else {
@@ -865,7 +909,6 @@ function renderLineupSeasonFilter() {
       }
       state.page = 1;
       cancelPaginationNavigation();
-      closeSeasonMenu();
       renderLineupSeasonFilter();
       await loadCurrentView();
     });
@@ -1100,7 +1143,11 @@ function renderLoadError(retryBoot = false, retryOptions = null) {
   elements.currentDisplayCount.dataset.ready = 'false';
   elements.currentDisplayCount.textContent = '加载失败';
   elements.liveCompsUpdatedAt.textContent = '更新时间暂不可用';
-  if (!(state.view === 'live-comps' ? state.liveCompSeasons : state.lineupSeasons).length) elements.seasonFilterText.textContent = '赛季加载失败';
+  if (!(state.view === 'live-comps' ? state.liveCompSeasons : state.lineupSeasons).length) {
+    elements.seasonFilterText.textContent = '赛季加载失败';
+    elements.seasonFilterToggle.removeAttribute('aria-label');
+    elements.seasonFilterToggle.removeAttribute('title');
+  }
   lineupLoader.reset();
   elements.lineupList.replaceChildren();
   elements.pagination.replaceChildren();
