@@ -17,6 +17,7 @@ def test_simulator_page_uses_new_tool_workspace(client):
     assert response.status_code == 200
     assert 'id="seasonSwitcher"' in html
     assert 'id="boardGrid"' in html
+    assert 'tools/lineup-simulator/ui/population.png?v=' in html
     assert 'id="traitSummary"' in html
     assert 'id="componentSummary"' in html
     assert 'id="heroGroups"' in html
@@ -511,7 +512,7 @@ def test_prismatic_frame_matches_gold_corners_and_shadow():
 
 def test_simulator_bundles_trait_and_status_assets(client):
     for filename in (
-        '0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'unlock.png',
+        '0.svg', '1.svg', '2.svg', '3.svg', '4.svg', 'unique.svg', 'poster-brand.png', 'gold.png', 'population.png', 'unlock.png',
         'hex-stars-1.png', 'stars-silver-2.png', 'stars-gold-3.png', 'hero-star-4.png',
         'hex-frame-1.png', 'hex-frame-2.png', 'hex-frame-3.png', 'hex-frame-4.png', 'hex-frame-5.png',
         'pc-gray.png', 'pc-bronze.png', 'pc-silver.png', 'pc-gold.png', 'pc-orange.png',

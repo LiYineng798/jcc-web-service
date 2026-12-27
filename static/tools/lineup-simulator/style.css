@@ -152,7 +152,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 }
 .board-toolbar { min-height: 38px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .board-stat { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
-.board-stat svg { width: 16px; height: 16px; color: var(--teal); }
+.population-icon { flex: none; width: 20px; height: 20px; background: var(--helmet) center / contain no-repeat; }
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  .population-icon {
+    background: var(--teal);
+    -webkit-mask: var(--helmet) center / contain no-repeat;
+    mask: var(--helmet) center / contain no-repeat;
+  }
+}
 .board-stat strong { color: var(--text); font-size: 15px; }
 .gold-stat img { width: 21px; height: 21px; object-fit: contain; }
 .gold-stat span { margin-left: 2px; }
