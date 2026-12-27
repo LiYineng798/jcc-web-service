@@ -1248,7 +1248,7 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   min-width: 28px;
-  gap: 6px;
+  min-height: 28px;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -1257,20 +1257,6 @@ textarea:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 5.5em;
-}
-
-.home-season-mark.has-icon:not(.show-code) > span { display: none; }
-
-/* A missing icon leaves a diamond in the list and a number or short label on the trigger. */
-.home-season-mark:not(.has-icon, .has-code)::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border: 2px solid currentColor;
-  border-radius: 3px;
-  transform: rotate(45deg);
-  margin: 3px;
 }
 
 .home-season-mark.has-icon::before {

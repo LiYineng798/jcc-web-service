@@ -1,6 +1,8 @@
 // Presentation only. The two home lists keep their own public season IDs and defaults.
 window.JccHomeSeasonIcons = (() => {
   const script = new URL(document.currentScript.src);
+  const defaultIcon = 'default';
+  const supportsMask = CSS.supports('mask-image', 'none') || CSS.supports('-webkit-mask-image', 'none');
   // Add a main season here and provide home-icons/s<number>.png. A decimal uses "_".
   const themes = new Map([
     ['1', ['时空裂痕']], ['3.5', ['激战星海', '再战星海']], ['4.5', ['天选福星']],
@@ -31,27 +33,25 @@ window.JccHomeSeasonIcons = (() => {
     const conflict = byId && byName && byId !== byName;
     const theme = number ? shared.get(number) || number : names.get(normalized);
     // Never construct paths from an arbitrary ID, title, or a client's internal set code.
-    const icon = !conflict && themes.has(theme) ? 's' + theme.replace('.', '_') : '';
+    const icon = !conflict && themes.has(theme) ? 's' + theme.replace('.', '_') : defaultIcon;
     const code = number && !conflict ? 'S' + number : '';
     const label = code && !byName && name && name.toLowerCase() !== id ? code + ' · ' + name : name || season.id;
     return { icon, code, label };
   }
 
   function describe(seasons) {
-    const entries = seasons.map(identify);
-    const counts = new Map();
-    for (const { icon } of entries) counts.set(icon, (counts.get(icon) || 0) + 1);
-    return entries.map(entry => ({ ...entry, showCode: counts.get(entry.icon) > 1 }));
+    return seasons.map(identify);
   }
 
   const loaded = new Map();
   function load(icon) {
+    if (!supportsMask) return Promise.resolve(null);
     if (!loaded.has(icon)) {
       const url = new URL('home-icons/' + icon + '.png' + script.search, script);
       loaded.set(icon, new Promise(resolve => {
         const image = new Image();
         image.onload = () => resolve(url.href);
-        image.onerror = () => resolve(null);
+        image.onerror = () => resolve(icon === defaultIcon ? null : load(defaultIcon));
         image.src = url.href;
       }));
     }
@@ -62,21 +62,17 @@ window.JccHomeSeasonIcons = (() => {
     const node = document.createElement('span');
     node.className = 'home-season-mark';
     node.setAttribute('aria-hidden', 'true');
-    if (compact) {
-      const short = document.createElement('span');
-      short.textContent = entry.code || entry.label;
-      node.append(short);
-      node.classList.toggle('has-code', Boolean(entry.code));
-      node.classList.toggle('show-code', entry.showCode);
-    }
-    if (entry.icon && (CSS.supports('mask-image', 'none') || CSS.supports('-webkit-mask-image', 'none'))) {
-      // Each render owns its node. A slow previous image cannot overwrite a newer selection.
-      load(entry.icon).then(url => {
-        if (!url) return;
+    // Keep the trigger icon-only even when seasons share art or an image is still loading.
+    load(entry.icon).then(url => {
+      if (url) {
         node.style.setProperty('--season-icon', 'url("' + url + '")');
         node.classList.add('has-icon');
-      });
-    }
+      } else if (compact) {
+        const short = document.createElement('span');
+        short.textContent = entry.code || entry.label;
+        node.append(short);
+      }
+    });
     return node;
   }
 

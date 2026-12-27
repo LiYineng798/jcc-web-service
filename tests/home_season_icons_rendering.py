@@ -23,6 +23,13 @@ def picker_layout(toggle):
     }""")
 
 
+def check_icon(parent, icon):
+    mark = parent.locator('.home-season-mark.has-icon')
+    expect(mark).to_be_visible()
+    expect(mark).to_be_empty()
+    assert f'/home-icons/{icon}.png' in mark.evaluate("el => getComputedStyle(el, '::before').maskImage")
+
+
 def check(browser, width, theme):
     page = browser.new_page(viewport={'width': width, 'height': 844}, has_touch=width < 600)
     errors, requests = [], []
@@ -42,10 +49,8 @@ def check(browser, width, theme):
     current = toggle.locator('.home-season-mark')
     menu = page.locator('#seasonFilterMenu')
     options = menu.get_by_role('menuitemradio')
-    expect(toggle.locator('.has-icon')).to_be_visible()
+    check_icon(toggle, 's19')
     expect(toggle).to_have_accessible_name('切换赛季，当前为 S19 · 棱彩音乐盛典')
-    expect(current.locator('span')).to_be_hidden()
-    assert 's19.png' in current.evaluate("el => getComputedStyle(el, '::before').maskImage")
     assert page.evaluate('document.documentElement.dataset.theme') == theme
     count = page.locator('#currentDisplayCount')
     latest = page.get_by_role('tab', name='最新', exact=True)
@@ -60,32 +65,33 @@ def check(browser, width, theme):
     expect(options.first).to_be_focused()
     expect(options).to_have_count(len(SEASONS))
     expect(options.nth(3)).to_have_text('S4.5 · 天选福星✓')
-    for i, icon in ((1, 's16'), (3, 's4_5'), (7, 's11')):
-        mark = options.nth(i).locator('.has-icon')
-        expect(mark).to_be_visible()
-        assert icon + '.png' in mark.evaluate("el => getComputedStyle(el, '::before').maskImage")
+    for i, icon in enumerate(('s19', 's16', 's16', 's4_5', 'default', 'default', 'default', 's11')):
+        check_icon(options.nth(i), icon)
     assert menu.evaluate('el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth')
     page.keyboard.press('ArrowDown')
     page.keyboard.press('Enter')
     expect(toggle).to_be_focused()
-    expect(current.locator('span')).to_be_visible()
-    expect(current).to_have_text('S16.5')
+    check_icon(toggle, 's16')
+    expect(toggle).to_have_accessible_name('切换赛季，当前为 S16.5 · 英雄联盟传奇')
     expect(count).to_have_text('31 套实时阵容')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     stamp = page.locator('#liveCompsUpdatedAt').bounding_box()
     box = toggle.bounding_box()
     assert abs(stamp['y'] + stamp['height'] / 2 - box['y'] - box['height'] / 2) <= 1
-    with_code = picker_layout(toggle)
+    assert picker_layout(toggle) == compact
     latest.click()
     expect(count).to_have_text('31 套阵容')
     expect(toggle).to_have_accessible_name('切换赛季，当前为 S16.5 · 英雄联盟传奇')
-    assert picker_layout(toggle) == with_code
-    for i, short in ((4, 'S20'), (5, '限时挑战'), (6, 'S8')):
+    check_icon(toggle, 's16')
+    assert picker_layout(toggle) == compact
+    for i, icon in ((2, 's16'), (4, 'default'), (5, 'default'), (6, 'default')):
         toggle.click()
+        expect(options.nth(i).locator('.season-option-label')).to_have_text(SEASONS[i][1])
         options.nth(i).click()
-        expect(current.locator('span')).to_be_visible()
-        expect(current).to_have_text(short)
+        check_icon(toggle, icon)
+        expect(toggle).to_have_accessible_name('切换赛季，当前为 ' + SEASONS[i][1])
         expect(menu).to_be_hidden()
+        assert picker_layout(toggle) == compact
     assert '/static/home-icons/s8.png' in requests
     assert '/static/home-icons/s20.png' not in requests
     toggle.click()
@@ -94,6 +100,14 @@ def check(browser, width, theme):
     page.locator('#searchToggle').click()
     expect(page.locator('#searchInput')).to_be_focused()
     page.keyboard.press('Escape')
+    if width == 390:
+        # If both the real asset and the default fail, the picker still has a readable label.
+        page.route('**/home-icons/default.png*', lambda route: route.abort())
+        page.reload()
+        for i, short in ((4, 'S20'), (5, '限时挑战'), (6, 'S8')):
+            toggle.click()
+            options.nth(i).click()
+            expect(current).to_have_text(short)
     page.locator('#lineupLibrary a[data-home-library="decks"]').click()
     expect(page.locator('#deckPortalToggle')).to_be_visible()
     expect(page.locator('#deckLibrary .home-library-switch [aria-current]')).to_have_text('卡组库')
