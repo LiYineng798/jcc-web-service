@@ -18,7 +18,7 @@
 
   // Measure ink once, before inserting the visitor. A wrapped code can leave
   // room beside its last line, which the bounding box of the whole <pre> hides.
-  function findSpot(control, rect, action) {
+  function findSpot(control, rect, action, { sticker = false } = {}) {
     const card = control.closest('article, .ld-code-card, .deck-detail-grid, .pf-card') || control.parentElement;
     const bounds = card.getBoundingClientRect();
     const blocks = [];
@@ -55,9 +55,12 @@
     // The clipped stage is the whole swept area, including the sticker edges.
     // Test the exact top edge first, then nearby gaps if a code or portrait
     // blocks it. Transparent social controls have an empty strip above the icon.
-    for (const scale of [1, .86, .74, .66, .56]) {
-      const hw = (action === 'favorite' ? 34 : 44) * scale;
-      const hh = 34 * scale;
+    // Reserve the painted area rather than the transparent animation margins.
+    const scales = sticker ? [1, .88, .77, .66, .58, .51, .46] : [1, .86, .74, .66, .56];
+    const shrinkCost = sticker ? 115 : 90;
+    for (const scale of scales) {
+      const hh = (sticker ? 36 : 34) * scale;
+      const hw = (sticker ? 40 : action === 'favorite' ? 34 : 44) * scale;
       const left = Math.max(area.left + hw, cx - 135);
       const right = Math.min(area.right - hw, cx + 135);
       const top = Math.max(area.top + hh, cy - 96);
@@ -65,7 +68,8 @@
       const edge = rect.top - hh;
       const rows = [edge, cy];
       if (rect.width >= 180) rows.push(rect.bottom - hh);
-      if (!onButton) rows.push(edge + 7);
+      const raisedEdge = edge + (sticker ? 9 : 7);
+      if (!onButton) rows.push(raisedEdge);
       for (let y = top; y <= bottom; y += 4) rows.push(y);
       for (const y of rows) {
         if (y < top || y > bottom) continue;
@@ -78,7 +82,7 @@
           if (x < left || x > right) continue;
           const touches = box => box.right > x - hw + .01 && box.left < x + hw - .01;
           if (ink.some(touches)) continue;
-          const above = (y === edge || (!onButton && y === edge + 7))
+          const above = (y === edge || (!onButton && y === raisedEdge))
             && x >= rect.left + 8 && x <= rect.right - 8;
           const beside = (x === rect.left - hw || x === rect.right + hw) && Math.abs(y - cy) < rect.height / 2;
           const inset = rect.width >= 180 && y === rect.bottom - hh && x - hw >= rect.left && x + hw <= rect.right;
@@ -93,15 +97,15 @@
           else if (beside) distance = 67 + Math.abs(y - cy);
           else if (inset) distance = 72 + Math.abs(x - middle) * .25;
           else distance = 85 + Math.hypot(x - cx, y - cy);
-          const score = distance + (1 - scale) * 90 + Math.min(55, Math.max(0, overlap - 8) * 2.5);
+          const score = distance + (1 - scale) * shrinkCost + Math.min(55, Math.max(0, overlap - 8) * 2.5);
           if (!best || score < best.score) {
             const side = !above && !inset && Math.abs(x - middle) > rect.width / 2 - 5 && Math.abs(y - cy) < 44;
             const from = side ? (x < middle ? 'right' : 'left') : 'bottom';
-            best = { x, y, scale, score, from, ledge: !inset && (!above || !onButton) };
+            best = { x, y, scale, size: 2 * hw, score, from, ledge: !inset && (!above || !onButton) };
           }
         }
       }
-      if (best && best.score <= (1 - scale) * 90) break;
+      if (best && best.score <= (1 - scale) * shrinkCost) break;
     }
     return best;
   }

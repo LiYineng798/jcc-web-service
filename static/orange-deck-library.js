@@ -239,6 +239,7 @@
 
   function emptyState() {
     const filtered = state.q || state.portal;
+    let reason = '';
     let [title, text, actions] = ['还没有公开卡组', '投稿你的方案码和阵容码，管理员完善后会在这里展示。', '<a class="deck-button is-primary" href="/lineup/new?type=submit">投稿卡组</a>'];
     if (['favorites', 'mine'].includes(state.tab) && !state.user) {
       [title, text, actions] = [state.tab === 'mine' ? '登录后查看我的卡组' : '登录后查看收藏', '收藏和发布的卡组会跟随账号保存。', '<a class="deck-button is-primary" href="/auth">登录 / 注册</a>'];
@@ -246,17 +247,19 @@
       [title, text, actions] = ['没有可复制的卡组', '当前范围内没有提供方案码或阵容码的卡组。',
         '<button type="button" class="deck-button is-quiet" data-action="clear-code">取消代码筛选</button>'];
     } else if (filtered) {
+      if (state.q) reason = 'search';
       [title, text, actions] = ['没有找到匹配的卡组', `${state.q ? `“${D.esc(state.q)}”` : ''}按卡组名称和所含卡片名称搜索${state.portal ? '，并按推荐传送门筛选' : ''}。`, '<button type="button" class="deck-button" data-action="clear">清除搜索与筛选</button>'];
     } else if (state.tab === 'hot') {
       [title, text] = ['还没有热门卡组', '热门只统计真实的点赞与收藏，有互动的卡组会出现在这里。'];
     } else if (state.tab === 'featured') {
       [title, text, actions] = ['暂无推荐卡组', '推荐由管理员挑选，可以先看看最新发布的卡组。', '<button type="button" class="deck-button" data-action="latest">查看最新</button>'];
     } else if (state.tab === 'favorites') {
+      reason = 'favorites';
       [title, text, actions] = ['还没有收藏卡组', '在卡组上点“收藏”，之后可以在这里找回。', '<button type="button" class="deck-button" data-action="latest">浏览卡组</button>'];
     } else if (state.tab === 'mine') {
       [title, text, actions] = ['还没有你的卡组', '你的草稿、已发布的卡组和被采纳的投稿都会出现在这里。', '<a class="deck-button is-primary" href="/lineup/new?type=submit">投稿卡组</a> <a class="deck-button" href="/me/deck-submissions">我的投稿</a>'];
     }
-    return `<div class="deck-empty"><h3>${title}</h3><p>${text}</p><div class="deck-actions">${actions}</div></div>`;
+    return `<div class="deck-empty" data-empty-reason="${reason}"><h3>${title}</h3><p>${text}</p><div class="deck-actions">${actions}</div></div>`;
   }
 
   function renderError(error) {

@@ -1082,6 +1082,7 @@ async function findOtherSeasons(control) {
 }
 
 function renderEmptyState() {
+  delete elements.emptyState.dataset.emptyReason;
   const title = elements.emptyState.querySelector('h3');
   const description = elements.emptyState.querySelector('p');
   elements.emptyState.querySelector('.empty-actions')?.remove();
@@ -1095,6 +1096,7 @@ function renderEmptyState() {
     loadCurrentView();
   };
   if (state.view !== 'live-comps' && state.query) {
+    elements.emptyState.dataset.emptyReason = 'search';
     title.textContent = '没有找到匹配的阵容';
     description.textContent = '';
     if (state.view !== 'all' || state.sort === 'ss') {
@@ -1119,6 +1121,7 @@ function renderEmptyState() {
     return;
   }
   if (state.view === 'favorites') {
+    if (state.user) elements.emptyState.dataset.emptyReason = 'favorites';
     title.textContent = state.user ? '还没有收藏阵容' : '登录后可收藏阵容';
     description.textContent = '';
     actions.append(button('浏览公开阵容', latest));
@@ -1140,6 +1143,7 @@ function renderEmptyState() {
 }
 
 function renderLoadError(retryBoot = false, retryOptions = null) {
+  delete elements.emptyState.dataset.emptyReason;
   elements.currentDisplayCount.dataset.ready = 'false';
   elements.currentDisplayCount.textContent = '加载失败';
   elements.liveCompsUpdatedAt.textContent = '更新时间暂不可用';

@@ -403,6 +403,13 @@ def test_stickers_use_versioned_posters_and_on_demand_motion(client, monkeypatch
     assert html.index('seasonal-ui.js?v=') < html.index('starlight.js?v=')
     template = html.split('<template id="starlightStickers">', 1)[1].split('</template>', 1)[0]
     assert set(re.findall(r'data-reaction="(\w+)"', template)) == {'copy', 'like', 'favorite'}
+    for reason, name in (('search', 'puzzled'), ('favorites', 'hopeful')):
+        url = f'/static/starlight/{name}.webp?v={assets_version.asset_stamp()}'
+        assert f'data-{reason}="{url}"' in template
+        assert f'src="{url}"' not in html
+        response = client.get(url)
+        with Image.open(BytesIO(response.data)) as image:
+            assert image.format == 'WEBP' and not image.is_animated
     for name in ('cheer', 'kiss', 'wish'):
         for attr, suffix in (('src', ''), ('data-motion', '-motion')):
             url = f'/static/starlight/{name}{suffix}.webp?v={assets_version.asset_stamp()}'

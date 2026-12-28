@@ -1,102 +1,211 @@
-/* The zero-height strip uses the gap between title and stats, without moving either. */
+/* Nothing in the strip contributes height to the existing title or stats. */
 .starlight-cast {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  max-width: 378px;
+  max-width: 358px;
   height: 0;
 }
+.starlight-ink { position: absolute; pointer-events: none; }
+[data-theme="dark"] .starlight-paper { flood-color: #f7e7d7; flood-opacity: .84; }
 .starlight-sticker {
   position: absolute;
   top: 0;
   left: var(--x);
-  width: 24%;
+  width: 25%;
   aspect-ratio: 1;
   translate: -50% var(--y);
   rotate: var(--tilt);
+  padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  padding: 0;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .starlight-sticker:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
 .starlight-sticker:disabled { cursor: default; }
-.starlight-sticker[data-reaction="copy"] { width: 30%; }
+.starlight-sticker[data-reaction="copy"] { width: 31%; }
 
-/* Compensate for the different transparent margins of the three animation canvases. */
+/* Match each animation's transparent margins to its still silhouette. */
 :is(.starlight-sticker, .starlight-visitor)[data-reaction="favorite"] {
-  --x: 17%; --y: -51%; --tilt: -9deg; --film: 122%; --poster: 114%;
+  --x: 18%; --y: -46%; --tilt: 7deg; --film: 122%; --poster: 114%; --delay: 0ms;
 }
 :is(.starlight-sticker, .starlight-visitor)[data-reaction="copy"] {
-  --x: 50%; --y: -60%; --tilt: -3deg; --film: 148%; --poster: 128%;
+  --x: 50%; --y: -63%; --tilt: -2deg; --film: 148%; --poster: 128%; --delay: 75ms;
 }
 :is(.starlight-sticker, .starlight-visitor)[data-reaction="like"] {
-  --x: 83%; --y: -54%; --tilt: 10deg; --film: 184%; --poster: 121%;
+  --x: 82%; --y: -48%; --tilt: -9deg; --film: 184%; --poster: 121%; --delay: 150ms;
 }
-:is(.starlight-sticker, .starlight-visitor) img {
+.starlight-actor, .starlight-flecks {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--poster);
-  height: auto;
-  translate: -50% -50%;
+  inset: 0;
   pointer-events: none;
   user-select: none;
 }
-.starlight-sticker img {
-  filter: drop-shadow(0 1.5px 0 white) drop-shadow(0 -1.5px 0 white)
-          drop-shadow(1.5px 0 0 white) drop-shadow(-1.5px 0 0 white) drop-shadow(0 5px 5px #38210d29);
+.starlight-actor img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--poster) / var(--frame, 1));
+  height: auto;
+  translate: -50% -50%;
+  filter: drop-shadow(0 2px 2px #37221326);
 }
-:is(.starlight-sticker, .starlight-visitor) img.starlight-motion {
-  width: var(--film);
+/* Apply the cut line to the still, never to each frame of the animation. */
+.starlight-sticker .starlight-actor img:first-child {
+  filter: url("#starlightEdge") drop-shadow(0 1px 1px #48290826) drop-shadow(0 5px 5px #4829081c);
+}
+[data-theme="dark"] .starlight-sticker .starlight-actor img:first-child {
+  filter: url("#starlightEdge") drop-shadow(0 3px 4px #09060370);
+}
+.starlight-actor .starlight-motion {
+  width: calc(var(--film) / var(--frame, 1));
   mask-image: radial-gradient(closest-side, black 82%, transparent);
-  filter: drop-shadow(0 4px 4px #38210d24);
 }
-:is(.starlight-sticker, .starlight-visitor):has(.starlight-motion) img:first-child { visibility: hidden; }
-
+/* The rightmost film has wide transparent borders. Keep those inside a
+   125% frame, so its rotation cannot generate a horizontal scrollbar. */
+.starlight-sticker[data-reaction="like"] .starlight-actor {
+  --frame: 1.25;
+  inset: -12.5%;
+  overflow: clip;
+}
 .starlight-visitor {
   position: absolute;
   z-index: 120;
-  pointer-events: none;
   aspect-ratio: 1;
   translate: -50% -50%;
-  scale: .88;
-  filter: drop-shadow(0 2px 4px #20130826);
+  pointer-events: none;
+  overflow: clip;
+}
+.starlight-visitor .starlight-actor { inset: 3%; }
+body:has(.starlight-cast) .starlight-motion {
+  filter: url("#starlightFilm") drop-shadow(0 2px 2px #42230a24);
 }
 
-/* The library stacks its stats at 860px. Keep stickers in the title's unused space. */
+/* In both libraries use the top padding already reserved above the message.
+   The two backgrounds resolve only when there is a matching visible result. */
+:is(.empty-state, .deck-empty):is([data-empty-reason="search"], [data-empty-reason="favorites"]) {
+  position: relative;
+}
+[data-empty-reason="search"] { --empty-art: var(--starlight-search); --lean: -7deg; }
+[data-empty-reason="favorites"] { --empty-art: var(--starlight-favorites); --lean: 5deg; }
+body:has(.starlight-cast) :is([data-empty-reason="search"], [data-empty-reason="favorites"])::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 67px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--lean);
+  pointer-events: none;
+  background: var(--empty-art) center / contain no-repeat;
+  filter: url("#starlightEdge") drop-shadow(0 3px 3px #40220921);
+}
+
+/* Short-lived particles use only the perimeter of the sticker. */
+.starlight-flecks i {
+  position: absolute;
+  width: max(8px, 14%);
+  aspect-ratio: 1;
+  background: linear-gradient(145deg, #ffe58a, #ff9d33 75%);
+  clip-path: polygon(50% 0, 64% 34%, 95% 50%, 64% 64%, 50% 100%, 36% 64%, 5% 50%, 36% 34%);
+}
+.starlight-flecks i:nth-child(1) { left: 12%; top: 29%; --dx: -75%; --dy: -136%; }
+.starlight-flecks i:nth-child(2) { right: 14%; top: 42%; --dx: 86%; --dy: -171%; animation-delay: .14s; }
+.starlight-flecks i:nth-child(3) { left: 12%; top: 60%; width: max(6px, 10%); --dx: -120%; --dy: -140%; animation-delay: .26s; }
+.starlight-flecks i:nth-child(4) { right: 13%; top: 68%; width: max(6px, 10%); --dx: 134%; --dy: -110%; animation-delay: .31s; }
+[data-reaction="like"] .starlight-flecks i:not(:nth-child(4)),
+[data-reaction="copy"] .starlight-flecks i:nth-child(2) {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 22C-10 7 7-4 12 6 18-4 34 7 12 22Z' fill='%23ff6895' stroke='%23fff1e6' stroke-width='1.6'/%3E%3Cpath d='M5 10q0-4 3-4' fill='none' stroke='white' stroke-linecap='round' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: none;
+}
+
 @media (max-width: 860px) {
   body[data-home-library] .hero-grid { position: relative; }
   .starlight-cast {
     position: absolute;
     top: max(1.35rem, 3.5vw);
     right: 0;
-    width: min(270px, 100% - max(13.5rem, 33vw));
+    width: min(258px, 100% - max(13.5rem, 33vw));
   }
 }
 @media (max-width: 359px) {
   .starlight-sticker:not([data-reaction="copy"]) { display: none; }
-  .starlight-sticker[data-reaction="copy"] { width: 68px; }
+  .starlight-sticker[data-reaction="copy"] { width: 64px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .starlight-sticker:enabled img {
-    animation: starlight-drift 5.5s ease-in-out infinite;
-    transition: scale .25s cubic-bezier(.2,.8,.25,1.6);
+  .starlight-sticker:enabled { animation: sticker-arrive .48s cubic-bezier(.18,.77,.3,1) var(--delay) backwards; }
+  .starlight-sticker:enabled .starlight-actor {
+    transition: scale .24s ease-out, translate .24s ease-out;
   }
-  .starlight-sticker:enabled[data-reaction="copy"] img { animation-delay: -1.9s; }
-  .starlight-sticker:enabled[data-reaction="like"] img { animation-delay: -3.6s; }
-  .starlight-sticker:enabled:is(:hover, :focus-visible) img { scale: 1.06; }
-  .starlight-visitor { animation: starlight-pop 1.55s ease-out both; }
-  @keyframes starlight-drift {
-    0%, 100% { translate: -50% -49%; }
-    50% { translate: -50% -52%; rotate: 2deg; }
+  @media (hover: hover) {
+    .starlight-sticker:enabled:hover .starlight-actor { scale: 1.06; translate: 0 -4%; }
   }
-  @keyframes starlight-pop {
-    0% { opacity: 0; transform: translateY(10%) scale(.65); }
-    14%, 79% { opacity: 1; transform: none; }
-    100% { opacity: 0; transform: translateY(-6%) scale(.9); }
+  .starlight-sticker:enabled:focus-visible .starlight-actor { scale: 1.06; translate: 0 -4%; }
+  .starlight-cast .starlight-sticker:enabled.is-performing .starlight-actor,
+  .starlight-visitor.is-performing .starlight-actor {
+    animation: var(--gesture) .98s cubic-bezier(.25,.7,.24,1);
+  }
+  :is(.starlight-sticker, .starlight-visitor)[data-reaction="copy"] { --gesture: sticker-hop; }
+  :is(.starlight-sticker, .starlight-visitor)[data-reaction="like"] { --gesture: sticker-kiss; }
+  :is(.starlight-sticker, .starlight-visitor)[data-reaction="favorite"] { --gesture: sticker-wish; }
+  .starlight-visitor {
+    animation: sticker-visit .25s ease-out backwards, sticker-leave .32s 1.48s ease-out forwards;
+  }
+  .is-performing .starlight-actor img:first-child { animation: sticker-still 1.02s ease-in-out; }
+  .starlight-actor .starlight-motion { animation: sticker-film 1.02s ease-in-out both; }
+  .starlight-flecks i { animation: sticker-spark .69s ease-out both; }
+
+  /* On a slow renderer keep the native WebP and two still accents. */
+  .is-lightweight .starlight-actor { --gesture: none; }
+  .is-lightweight .starlight-actor img:first-child { display: none; }
+  .is-lightweight .starlight-actor .starlight-motion,
+  .is-lightweight .starlight-flecks i { animation: none; }
+  .is-lightweight .starlight-flecks i { transform: translate(var(--dx), var(--dy)); }
+  :is([data-empty-reason="search"], [data-empty-reason="favorites"])::before {
+    animation: sticker-arrive .46s ease-out;
+  }
+  @keyframes sticker-arrive {
+    0% { opacity: 0; transform: translateY(6%) scale(.78); }
+    65% { transform: translateY(-2%) scale(1.04); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes sticker-still {
+    0%, 100% { opacity: 1; }
+    12%, 86% { opacity: 0; }
+  }
+  @keyframes sticker-film {
+    0%, 100% { opacity: 0; }
+    12%, 86% { opacity: 1; }
+  }
+  @keyframes sticker-visit {
+    0% { opacity: 0; transform: translateY(12%) scale(.65); }
+    79% { transform: translateY(-1%) scale(1.03); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes sticker-leave {
+    to { opacity: 0; transform: translateY(-9%) scale(.9); }
+  }
+  @keyframes sticker-hop {
+    12% { transform: translateY(2%) scale(1.03,.96); }
+    32% { transform: translateY(-7%) rotate(4deg); }
+    62% { transform: translateY(1%) rotate(-2deg); }
+  }
+  @keyframes sticker-kiss {
+    20% { transform: rotate(-6deg); }
+    45% { transform: translateY(-3%) rotate(5deg) scale(1.03); }
+  }
+  @keyframes sticker-wish {
+    20%, 60% { transform: translateY(-3%) rotate(-3deg); }
+    40% { transform: translateY(1%) rotate(3deg); }
+  }
+  @keyframes sticker-spark {
+    0% { opacity: 0; transform: scale(.2) rotate(-15deg); }
+    29% { opacity: 1; }
+    74% { opacity: .94; }
+    100% { opacity: 0; transform: translate(var(--dx),var(--dy)) scale(1.15) rotate(20deg); }
   }
 }
