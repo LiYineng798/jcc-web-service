@@ -57,6 +57,8 @@
     if (data.favorited) {
       feedback('favorite');
       window.jccSeasonal?.react(control, 'favorite');
+    } else {
+      window.jccSeasonal?.unfavorite(control);
     }
     say('');
   }

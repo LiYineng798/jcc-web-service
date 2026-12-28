@@ -1626,6 +1626,7 @@ async function favoriteLineup(lineup, control) {
   try {
     if (lineup.is_favorited) {
       await api(`/api/lineups/${lineup.id}/favorite`, { method: 'DELETE' });
+      window.jccSeasonal?.unfavorite(control);
     } else {
       await api(`/api/lineups/${lineup.id}/favorite`, { method: 'POST' });
       feedbackLineupAvatar(lineup, control, 'favorite');

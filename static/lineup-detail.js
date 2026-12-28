@@ -43,7 +43,8 @@
     const removing=lineup.is_favorited;
     await api(`/api/lineups/${id}/favorite`,{method:removing?'DELETE':'POST'});
     lineup.is_favorited=!removing;message(removing?'已取消收藏。':'已收藏，可以在个人中心随时找到。');
-    if(!removing)window.jccSeasonal?.react($('ldFavorite'), 'favorite');
+    if(removing)window.jccSeasonal?.unfavorite($('ldFavorite'));
+    else window.jccSeasonal?.react($('ldFavorite'), 'favorite');
   });};
   $('ldSelectCode').onclick=()=>{const selection=getSelection(),range=document.createRange();range.selectNodeContents($('ldCode'));selection.removeAllRanges();selection.addRange(range);$('ldCode').focus();};$('ldRetry').onclick=()=>boot(false);
   const dialog=$('ldReportDialog'),form=$('ldReportForm');

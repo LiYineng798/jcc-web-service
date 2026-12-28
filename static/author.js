@@ -188,6 +188,7 @@ async function favoriteLineup(lineup, control) {
   if (requireAuthIntent({ type: 'favorite_lineup', lineupId: lineup.id }, '登录后可收藏阵容并跨设备同步')) return;
   if (lineup.is_favorited) {
     await api(`/api/lineups/${lineup.id}/favorite`, { method: 'DELETE' });
+    window.jccSeasonal?.unfavorite(control);
     showToast('已取消收藏');
   } else {
     await api(`/api/lineups/${lineup.id}/favorite`, { method: 'POST' });

@@ -302,6 +302,7 @@
         if (data.favorited) feedback(deck, 'favorite');
       }
       if (kind === 'like' || changes.is_favorited) window.jccSeasonal?.react(control, kind);
+      else window.jccSeasonal?.unfavorite(control);
       Object.assign(deck, changes);
       const current = state.items.find(item => item.id === deck.id);
       if (current) Object.assign(current, changes);

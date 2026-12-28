@@ -12,8 +12,12 @@
   const still = () => reduced.matches || navigator.connection?.saveData;
   const compact = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   let cast, visitor, playing, dismiss, modeObserver, visibility;
-  let idleTimer, previous, inView = false;
-  let sampled = false, simplify = false;
+  const reading = 'input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus';
+  const menu = '.returning-info-menu';
+  const overlays = 'dialog[open], .modal-backdrop, [aria-haspopup][aria-expanded="true"]';
+  const busy = () => document.querySelector(`${reading}, ${overlays}, ${menu}:is(:hover, :focus-within)`);
+  let idleTimer, previous, ink, inView = false, idleLevel = 0;
+  let sampleAfter = 0, simplify = false, smoothRuns = 0;
 
   function stop() {
     if (!playing) return;
@@ -30,34 +34,38 @@
   function scheduleIdle() {
     clearTimeout(idleTimer);
     if (!cast || !inView || compact || still() || document.hidden) return;
+    const delay = (11000 + Math.random() * 8000) * (2 ** idleLevel);
     idleTimer = setTimeout(() => {
-      if (!playing && !visitor && !document.querySelector('dialog[open], input:focus, textarea:focus')
-          && !cast.matches(':hover, :focus-within')) {
+      if (!playing && !visitor && !busy() && !cast.matches(':hover, :focus-within')) {
         const visible = [...cast.querySelectorAll('button')].filter(button => button.offsetWidth);
         const choices = visible.filter(button => button !== previous);
         const next = choices[Math.floor(Math.random() * choices.length)] || visible[0];
         if (next) {
           previous = next;
+          // Space gestures farther apart while someone stays on the same page.
+          idleLevel = Math.min(3, idleLevel + 1);
           play(next);
           return;
         }
       }
       scheduleIdle();
-    }, 11000 + Math.random() * 8000);
+    }, delay);
   }
 
-  // Sample once, while a clip is actually visible. Repeated slow frames
-  // matter more than a single slow decode. No frame callbacks during idle.
+  // Eight frames per sample, only during playback. A temporary slowdown
+  // shouldn't disable effects for the rest of the visit.
   function samplePlayback(image) {
-    if (sampled) return;
-    sampled = true;
+    if (performance.now() < sampleAfter) return;
     let last, frames = 0, slow = 0;
     requestAnimationFrame(function measure(now) {
       if (playing?.image !== image || document.hidden) return;
       if (last !== undefined && now - last > 40) slow++;
       last = now;
-      if (++frames < 8) requestAnimationFrame(measure);
-      else simplify = slow >= 5;
+      if (++frames < 8) return requestAnimationFrame(measure);
+      if (slow >= 5) simplify = true;
+      smoothRuns = simplify && slow <= 1 ? smoothRuns + 1 : 0;
+      if (smoothRuns >= 2) simplify = false;
+      sampleAfter = now + (simplify ? 15000 : 45000);
     });
   }
 
@@ -91,11 +99,23 @@
     image.src = actor.querySelector('img').dataset.motion;
   }
 
+  // Keep the feedback on the page through a card rerender, but not a fling.
+  let scrollStart, scrollAt, source;
+  function onScroll() {
+    const now = performance.now();
+    if (Math.abs(scrollY - scrollStart) > 64) clearVisitor();
+    else if (now - scrollAt > 120) {
+      scrollAt = now;
+      scrollStart = scrollY;
+    }
+  }
+
   function clearVisitor() {
+    window.removeEventListener('scroll', onScroll);
     clearTimeout(dismiss);
     if (playing?.target === visitor) stop();
     visitor?.remove();
-    visitor = null;
+    visitor = source = null;
   }
 
   function reset() {
@@ -104,32 +124,79 @@
     clearVisitor();
   }
 
-  function react(control, action) {
-    if (!control?.isConnected || document.hidden || textOnly()) return;
+  function buttonRect(control) {
+    if (!control?.isConnected || document.hidden || textOnly() || busy()) return;
     const rect = control.getBoundingClientRect();
-    if (!rect.width || rect.bottom < 0 || rect.top > innerHeight) return;
+    if (rect.width && rect.bottom > 0 && rect.top < innerHeight) return rect;
+  }
+
+  function bookmark(control, rect) {
+    const icon = control.querySelector('[data-slot="icon"], svg')?.getBoundingClientRect();
+    const box = icon?.width ? icon : rect;
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }
+
+  function showVisitor(node, x, y, duration) {
+    reset();
+    idleLevel = 0;
+    visitor = node;
+    visitor.setAttribute('aria-hidden', 'true');
+    visitor.style.left = (x + scrollX) + 'px';
+    visitor.style.top = (y + scrollY) + 'px';
+    document.body.append(visitor);
+    dismiss = setTimeout(clearVisitor, duration);
+    scrollStart = scrollY;
+    scrollAt = performance.now();
+    window.addEventListener('scroll', onScroll, { passive: true, signal: events.signal });
+  }
+
+  function unfavorite(control) {
+    const rect = buttonRect(control);
+    if (!rect) return;
+    clearVisitor();
+    if (still()) return;
+    const { x, y } = bookmark(control, rect);
+    const glint = document.createElement('span');
+    glint.className = 'starlight-return';
+    showVisitor(glint, x, y, 360);
+    scheduleIdle();
+  }
+
+  function react(control, action) {
+    const rect = buttonRect(control);
+    if (!rect) return;
+    // A second successful copy should not restart a gesture in progress.
+    if (source === control && visitor?.dataset.reaction === action) return;
     const actor = template.querySelector('[data-reaction="' + action + '"] .starlight-actor');
     if (!actor) return;
-    reset();
     const spot = window.jccSeasonal.findSpot(control, rect, action, { sticker: true });
-    if (!spot) return scheduleIdle();
-    visitor = document.createElement('span');
-    visitor.className = 'starlight-visitor';
-    visitor.setAttribute('aria-hidden', 'true');
-    visitor.dataset.reaction = action;
-    visitor.style.left = (spot.x + scrollX) + 'px';
-    visitor.style.top = (spot.y + scrollY) + 'px';
-    visitor.style.width = spot.size + 'px';
-    visitor.append(actor.cloneNode(true));
-    document.body.append(visitor);
-    play(visitor);
-    dismiss = setTimeout(clearVisitor, 1800);
+    if (!spot) return;
+    const node = document.createElement('span');
+    node.className = 'starlight-visitor';
+    node.dataset.reaction = action;
+    node.style.width = spot.size + 'px';
+    if (action === 'favorite') {
+      const goal = bookmark(control, rect);
+      node.style.setProperty('--goal-x', (goal.x - spot.x) + 'px');
+      node.style.setProperty('--goal-y', (goal.y - spot.y) + 'px');
+    }
+    node.append(actor.cloneNode(true));
+    // Detail pages have no header, so install the shared outline on demand.
+    if (!cast && !ink) {
+      ink = template.querySelector('.starlight-ink').cloneNode(true);
+      document.body.append(ink);
+    }
+    showVisitor(node, spot.x, spot.y, 1800);
+    source = control;
+    play(node);
   }
 
   function removeCast() {
     visibility?.disconnect();
     inView = false;
     previous = null;
+    ink?.remove();
+    ink = null;
     cast?.remove();
     cast = null;
     document.body.style.removeProperty('--starlight-search');
@@ -143,10 +210,15 @@
     if (!cast) {
       cast = template.firstElementChild.cloneNode(true);
       for (const button of cast.querySelectorAll('button')) {
+        const interact = () => {
+          if (busy()) return;
+          idleLevel = 0;
+          play(button);
+        };
         button.addEventListener('pointerenter', e => {
-          if (e.pointerType === 'mouse') play(button);
+          if (e.pointerType === 'mouse') interact();
         });
-        button.addEventListener('click', () => play(button));
+        button.addEventListener('click', interact);
       }
       for (const reason of ['search', 'favorites']) {
         document.body.style.setProperty('--starlight-' + reason, 'url("' + cast.dataset[reason] + '")');
@@ -165,6 +237,28 @@
     for (const button of cast.querySelectorAll('button')) button.disabled = !!still();
     scheduleIdle();
   }
+
+  // Watch the actual menu toggles and modal root, not the changing card grid.
+  function hush() {
+    if (playing || visitor) reset();
+    scheduleIdle();
+  }
+
+  const overlayObserver = new MutationObserver(() => {
+    if (document.querySelector(overlays)) hush();
+  });
+  for (const item of document.querySelectorAll('[aria-haspopup][aria-expanded], dialog')) {
+    overlayObserver.observe(item, { attributeFilter: ['aria-expanded', 'open'] });
+  }
+  const prompts = document.getElementById('authPromptRoot');
+  if (prompts) overlayObserver.observe(prompts, { childList: true });
+  for (const item of document.querySelectorAll(menu)) {
+    item.addEventListener('pointerenter', hush, options);
+    item.addEventListener('pointerleave', scheduleIdle, options);
+  }
+  document.addEventListener('focusin', event => {
+    if (event.target.matches(reading) || event.target.closest(menu)) hush();
+  }, options);
 
   // Defer until the homepage has restored its image preference.
   if (heading) {
@@ -188,9 +282,11 @@
 
   window.jccSeasonal.install({
     react,
+    unfavorite,
     destroy() {
       events.abort();
       modeObserver?.disconnect();
+      overlayObserver.disconnect();
       reset();
       removeCast();
     },

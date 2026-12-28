@@ -26,8 +26,10 @@
               <feComponentTransfer in="SourceAlpha">
                 <feFuncA type="linear" slope="5" intercept="-1.45" />
               </feComponentTransfer>
-              <feMorphology operator="dilate" radius="2.2" />
-              <feGaussianBlur stdDeviation=".48" result="edge" />
+              <feGaussianBlur stdDeviation="1.6" />
+              <feComponentTransfer result="edge">
+                <feFuncA type="linear" slope="8" intercept="-.46" />
+              </feComponentTransfer>
               <feFlood flood-color="#fffdf9" class="starlight-paper" />
               <feComposite in2="edge" operator="in" />
               <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>

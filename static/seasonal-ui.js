@@ -13,6 +13,7 @@
   window.jccSeasonal = {
     findSpot,
     install(next) { effects = next; },
+    unfavorite(control) { effects?.unfavorite?.(control); },
     react(control, action = 'copy') { effects?.react(control, action); },
   };
 
@@ -22,15 +23,23 @@
     const card = control.closest('article, .ld-code-card, .deck-detail-grid, .pf-card') || control.parentElement;
     const bounds = card.getBoundingClientRect();
     const blocks = [];
+    const narrow = sticker && bounds.width < 460;
+    const gap = narrow ? 3 : sticker ? 2 : 0;
+    function avoid(rects) {
+      for (const box of rects) {
+        if (box.width) blocks.push(gap ? new DOMRect(box.left - gap, box.top - gap,
+          box.width + 2 * gap, box.height + 2 * gap) : box);
+      }
+    }
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     while (walker.nextNode()) {
       if (!walker.currentNode.textContent.trim()) continue;
       range.selectNodeContents(walker.currentNode);
-      blocks.push(...range.getClientRects());
+      avoid(range.getClientRects());
     }
     for (const item of card.querySelectorAll('img, svg, canvas, .user-avatar, .home-card-icon, .deck-energy-bar, .deck-status-line')) {
-      blocks.push(...item.getClientRects());
+      avoid(item.getClientRects());
     }
     // The success state can replace the card and change the label width.
     const reactions = control.closest('.ld-reactions')?.getBoundingClientRect();
@@ -45,9 +54,10 @@
     const buttons = Array.from(card.querySelectorAll('button:not(.home-card-action), .home-card-copy'))
       .filter(button => button !== control).map(button => button.getBoundingClientRect());
     const cx = reactions && bounds.right - reactions.right >= 80 ? reactions.right + 64 : middle;
+    const insetX = sticker ? 6 : -30;
     const area = {
-      left: Math.max(3, bounds.left - 30),
-      right: Math.min(document.documentElement.clientWidth - 3, bounds.right + 30),
+      left: Math.max(3, bounds.left + insetX),
+      right: Math.min(document.documentElement.clientWidth - 3, bounds.right - insetX),
       top: Math.max(2, bounds.top - 5),
       bottom: Math.min(innerHeight - 2, bounds.bottom + 5),
     };
@@ -56,10 +66,11 @@
     // Test the exact top edge first, then nearby gaps if a code or portrait
     // blocks it. Transparent social controls have an empty strip above the icon.
     // Reserve the painted area rather than the transparent animation margins.
-    const scales = sticker ? [1, .88, .77, .66, .58, .51, .46] : [1, .86, .74, .66, .56];
+    const scales = sticker ? [1, .88, .77, .66, .58, .51, .46, .40] : [1, .86, .74, .66, .56];
     const shrinkCost = sticker ? 115 : 90;
     for (const scale of scales) {
-      const hh = (sticker ? 36 : 34) * scale;
+      if (narrow && scale > .77) continue;
+      const hh = (sticker ? 38 : 34) * scale;
       const hw = (sticker ? 40 : action === 'favorite' ? 34 : 44) * scale;
       const left = Math.max(area.left + hw, cx - 135);
       const right = Math.min(area.right - hw, cx + 135);
@@ -68,7 +79,7 @@
       const edge = rect.top - hh;
       const rows = [edge, cy];
       if (rect.width >= 180) rows.push(rect.bottom - hh);
-      const raisedEdge = edge + (sticker ? 9 : 7);
+      const raisedEdge = edge + 7;
       if (!onButton) rows.push(raisedEdge);
       for (let y = top; y <= bottom; y += 4) rows.push(y);
       for (const y of rows) {
@@ -97,7 +108,10 @@
           else if (beside) distance = 67 + Math.abs(y - cy);
           else if (inset) distance = 72 + Math.abs(x - middle) * .25;
           else distance = 85 + Math.hypot(x - cx, y - cy);
-          const score = distance + (1 - scale) * shrinkCost + Math.min(55, Math.max(0, overlap - 8) * 2.5);
+          // Keep social feedback in the gap underneath a full-width copy button.
+          const cost = sticker && !onButton ? Math.max(0, overlap - 4) * 5
+            : Math.min(55, Math.max(0, overlap - 8) * 2.5);
+          const score = distance + (1 - scale) * shrinkCost + cost;
           if (!best || score < best.score) {
             const side = !above && !inset && Math.abs(x - middle) > rect.width / 2 - 5 && Math.abs(y - cy) < 44;
             const from = side ? (x < middle ? 'right' : 'left') : 'bottom';
