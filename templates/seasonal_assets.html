@@ -17,35 +17,20 @@
     <script id="starlightEffects" src="{{ static_v('starlight.js') }}" defer></script>
     <template id="starlightStickers">
       <div class="starlight-cast" role="group" aria-label="互动贴纸"
+           data-duration="1240"
            data-search="{{ static_v('starlight/puzzled.webp') }}"
            data-favorites="{{ static_v('starlight/hopeful.webp') }}">
-        <svg class="starlight-ink" aria-hidden="true" width="0" height="0">
-          <defs>
-            {# Use the opaque silhouette for the paper edge, ignoring the original glow. #}
-            <filter id="starlightEdge" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">
-              <feComponentTransfer in="SourceAlpha">
-                <feFuncA type="linear" slope="5" intercept="-1.45" />
-              </feComponentTransfer>
-              <feGaussianBlur stdDeviation="1.6" />
-              <feComponentTransfer result="edge">
-                <feFuncA type="linear" slope="8" intercept="-.46" />
-              </feComponentTransfer>
-              <feFlood flood-color="#fffdf9" class="starlight-paper" />
-              <feComposite in2="edge" operator="in" />
-              <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
-            <filter id="starlightFilm" color-interpolation-filters="sRGB">
-              <feComponentTransfer>
-                <feFuncA type="linear" slope="1.16" intercept="-.16" />
-              </feComponentTransfer>
-            </filter>
-          </defs>
-        </svg>
 {% for action, name, label in [('favorite', 'wish', '实名羡慕！'), ('copy', 'cheer', '好棒！'), ('like', 'kiss', '饭撒一下！')] %}
+{% set width = 152 if action == 'copy' else 128 %}
+{% set poster = static_v('starlight/' ~ name ~ '.webp') %}
         <button class="starlight-sticker" data-reaction="{{ action }}" type="button" aria-label="播放贴纸 · {{ label }}">
           <span class="starlight-actor" aria-hidden="true">
-            <img src="{{ static_v('starlight/' ~ name ~ '.webp') }}" alt="" draggable="false"
-                 data-motion="{{ static_v('starlight/' ~ name ~ '-motion.webp') }}" />
+            <img src="{{ poster }}" alt="" draggable="false"
+                 srcset="{{ poster }} {{ width }}w, {{ static_v('starlight/' ~ name ~ '-hd.webp') }} {{ width * 2 }}w"
+                 sizes="(max-width: 359px) 87px, (max-width: 420px) {{ width // 2 }}px, (max-width: 860px) {{ (width * 0.72) | round | int }}px, {{ width }}px"
+                 data-motion="{{ static_v('starlight/' ~ name ~ '-motion.webp') }}"
+                 data-motion-hd="{{ static_v('starlight/' ~ name ~ '-motion-hd.webp') }}"
+                 data-width="{{ width }}" />
           </span>
         </button>
 {% endfor %}

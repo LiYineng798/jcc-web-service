@@ -11,21 +11,23 @@
   const textOnly = () => toggle?.getAttribute('aria-pressed') === 'false';
   const still = () => reduced.matches || navigator.connection?.saveData;
   const compact = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  const duration = Number(template.firstElementChild.dataset.duration);
+  const precise = matchMedia('(hover: hover) and (pointer: fine)');
   let cast, visitor, playing, dismiss, modeObserver, visibility;
+  let pointed, hoverTimer, hoverFrame;
   const reading = 'input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus';
   const menu = '.returning-info-menu';
   const overlays = 'dialog[open], .modal-backdrop, [aria-haspopup][aria-expanded="true"]';
   const busy = () => document.querySelector(`${reading}, ${overlays}, ${menu}:is(:hover, :focus-within)`);
-  let idleTimer, previous, ink, inView = false, idleLevel = 0;
+  let idleTimer, previous, inView = false, idleLevel = 0;
   let sampleAfter = 0, simplify = false, smoothRuns = 0;
 
   function stop() {
     if (!playing) return;
     const { target, image, timer } = playing;
     clearTimeout(timer);
-    image.onload = image.onerror = null;
-    image.remove();
-    target.classList.remove('is-performing', 'is-lightweight');
+    image?.remove();
+    target.classList.remove('is-performing', 'is-lightweight', 'is-idle', 'is-peeking');
     target.querySelector('.starlight-flecks')?.remove();
     playing = null;
   }
@@ -44,7 +46,10 @@
           previous = next;
           // Space gestures farther apart while someone stays on the same page.
           idleLevel = Math.min(3, idleLevel + 1);
-          play(next);
+          // An idle nod is CSS only, so reading never downloads an animation.
+          next.classList.add('is-idle');
+          playing = { target: next, timer: setTimeout(stop, 1080) };
+          scheduleIdle();
           return;
         }
       }
@@ -69,34 +74,115 @@
     });
   }
 
-  // Finite WebPs can reopen on their last cached frame. Mount a looping clip for
-  // one pass (31 frames at 30 fps) and keep the paper sticker until it loads.
-  function play(target) {
-    if (still() || document.hidden || playing?.target === target) return;
-    stop();
-    scheduleIdle();
-    const actor = target.querySelector('.starlight-actor');
+  function accents(target) {
+    const flecks = document.createElement('span');
+    flecks.className = 'starlight-flecks';
+    flecks.setAttribute('aria-hidden', 'true');
+    const count = compact || simplify ? 2 : 4;
+    for (let i = 0; i < count; i++) flecks.append(document.createElement('i'));
+    target.append(flecks);
+  }
+
+  // Prepare only the requested clip. Keep the poster visible until the first
+  // frame is decoded. Never let an old decode mount over a later interaction.
+  function prepare(target) {
+    const poster = target.querySelector('img');
+    const hd = !compact && !simplify && !/2g/.test(navigator.connection?.effectiveType)
+      && poster.offsetWidth * window.devicePixelRatio > Number(poster.dataset.width) * 1.1;
     const image = new Image();
-    playing = { target, image, timer: setTimeout(stop, 3500) };
     image.alt = '';
     image.className = 'starlight-motion';
-    image.onload = () => {
-      if (!target.isConnected || document.hidden) return stop();
-      clearTimeout(playing.timer);
-      actor.append(image);
-      target.classList.toggle('is-lightweight', simplify);
-      target.classList.add('is-performing');
-      samplePlayback(image);
-      const flecks = document.createElement('span');
-      flecks.className = 'starlight-flecks';
-      flecks.setAttribute('aria-hidden', 'true');
-      const count = compact || simplify ? 2 : 4;
-      for (let i = 0; i < count; i++) flecks.append(document.createElement('i'));
-      target.append(flecks);
-      playing.timer = setTimeout(stop, 1020);
-    };
-    image.onerror = stop;
-    image.src = actor.querySelector('img').dataset.motion;
+    image.decoding = 'async';
+    image.src = hd ? poster.dataset.motionHd : poster.dataset.motion;
+    const ready = image.decode().then(() => true, () => false);
+    return { target, image, ready };
+  }
+
+  async function play(target, peek = false) {
+    if (still() || document.hidden) return;
+    if (playing?.target === target && playing.image) {
+      // A click during a hover adds the gesture without reloading the WebP.
+      if (playing.peek && !peek) {
+        playing.peek = false;
+        if (playing.image.isConnected) {
+          target.classList.remove('is-peeking');
+          accents(target);
+        }
+      }
+      return;
+    }
+    stop();
+    scheduleIdle();
+    const clip = pointed?.prepared?.target === target ? pointed.prepared : prepare(target);
+    if (pointed) pointed.prepared = null;
+    playing = clip;
+    clip.peek = peek;
+    // On a slow connection let the still carry short card feedback.
+    clip.timer = setTimeout(stop, target === visitor ? 260 : 3000);
+    const decoded = await clip.ready;
+    if (playing !== clip) return;
+    if (!decoded || !target.isConnected || document.hidden || busy()) return stop();
+    clearTimeout(clip.timer);
+    target.style.setProperty('--pass', duration + 'ms');
+    target.classList.toggle('is-peeking', clip.peek);
+    target.classList.toggle('is-lightweight', simplify);
+    target.querySelector('.starlight-actor').append(clip.image);
+    target.classList.add('is-performing');
+    if (!clip.peek) accents(target);
+    samplePlayback(clip.image);
+    // Both files end in a hold on the same pose as the still.
+    clip.timer = setTimeout(stop, duration);
+  }
+
+  function leave() {
+    clearTimeout(hoverTimer);
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    pointed?.target.classList.remove('is-pointed');
+    pointed = null;
+  }
+
+  function steer(event) {
+    if (pointed?.target !== event.currentTarget) return;
+    pointed.x = event.clientX;
+    pointed.y = event.clientY;
+    if (hoverFrame) return;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      const { target, rect, x, y } = pointed;
+      const unit = v => Math.max(-1, Math.min(1, v * 2 - 1));
+      const dx = unit((x - rect.left) / rect.width);
+      const dy = unit((y - rect.top) / rect.height);
+      target.style.setProperty('--lean', (dx * 2.6).toFixed(1) + 'deg');
+      target.style.setProperty('--sway', (dx * 2).toFixed(1) + 'px');
+      target.style.setProperty('--lift', (dy - 2).toFixed(1) + 'px');
+    });
+  }
+
+  function bindSticker(button) {
+    button.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse' || !precise.matches || still() || busy()) return;
+      leave();
+      if (playing && !playing.image) stop();
+      pointed = { target: button, rect: button.getBoundingClientRect() };
+      button.classList.add('is-pointed');
+      steer(event);
+      // Ignore pointer flybys. Use the rest of the dwell to decode ahead of play.
+      hoverTimer = setTimeout(() => {
+        if (playing?.target === button || busy()) return;
+        pointed.prepared = prepare(button);
+        hoverTimer = setTimeout(() => play(button, true), 110);
+      }, 80);
+    });
+    button.addEventListener('pointermove', steer);
+    button.addEventListener('pointerleave', leave);
+    button.addEventListener('pointercancel', leave);
+    button.addEventListener('click', () => {
+      if (busy()) return;
+      clearTimeout(hoverTimer);
+      idleLevel = 0;
+      play(button);
+    });
   }
 
   // Keep the feedback on the page through a card rerender, but not a fling.
@@ -119,6 +205,7 @@
   }
 
   function reset() {
+    leave();
     clearTimeout(idleTimer);
     stop();
     clearVisitor();
@@ -180,12 +267,9 @@
       node.style.setProperty('--goal-x', (goal.x - spot.x) + 'px');
       node.style.setProperty('--goal-y', (goal.y - spot.y) + 'px');
     }
-    node.append(actor.cloneNode(true));
-    // Detail pages have no header, so install the shared outline on demand.
-    if (!cast && !ink) {
-      ink = template.querySelector('.starlight-ink').cloneNode(true);
-      document.body.append(ink);
-    }
+    const figure = actor.cloneNode(true);
+    figure.querySelector('img').sizes = Math.ceil(spot.size * 1.22) + 'px';
+    node.append(figure);
     showVisitor(node, spot.x, spot.y, 1800);
     source = control;
     play(node);
@@ -195,8 +279,6 @@
     visibility?.disconnect();
     inView = false;
     previous = null;
-    ink?.remove();
-    ink = null;
     cast?.remove();
     cast = null;
     document.body.style.removeProperty('--starlight-search');
@@ -209,17 +291,7 @@
     if (textOnly()) return removeCast();
     if (!cast) {
       cast = template.firstElementChild.cloneNode(true);
-      for (const button of cast.querySelectorAll('button')) {
-        const interact = () => {
-          if (busy()) return;
-          idleLevel = 0;
-          play(button);
-        };
-        button.addEventListener('pointerenter', e => {
-          if (e.pointerType === 'mouse') interact();
-        });
-        button.addEventListener('click', interact);
-      }
+      cast.querySelectorAll('button').forEach(bindSticker);
       for (const reason of ['search', 'favorites']) {
         document.body.style.setProperty('--starlight-' + reason, 'url("' + cast.dataset[reason] + '")');
       }
@@ -227,7 +299,10 @@
       if (window.IntersectionObserver) {
         visibility = new IntersectionObserver(([entry]) => {
           inView = entry.isIntersecting;
-          if (!inView && playing?.target !== visitor) stop();
+          if (!inView) {
+            leave();
+            if (playing?.target !== visitor) stop();
+          }
           scheduleIdle();
         });
         // The strip itself has zero height to preserve the original layout.
@@ -240,7 +315,7 @@
 
   // Watch the actual menu toggles and modal root, not the changing card grid.
   function hush() {
-    if (playing || visitor) reset();
+    reset();
     scheduleIdle();
   }
 

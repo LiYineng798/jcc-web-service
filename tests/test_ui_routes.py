@@ -410,19 +410,37 @@ def test_stickers_use_versioned_posters_and_on_demand_motion(client, monkeypatch
         response = client.get(url)
         with Image.open(BytesIO(response.data)) as image:
             assert image.format == 'WEBP' and not image.is_animated
+    duration = int(re.search(r'data-duration="(\d+)"', template)[1])
+    assert 'starlightEdge' not in template
     for name in ('cheer', 'kiss', 'wish'):
-        for attr, suffix in (('src', ''), ('data-motion', '-motion')):
+        widths = {}
+        for attr, suffix in (('src', ''), ('srcset', '-hd'), ('data-motion', '-motion'), ('data-motion-hd', '-motion-hd')):
             url = f'/static/starlight/{name}{suffix}.webp?v={assets_version.asset_stamp()}'
-            assert f'{attr}="{url}"' in template
+            if attr == 'srcset':
+                assert f', {url} {widths["src"] * 2}w"' in template
+            else:
+                assert f'{attr}="{url}"' in template
             asset = client.get(url)
             assert asset.status_code == 200 and asset.mimetype == 'image/webp'
             assert asset.cache_control.max_age == 3600
             with Image.open(BytesIO(asset.data)) as image:
-                if suffix:
+                widths[attr] = image.width
+                assert image.height == image.width
+                if attr.startswith('data-motion'):
+                    assert f'src="{url}"' not in html
                     # One-shot files can stay on the last frame when reused from cache.
                     assert image.is_animated and image.info['loop'] == 0
+                    elapsed = 0
+                    for frame in range(image.n_frames):
+                        image.seek(frame)
+                        image.load()
+                        elapsed += image.info['duration']
+                    assert elapsed == duration
                 else:
                     assert not image.is_animated
+        assert widths['src'] == widths['data-motion']
+        assert widths['srcset'] == widths['data-motion-hd'] == 2 * widths['data-motion']
+        assert f'data-width="{widths["data-motion"]}"' in template
 
 
 def test_christmas_boundaries_follow_beijing_time_and_repeat(client, monkeypatch):

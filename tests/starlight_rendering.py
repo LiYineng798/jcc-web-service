@@ -9,6 +9,46 @@ from playwright.sync_api import expect, sync_playwright
 BASE = os.environ.get('HOME_CARD_PREVIEW_URL', 'http://127.0.0.1:5136')
 
 
+def check_header(browser):
+    page = browser.new_page(viewport={'width': 1360, 'height': 900}, device_scale_factor=2)
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
+        Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+        const schedule = window.setTimeout;
+        window.setTimeout = (fn, ms, ...args) =>
+            schedule(fn, ms >= 11000 && ms <= 19000 ? 1250 : ms, ...args);
+    """)
+    requests = []
+    page.on('request', lambda r: requests.append(r.url) if '/starlight/' in r.url else None)
+    page.goto(BASE)
+    expect(page.locator('.starlight-sticker.is-idle')).to_have_count(1)
+    # The idle nod needs no animated resource, including at double density.
+    assert len(requests) == 3 and all('-hd.webp' in url and '-motion' not in url for url in requests)
+    button = page.locator('.starlight-sticker[data-reaction="copy"]')
+    box = button.bounding_box()
+    for direction in (-1, 1):
+        page.mouse.move(box['x'] + box['width'] * (.5 + .28 * direction), box['y'] + box['height'] / 2)
+        page.wait_for_function("""direction => {
+          const button = document.querySelector('.starlight-sticker.is-pointed');
+          return button && direction * parseFloat(button.style.getPropertyValue('--lean')) > 0;
+        }""", arg=direction, timeout=2500)
+    motion = button.locator('.starlight-motion')
+    expect(motion).to_be_visible()
+    assert 'cheer-motion-hd.webp' in motion.get_attribute('src')
+    assert button.evaluate("""b => {
+        const clip = b.querySelector('.starlight-motion');
+        if (!b.classList.contains('is-peeking') || !clip.naturalWidth) return false;
+        b.click();
+        return !b.classList.contains('is-peeking') && clip === b.querySelector('.starlight-motion');
+    }""")
+    expect(button.locator('.starlight-flecks')).to_have_count(1)
+    expect(motion).to_have_count(0)
+    assert len(requests) == 4
+    page.mouse.move(1, 1)
+    expect(page.locator('.is-pointed')).to_have_count(0)
+    page.close()
+
+
 def check_stickers(page):
     page.goto(BASE)
     assert page.locator('#starlightStickers').count(), 'This check needs the post-Christmas preview.'
@@ -72,6 +112,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium, pw.webkit):
             browser = engine.launch()
+            check_header(browser)
             for width in (390, 535, 1280):
                 page = browser.new_page(viewport={'width': width, 'height': 1000}, has_touch=True)
                 errors = []
