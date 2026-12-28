@@ -15,7 +15,7 @@
     control.disabled = true;
     try {
       const ok = await D.copy(deck[type + '_code']);
-      if (ok) window.jccChristmas?.snowman(control);
+      if (ok) window.jccSeasonal?.react(control);
       document.getElementById(statusId).textContent = ok ? `${label}已复制` : `复制失败，请选择上方${label}手动复制`;
       if (ok && deck.status === 'published') {
         try { deck.copy_count = (await D.recordCopy(deck.id, session.csrf, type, 'detail')).copy_count; }
@@ -43,7 +43,7 @@
     label(control, '今日已赞');
     document.getElementById('deckLikeCount').textContent = data.like_count;
     feedback('like');
-    window.jccChristmas?.snowman(control, 'like');
+    window.jccSeasonal?.react(control, 'like');
     say('');
   }
 
@@ -56,7 +56,7 @@
     document.getElementById('deckFavoriteCount').textContent = data.favorite_count;
     if (data.favorited) {
       feedback('favorite');
-      window.jccChristmas?.snowman(control, 'favorite');
+      window.jccSeasonal?.react(control, 'favorite');
     }
     say('');
   }

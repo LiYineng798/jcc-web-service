@@ -1514,7 +1514,7 @@ function openLineupDetail(lineupId) {
 }
 
 function feedbackLineupAvatar(lineup, control, kind) {
-  window.jccChristmas?.snowman(control, kind);
+  window.jccSeasonal?.react(control, kind);
   // A concurrent action may have rebuilt the card while this request was pending.
   const card = elements.lineupList.querySelector(`[data-lineup-key="lineup-${lineup.id}"]`)
     || control?.closest('.home-lineup-card');

@@ -1,0 +1,28 @@
+    <script id="seasonalTimer" src="{{ static_v('seasonal-ui.js') }}" defer
+            data-delay="{{ seasonal_delay_ms }}" data-url="{{ url_for('seasonal_assets') }}"></script>
+{% if christmas_active %}
+    <link id="christmasStyle" rel="stylesheet" href="{{ static_v('christmas.css') }}" />
+    <script id="christmasEffects" src="{{ static_v('christmas.js') }}" defer></script>
+    <template id="christmasSnowman">
+      {% include 'christmas_snowman.html' %}
+    </template>
+{% if seasonal_fragment %}
+    <template id="christmasHeader">
+      {% include 'christmas_hat.html' %}
+      <div class="christmas-title">{% include 'christmas_lights.html' %}</div>
+    </template>
+{% endif %}
+{% else %}
+    <link id="starlightStyle" rel="stylesheet" href="{{ static_v('starlight.css') }}" />
+    <script id="starlightEffects" src="{{ static_v('starlight.js') }}" defer></script>
+    <template id="starlightStickers">
+      <div class="starlight-cast" role="group" aria-label="互动贴纸">
+{% for action, name, label in [('favorite', 'wish', '实名羡慕！'), ('copy', 'cheer', '好棒！'), ('like', 'kiss', '饭撒一下！')] %}
+        <button class="starlight-sticker" data-reaction="{{ action }}" type="button" aria-label="播放贴纸 · {{ label }}">
+          <img src="{{ static_v('starlight/' ~ name ~ '.webp') }}" alt="" draggable="false"
+               data-motion="{{ static_v('starlight/' ~ name ~ '-motion.webp') }}" />
+        </button>
+{% endfor %}
+      </div>
+    </template>
+{% endif %}

@@ -13,13 +13,13 @@
   // A tapped button does not necessarily receive focus on Safari.
   let copyTrigger;
   document.getElementById('accountApp')?.addEventListener('click', event => {
-    if (window.jccChristmas) copyTrigger = event.target.closest('.pf-copy, .pf-deck-code');
+    copyTrigger = event.target.closest('.pf-copy, .pf-deck-code');
   }, true);
   async function copyLineupCode(text) {
     const control = copyTrigger;
     copyTrigger = null;
     const copied = await writeClipboard(text);
-    if (copied) window.jccChristmas?.snowman(control);
+    if (copied) window.jccSeasonal?.react(control);
     return copied;
   }
   async function writeClipboard(text) {

@@ -372,6 +372,7 @@ def test_christmas_assets_are_seasonal_and_logo_stays_decorative(client, monkeyp
     assert 'christmas/santa-cap.svg?v=' in home
     assert '圣诞装扮' not in home and 'christmasMenu' not in home
     assert 'christmas.css?v=' in home and 'christmas.js?v=' in home
+    assert 'starlight' not in home
     assert 'christmas.js' not in client.get('/auth').get_data(as_text=True)
     assert home.count('class="christmas-glow"') == home.count('href="#jcc-string-socket"') > 1
     assert 'class="christmas-strand christmas-tree"' in home
@@ -383,6 +384,38 @@ def test_christmas_assets_are_seasonal_and_logo_stays_decorative(client, monkeyp
     assert 'christmas' not in home
     assert '<div class="brand-mark" aria-hidden="true">阵</div>' in home
     assert 'seasonal-ui.js?v=' in home
+
+
+def test_stickers_use_versioned_posters_and_on_demand_motion(client, monkeypatch):
+    from datetime import datetime
+    from io import BytesIO
+    from unittest.mock import Mock
+
+    from PIL import Image
+
+    import assets_version
+
+    clock = Mock()
+    clock.now.return_value = datetime(2026, 12, 29)
+    monkeypatch.setattr(assets_version, 'datetime', clock)
+    html = client.get('/').get_data(as_text=True)
+    assert 'starlight' not in client.get('/auth').get_data(as_text=True)
+    assert html.index('seasonal-ui.js?v=') < html.index('starlight.js?v=')
+    template = html.split('<template id="starlightStickers">', 1)[1].split('</template>', 1)[0]
+    assert set(re.findall(r'data-reaction="(\w+)"', template)) == {'copy', 'like', 'favorite'}
+    for name in ('cheer', 'kiss', 'wish'):
+        for attr, suffix in (('src', ''), ('data-motion', '-motion')):
+            url = f'/static/starlight/{name}{suffix}.webp?v={assets_version.asset_stamp()}'
+            assert f'{attr}="{url}"' in template
+            asset = client.get(url)
+            assert asset.status_code == 200 and asset.mimetype == 'image/webp'
+            assert asset.cache_control.max_age == 3600
+            with Image.open(BytesIO(asset.data)) as image:
+                if suffix:
+                    # One-shot files can stay on the last frame when reused from cache.
+                    assert image.is_animated and image.info['loop'] == 0
+                else:
+                    assert not image.is_animated
 
 
 def test_christmas_boundaries_follow_beijing_time_and_repeat(client, monkeypatch):
@@ -411,6 +444,8 @@ def test_christmas_boundaries_follow_beijing_time_and_repeat(client, monkeypatch
         assert f'data-delay="{delay}"' in html
         for marker in ('christmasHeader', 'christmasSnowman', 'christmas.js?v=', 'christmas.css?v='):
             assert (marker in html) == active
+        for marker in ('starlightStickers', 'starlight.js?v=', 'starlight.css?v='):
+            assert (marker in html) == (not active)
         assert ('class="christmas-title"' in client.get('/').get_data(as_text=True)) == active
 
 

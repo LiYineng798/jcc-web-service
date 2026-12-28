@@ -28,7 +28,7 @@
   $('ldCopy').onclick=()=>act(async()=>{
     if(!await clipboard(lineup.code)){$('ldSelectCode').hidden=false;throw new Error('浏览器未能复制，请点击“选中阵容码”后手动复制。');}
     message('阵容码已复制，去游戏里试试吧。');window.jccAvatar.feedback($('ldAvatar').firstElementChild,'copy');
-    window.jccChristmas?.snowman($('ldCopy'));
+    window.jccSeasonal?.react($('ldCopy'));
     if(!user)window.jccHistoryStore?.pushLocalCopy(lineup);
     try{const result=await api(`/api/lineups/${id}/copy?source=detail`,{method:'POST'});if(result.counted)lineup.copy_count+=1;}catch{message('阵容码已复制，复制记录暂未同步。');}
   });
@@ -37,13 +37,13 @@
     const result=await api(`/api/lineups/${id}/like`,{method:'POST'});
     lineup=result.lineup;message('谢谢你的支持，作者会收到这份心意。');
     window.jccAvatar.feedback($('ldAvatar').firstElementChild,'like');
-    window.jccChristmas?.snowman($('ldLike'), 'like');
+    window.jccSeasonal?.react($('ldLike'), 'like');
   });};
   $('ldFavorite').onclick=()=>{if(!user){loginHint();return;}act(async()=>{
     const removing=lineup.is_favorited;
     await api(`/api/lineups/${id}/favorite`,{method:removing?'DELETE':'POST'});
     lineup.is_favorited=!removing;message(removing?'已取消收藏。':'已收藏，可以在个人中心随时找到。');
-    if(!removing)window.jccChristmas?.snowman($('ldFavorite'), 'favorite');
+    if(!removing)window.jccSeasonal?.react($('ldFavorite'), 'favorite');
   });};
   $('ldSelectCode').onclick=()=>{const selection=getSelection(),range=document.createRange();range.selectNodeContents($('ldCode'));selection.removeAllRanges();selection.addRange(range);$('ldCode').focus();};$('ldRetry').onclick=()=>boot(false);
   const dialog=$('ldReportDialog'),form=$('ldReportForm');

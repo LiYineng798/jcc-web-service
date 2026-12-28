@@ -74,7 +74,7 @@ def register_asset_helpers(app):
             return response
         name = request.view_args['filename']
         script = '/' not in name and name.endswith(('.css', '.js'))
-        artwork = name.startswith('s19-odds/') and name.endswith(('.webp', '.svg'))
+        artwork = name.startswith(('s19-odds/', 'starlight/')) and name.endswith(('.webp', '.svg'))
         if (script or artwork) and request.args.get('v') == asset_stamp():
             response.headers['Cache-Control'] = 'private, max-age=3600'
         return response

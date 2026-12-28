@@ -127,7 +127,7 @@ def register_page_routes(app):
     @app.get('/ui/seasonal-assets')
     def seasonal_assets():
         # A page open across midnight only needs the new artwork and next timer.
-        response = app.make_response(render_template('christmas_assets.html', seasonal_fragment=True))
+        response = app.make_response(render_template('seasonal_assets.html', seasonal_fragment=True))
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Robots-Tag'] = 'noindex'
         return response

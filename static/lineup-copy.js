@@ -32,7 +32,7 @@ async function copyLiveCompCode(item, control, { seasonId, source, csrfToken, on
     onCopied();
   } else {
     window.jccNotify.show('阵容码已复制', { variant: 'success', title: '复制成功' });
-    window.jccChristmas?.snowman(control);
+    window.jccSeasonal?.react(control);
   }
 
   // The public detail page has no session data. Keep the clipboard gesture synchronous

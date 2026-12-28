@@ -167,7 +167,7 @@ async function copyLineup(lineup, control) {
     return;
   }
   showToast('阵容码已复制，可以返回游戏粘贴');
-  window.jccChristmas?.snowman(control);
+  window.jccSeasonal?.react(control);
   await api(`/api/lineups/${lineup.id}/copy?source=author`, { method: 'POST' }).catch(() => {});
   if (!authorState.user) window.jccHistoryStore?.pushLocalCopy(lineup);
   clearTimeout(copyLineup.refreshTimer);
@@ -179,7 +179,7 @@ async function likeLineup(lineup, control) {
   if (requireAuthIntent({ type: 'like_lineup', lineupId: lineup.id }, '登录后可点赞并保留个人记录')) return;
   await api(`/api/lineups/${lineup.id}/like`, { method: 'POST' });
   showToast('点赞成功');
-  window.jccChristmas?.snowman(control, 'like');
+  window.jccSeasonal?.react(control, 'like');
   await loadAuthor();
 }
 
@@ -192,7 +192,7 @@ async function favoriteLineup(lineup, control) {
   } else {
     await api(`/api/lineups/${lineup.id}/favorite`, { method: 'POST' });
     showToast('收藏成功');
-    window.jccChristmas?.snowman(control, 'favorite');
+    window.jccSeasonal?.react(control, 'favorite');
   }
   await loadAuthor();
 }
