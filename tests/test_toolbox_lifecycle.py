@@ -61,7 +61,7 @@ def test_toolbox_metadata_reorder_and_reset(client):
     listing = client.get('/api/admin/toolbox')
     assert listing.status_code == 200
     data = listing.get_json()
-    assert data['counts']['visible'] == 11
+    assert data['counts']['visible'] == 12
     assert data['counts']['unlisted'] == 3
 
     # Update title, group, description
@@ -142,14 +142,14 @@ def test_simulator_global_switch_sets_admin_counts_and_preview(client, app):
     data = client.get('/api/admin/toolbox').json
     sim = next(item for item in data['items'] if item['id'] == 'lineup-simulator')
     assert sim['status'] == 'visible' and sim['effective_status'] == 'disabled'
-    assert data['counts']['visible'] == 10 and data['counts']['disabled'] == 1
+    assert data['counts']['visible'] == 11 and data['counts']['disabled'] == 1
     assert client.get(sim['url']).status_code == 404
     assert client.get(sim['url'] + '?preview=1').status_code == 200
 
 
 def test_disabled_tool_preview_links_and_search_forms(client):
     headers = login_admin(client)
-    for tool_id in ('s18-witch-rewards', 's11-artifacts', 'orange-fortune', 'orange-fortune-creator'):
+    for tool_id in ('s18-witch-rewards', 's11-artifacts', 'orange-fortune', 'time-card-updates', 'orange-fortune-creator'):
         assert client.patch('/api/admin/toolbox/' + tool_id, json={'status': 'disabled'}, headers=headers).status_code == 200
         page = client.get('/tools/' + tool_id + '?preview=1&deck=123')
         assert page.status_code == 200

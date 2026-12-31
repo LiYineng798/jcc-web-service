@@ -1,0 +1,97 @@
+.card-updates { width: min(1080px, calc(100% - 48px)); padding-bottom: 28px; }
+.card-updates [hidden] { display: none; }
+.card-updates .brand-link { box-shadow: none; text-decoration: none; }
+.card-updates a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.update-heading { display: flex; align-items: baseline; gap: 16px; padding: 30px 0 24px; }
+.update-heading h1 { margin: 0; font-size: 30px; letter-spacing: -.03em; line-height: 1.25; }
+.update-heading span { font-size: 14px; font-weight: 550; color: var(--accent-strong); }
+.update-heading time { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.update-book { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-solid); }
+.update-directory { min-width: 0; padding: 12px; }
+.update-search { position: relative; display: block; padding: 4px 4px 12px; }
+.update-search svg { position: absolute; left: 16px; top: 15px; width: 18px; color: var(--muted); }
+.update-search input { height: 40px; font-size: 14px; padding: 0 10px 0 36px; border-radius: 10px; }
+.update-list { padding: 0 4px 4px; }
+.update-list section + section { margin-top: 14px; }
+.update-list h2, .update-kind { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 550; }
+.update-list h2 { margin: 0; padding: 10px 12px; font-size: 13px; }
+.update-list h2 span { font-size: 12px; font-weight: 400; }
+.update-list h2::before, .update-kind::before {
+  content: ""; width: 9px; height: 11px; background: var(--tier);
+  clip-path: polygon(50% 0,100% 22%,100% 78%,50% 100%,0 78%,0 22%);
+}
+.update-row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: var(--text); font-size: 15px; font-weight: 550; text-decoration: none; scroll-margin: 8px; }
+.update-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.update-row[aria-current] { background: var(--accent-soft); color: var(--accent-strong); }
+.update-round { margin-left: auto; font-size: 13px; font-weight: 450; color: var(--muted); font-variant-numeric: tabular-nums; }
+.update-row[aria-current] .update-round { color: inherit; }
+/* The square game images carry their illustrations above the name ribbon. */
+.update-thumb { width: 36px; aspect-ratio: 1; flex: none; border-radius: 9px; overflow: hidden; background: var(--tier); }
+.update-thumb img { display: block; width: 224%; margin: -41% 0 0 -62%; }
+.update-empty { align-self: center; padding: 24px; margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+.update-detail {
+  display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  align-items: center; gap: clamp(24px, 3vw, 44px); padding: clamp(28px, 4vw, 54px);
+}
+.update-art { position: relative; width: 100%; max-width: 256px; justify-self: center; }
+.update-art::before {
+  content: ""; position: absolute; inset: -12% -20%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--tier) 24%, transparent), transparent 69%);
+}
+.update-art .fortune-card-frame { --spot: .8; }
+.update-copy { position: relative; min-width: 0; line-height: 1.85; overflow-wrap: anywhere; }
+.update-copy h3 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.3; letter-spacing: -.02em; }
+.update-copy p { margin: 0; white-space: pre-line; }
+.update-copy .update-kind { margin-top: 8px; font-size: 14px; }
+.update-kind span { border-left: 1px solid var(--line); line-height: 1; margin-left: 4px; padding-left: 12px; }
+.update-copy dl {
+  display: grid; grid-template-columns: repeat(3, 1fr); margin: 24px 0; padding: 16px 0;
+  border-block: 1px solid var(--line); line-height: 1.45;
+}
+.update-copy dt { color: var(--muted); font-size: 13px; }
+.update-copy dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.update-copy .update-extra { margin-top: 14px; font-size: 14px; color: var(--muted); }
+
+@media (min-width: 801px) {
+  .update-book.is-split { display: grid; grid-template-columns: clamp(260px, 29%, 320px) minmax(0, 1fr); }
+  .is-split .update-directory {
+    border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 52%, transparent);
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  }
+  .is-split .update-list { height: clamp(400px, 100dvh - 280px, 700px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .update-pane { display: grid; }
+}
+@media (max-width: 960px) {
+  .update-detail { padding: 24px; gap: 18px; }
+  .update-copy { font-size: 15px; }
+  .update-copy dl { margin: 16px 0; padding: 12px 0; }
+  .update-copy dd { font-size: 18px; }
+}
+@media (max-width: 800px) {
+  .card-updates { width: min(640px, calc(100% - 28px)); }
+  .update-heading { padding: 22px 0 18px; gap: 10px; }
+  .update-heading h1 { font-size: 24px; }
+  .update-heading span, .update-heading time { font-size: 12px; }
+  .update-book { border-radius: var(--radius-md); }
+  .update-directory { padding: 8px; }
+  .update-search input { font-size: 16px; }
+  .update-row::after {
+    content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .update-row[aria-current]::after { transform: translateY(2px) rotate(225deg); border-color: currentColor; }
+  .update-detail { padding-inline: 12px; }
+  .update-art { max-width: 200px; }
+}
+@media (max-width: 550px) {
+  .update-detail { grid-template-columns: minmax(0, 1fr); padding-block: 18px 24px; }
+  .update-copy h3 { display: none; }
+  .update-copy .update-kind { justify-content: center; margin-top: 0; }
+  .update-copy dl { text-align: center; }
+}
+@media (max-width: 359px) {
+  .update-heading h1 { font-size: 20px; }
+  .update-heading { gap: 6px; }
+}

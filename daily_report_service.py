@@ -90,6 +90,7 @@ PAGE_KEY_LABELS = {
     'witch_rewards': 'S18 女巫奖励',
     'golden_egg': '金蛋奖励',
     'orange_fortune': '大橘大利时间卡片图鉴',
+    'time_card_updates': '时间卡片更新',
     'orange_creator': '大橘大利创作者工具',
     'orange_deck_detail': '大橘大利卡组详情',
     'orange_deck_editor': '大橘大利卡组编辑',

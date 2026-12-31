@@ -29,6 +29,31 @@ def cards_source(prepared):
     return prepared
 
 
+def test_build_new_card_list_by_id_from_local_packages(cards_source, tmp_path):
+    from scripts.build_time_card_updates import build
+
+    before = package(cards_source)
+    path = cards_source / 'time_cards.json'
+    data = json.loads(path.read_text(encoding='utf-8'))
+    first = data['time_cards'][0]
+    first['name'] = '仅改名'
+    image = cards_source / 'assets/time-cards/9988.png'
+    image.parent.mkdir()
+    image.write_bytes((cards_source / 'assets/icon.png').read_bytes())
+    display = {'energy': first['tier'], 'category': '经济', 'value': 300, 'detail': '补充说明'}
+    data['time_cards'].append({**first, 'id': '9988', 'name': '新卡', 'image': 'assets/time-cards/9988.png',
+                               'source': {'client_display': display, 'effect_summary': '旧摘要'}})
+    dump(path, data)
+    after = package(cards_source, 'two', 2)
+    output = tmp_path / 'updates'
+    assert build(before, after, output) == 1
+    card, = json.loads((output / 'cards.json').read_text(encoding='utf-8'))['cards']
+    assert card['id'] == '9988' and card['detail'] == '补充说明' and 'source' not in card
+    assert (output / '9988.png').read_bytes() == image.read_bytes()
+    with pytest.raises(PackageError, match='没有新增'):
+        build(after, after, output)
+
+
 def test_time_cards_preview_publish_remove_and_rollback(cards_source, manager, app):
     admin, headers = manager
     guest = app.test_client()

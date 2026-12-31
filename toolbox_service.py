@@ -16,6 +16,7 @@ MAX_GROUP_LEN = 40
 TOOLBOX_TOOLS = (
     dict(id='lineup-simulator', title='阵容模拟器', description='搭配弈子、装备与羁绊 · 通用工具', group='', setting='simulator_enabled'),
     dict(id='orange-fortune', title='时间卡片图鉴', description='五大品阶 · 传送门规则 · 完整效果', group='英雄联盟传奇大橘大利'),
+    dict(id='time-card-updates', title='时间卡片更新', description='棱彩音乐盛典 · 新增 20 张', group='英雄联盟传奇大橘大利'),
     dict(id='orange-fortune-creator', title='大橘大利创作者工具', description='三卡构筑 · 传送门校验 · 3:4 海报', group='英雄联盟传奇大橘大利'),
     dict(id='s19-odds', title='S19 概率表', description='羁绊奖励、城邦与强化符文', group='S19 · 棱彩音乐盛典'),
     dict(id='s19-smeech', title='史密奇解锁器', description='按已有弈子和纹章查找解锁阵容', group='S19 · 棱彩音乐盛典'),

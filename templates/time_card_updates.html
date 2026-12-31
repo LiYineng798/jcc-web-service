@@ -1,0 +1,71 @@
+<!doctype html>
+{% from "seo_head.html" import seo_head %}
+{% from "strategy_nav.html" import strategy_nav %}
+{% from "orange_deck_macros.html" import card_art %}
+<html lang="zh-CN">
+<head>
+  {{ seo_head(seo) }}
+  {% for sheet in ['toolbox.css', 'strategy-page.css', 'fortune-card-frame.css', 'time-card-updates.css'] %}
+  <link rel="stylesheet" href="{{ static_v(sheet) }}">
+  {% endfor %}
+  {% for script in ['toolbox.js', 'theme-toggle.js', 'fortune-card-art.js', 'time-card-updates.js'] %}
+  <script defer src="{{ static_v(script) }}"></script>
+  {% endfor %}
+</head>
+<body class="strategy-page" data-page-theme-toggle>
+<div class="strategy-shell card-updates">
+  {{ strategy_nav() }}
+  <main>
+    <header class="update-heading">
+      <h1>时间卡片更新</h1>
+      <span>新增 {{ cards|length }} 张</span>
+      <time datetime="{{ date }}">{{ date|replace('-', '.') }}</time>
+    </header>
+    <div class="update-book">
+      <div class="update-directory">
+        <label class="update-search" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+          </svg>
+          <input type="search" aria-label="搜索时间卡片" placeholder="搜索卡名或效果" maxlength="100" autocomplete="off">
+        </label>
+        <div class="update-list">
+          {% for tier, group in cards|groupby('tier')|reverse %}
+          <section data-tier="{{ tier }}" aria-labelledby="tier-{{ tier }}">
+            <h2 id="tier-{{ tier }}">{{ group[0].tier_name }} <span>{{ group|length }}</span></h2>
+            {% for card in group %}
+            {% set active = card.id == selected.id %}
+            <a class="update-row" id="card-{{ card.id }}" data-id="{{ card.id }}" href="{{ tool_page_url(card=card.id) }}#card-{{ card.id }}"
+               aria-controls="detail-{{ card.id }}"{% if active %} aria-current="true"{% endif %}>
+              <span class="update-thumb" aria-hidden="true"><img src="{{ card.image_url }}" alt="" loading="lazy" decoding="async"></span>
+              {{ card.name }}
+              <span class="update-round" aria-label="生效回合 {{ card.rounds|join('、') }}">{{ card.rounds[0] }}</span>
+            </a>
+            <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
+                     data-tier="{{ tier }}" data-category="{{ card.site_category }}"{% if not active %} hidden{% endif %}>
+              <div class="update-art" aria-hidden="true">{{ card_art(card, face=True) }}</div>
+              <div class="update-copy">
+                <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
+                <p class="update-kind">{{ card.tier_name }}<span>{{ card.category }}</span></p>
+                <dl>
+                  <div><dt>生效回合</dt><dd>{{ card.rounds|join(' / ') }}</dd></div>
+                  <div><dt>能量</dt><dd>{{ card.tier }}</dd></div>
+                  <div><dt>价值</dt><dd>{{ '{:,}'.format(card.value) }}</dd></div>
+                </dl>
+                <p>{{ card.description }}</p>
+                {% if card.detail %}<p class="update-extra">{{ card.detail }}</p>{% endif %}
+              </div>
+            </article>
+            {% endfor %}
+          </section>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="update-pane" aria-live="polite">
+        <p class="update-empty" role="status" hidden>没有匹配的卡片</p>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
