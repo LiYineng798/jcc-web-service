@@ -24,14 +24,6 @@
 </head>
 <body class="strategy-page update-page" data-page-theme-toggle>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="update-dial" viewBox="-240 -240 480 480" stroke="currentColor" fill="none">
-    <circle r="224" opacity=".45"/>
-    <circle r="205" opacity=".6"/>
-    <circle r="214" pathLength="120" stroke-width="5" stroke-dasharray=".08 .92" opacity=".8"/>
-    <circle r="214" pathLength="24" stroke-width="13" stroke-dasharray=".026 .974"/>
-    <path d="M-234 0h36M198 0h36M0-234v36M0 198v36"/>
-    <path fill="currentColor" d="M-224-5l5 5-5 5-5-5ZM224-5l5 5-5 5-5-5Z"/>
-  </symbol>
   <symbol id="update-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
   <symbol id="update-energy" viewBox="0 0 24 24"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7Z"/></symbol>
   <symbol id="update-value" viewBox="0 0 24 24">
@@ -81,10 +73,7 @@
             <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
                      data-tier="{{ tier }}" data-category="{{ card.site_category }}"{% if not active %} hidden{% endif %}>
               <div class="update-stage">
-                <div class="update-art" aria-hidden="true">
-                  <svg class="update-dial" viewBox="0 0 480 480"><use href="#update-dial"/></svg>
-                  {{ card_art(card, face=True) }}
-                </div>
+                <div class="update-art" aria-hidden="true">{{ card_art(card, face=True) }}</div>
               </div>
               <div class="update-copy">
                 <p class="update-kind">{{ card.tier_name }}<span>{{ card.category }}</span></p>
