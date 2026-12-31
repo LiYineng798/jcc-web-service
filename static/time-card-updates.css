@@ -51,21 +51,63 @@
 .update-empty { padding: 24px; margin: auto; text-align: center; color: var(--muted); font-size: 14px; }
 
 .update-detail {
-  display: grid; grid-template-columns: minmax(0, 53fr) minmax(0, 47fr); align-items: center;
-  padding: 40px clamp(28px, 4vw, 56px) 40px 0; overflow: clip;
-  background: radial-gradient(ellipse 46% 82% at 23% 47%, color-mix(in srgb, var(--tier) 15%, transparent), transparent);
+  position: relative; display: grid; place-items: center; grid-template-columns: minmax(0, 1fr);
+  padding: 24px 8% clamp(76px, 11.5dvh, 104px);
+  background: radial-gradient(ellipse 68% 64% at 18% 22%, color-mix(in srgb, var(--tier) 17%, transparent), transparent);
 }
-.update-stage { display: grid; position: relative; place-items: center; min-width: 0; margin-block: 10px 64px; }
-.update-art { position: relative; width: min(62%, clamp(210px, 33dvh, 268px)); }
-.update-art::before {
-  content: ""; position: absolute; inset: -9% -30%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--tier) 39%, transparent), transparent);
+.update-copy { width: min(100%, 574px); min-width: 0; }
+.update-header { display: flex; align-items: center; gap: 5.5%; }
+.update-header h3 {
+  margin: 0 0 12px; font: 600 clamp(30px, 3.45vw, 43px)/1.28 "JCC Card Names", "Songti SC", serif;
+  letter-spacing: .015em; text-wrap: balance; overflow-wrap: anywhere;
 }
-.update-art .fortune-card-frame { --spot: .6; filter: drop-shadow(0 3px 3px #2718081c) drop-shadow(0 20px 22px #27180826); }
-[data-theme="dark"] .update-art .fortune-card-frame { filter: drop-shadow(0 18px 24px #0008); }
+.update-kind { margin: 0; }
+.update-kind span { color: var(--muted); font-weight: 450; }
+.update-kind span::before { content: "·"; padding-inline: 2px 10px; }
+
+.update-stage { flex: 0 0 31%; min-width: 0; max-width: min(22dvh, 178px); }
+.update-cover {
+  display: block; position: relative; aspect-ratio: 4 / 3; overflow: hidden; isolation: isolate;
+  border-radius: clamp(16px, 1.7vw, 22px); background: var(--tier-ink); cursor: zoom-in;
+  box-shadow: 0 14px 30px -12px #29190450, 0 2px 7px -2px #29110220;
+}
+/* Show the 256 × 192 illustration between the crest and the ribbon on the 512px card. */
+.update-cover img { position: absolute; width: 200%; max-width: none; left: -50%; top: -64%; }
+.update-cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 1px #ffffff4d, inset 0 0 0 1px #211f1c17; }
+.update-cover svg, .update-viewer button svg, .update-pager svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+}
+.update-cover svg {
+  position: absolute; right: 8px; bottom: 8px; width: 25px; height: 25px; padding: 5px;
+  color: #fff; background: #17151366; border-radius: 50%; backdrop-filter: blur(6px);
+}
+.update-cover:hover svg, .update-cover:focus-visible svg { background: #171513a6; }
+.update-cover.is-unavailable { display: grid; place-items: center; background: var(--bg); box-shadow: none; color: var(--muted); font-size: 13px; cursor: default; }
+
+.update-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center;
+  position: relative; margin: 34px 0 28px; padding: 21px 0; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.update-stats::before, .update-stats::after {
+  content: ""; position: absolute; top: 30%; bottom: 30%; width: 1px; background: var(--line);
+}
+.update-stats::before { left: 33.333%; }
+.update-stats::after { right: 33.333%; }
+.update-stats div { position: relative; min-width: 0; padding-left: 40px; }
+.update-stats dt { font-size: 13px; line-height: 20px; color: var(--muted); }
+.update-stats svg { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 29px; height: 29px; }
+.update-stats dd { margin: 3px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.025em; line-height: 1.18; }
+
+.update-effect { min-height: 110px; font-size: 17px; line-height: 1.85; }
+.update-effect p { margin: 0; white-space: pre-line; text-wrap: pretty; line-break: strict; overflow-wrap: anywhere; }
+.update-effect .update-extra { margin-top: 13px; color: var(--muted); font-size: 15px; }
 
 .update-pager {
-  position: absolute; top: calc(100% + 36px); display: flex; gap: 16px; align-items: center;
+  position: absolute; bottom: clamp(16px, 12dvh - 60px, 44px); left: 50%; transform: translateX(-50%);
+  display: flex; gap: 16px; align-items: center;
   font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; word-spacing: 5px;
 }
 .update-pager b { font-weight: 600; color: var(--text); }
@@ -76,28 +118,28 @@
 }
 .update-pager button:hover { color: var(--accent-strong); border-color: var(--accent); }
 .update-pager button:active { background: var(--accent-soft); }
-.update-pager svg, .update-copy dt svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 
-.update-copy { position: relative; min-width: 0; line-height: 1.95; overflow-wrap: anywhere; }
-.update-copy h3 {
-  margin: 12px 0 0; font: 600 clamp(30px, 3.25vw, 42px)/1.32 "JCC Card Names", "Songti SC", serif;
-  letter-spacing: .02em; text-wrap: balance;
+.update-viewer {
+  padding: 0; border: none; background: none; overflow: visible; cursor: zoom-out;
+  width: min(240px, 72vw, 55dvh); color: white; text-align: center;
 }
-.update-copy p { margin: 0; white-space: pre-line; text-wrap: pretty; line-break: strict; }
-.update-kind span { color: var(--muted); font-weight: 450; }
-.update-kind span::before { content: "·"; padding-inline: 2px 10px; }
-.update-copy dl { display: grid; grid-template-columns: 1.1fr 1fr 1fr; margin: 26px 0; padding-block: 19px; border-block: 1px solid var(--line); line-height: 1.4; }
-.update-copy dl div + div { padding-left: 20%; border-left: 1px solid var(--line); }
-.update-copy dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
-.update-copy dt svg { width: 15px; height: 15px; }
-.update-copy dd { margin: 6px 0 0; font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; }
-.update-copy .update-extra { margin-top: 16px; color: var(--muted); font-size: 14px; }
+.update-page:has(.update-viewer[open]) { overflow: hidden; }
+.update-viewer::backdrop { background: #171512d9; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.update-viewer .fortune-card-frame { filter: drop-shadow(0 12px 20px #0005); }
+.update-viewer button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; margin: 24px auto 0;
+  color: inherit; background: #ffffff1c; border: 1px solid #ffffff4d; border-radius: 50%;
+}
+.update-viewer button:hover { background: #ffffff30; }
+@media (max-height: 490px) {
+  .update-viewer button { position: fixed; top: 16px; right: max(16px, env(safe-area-inset-right)); margin: 0; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .update-row, .update-pager button { transition: color .15s, background-color .15s, border-color .15s; }
-  .update-detail:not([hidden]) .update-art { animation: present-card .33s cubic-bezier(.2,.75,.25,1); }
-  .update-detail:not([hidden]) .update-copy { animation: present-card .23s ease-out; }
-  @keyframes present-card { from { opacity: .3; transform: translateY(6px); } }
+  .update-row, .update-pager button, .update-cover svg { transition: color .15s, background-color .15s, border-color .15s; }
+  .update-detail:not([hidden]) :is(.update-cover, .update-header h3, .update-effect),
+  .update-viewer[open] .update-art { animation: present-card .23s ease-out; }
+  @keyframes present-card { from { opacity: .3; transform: translateY(5px); } }
 }
 @media (min-width: 801px) {
   .update-book.is-split { display: grid; grid-template-columns: clamp(258px, 27%, 308px) minmax(0, 1fr); }
@@ -117,11 +159,20 @@
 }
 @media (max-width: 1020px) {
   .card-updates { width: calc(100% - 36px); }
-  .update-detail { grid-template-columns: minmax(0, 49fr) minmax(0, 51fr); padding: 26px 24px 26px 0; }
-  .update-copy { font-size: 15px; }
-  .update-copy dl { margin: 18px 0; padding-block: 14px; }
-  .update-copy dd { font-size: 20px; }
-  .update-copy dl div + div { padding-left: 15%; }
+  .update-stats div { padding-left: 33px; }
+  .update-stats svg { width: 25px; height: 25px; }
+  .update-stats dd { font-size: 23px; }
+}
+@media (max-width: 1020px), (max-height: 759px) {
+  .update-stats { margin: 23px 0 21px; padding: 16px 0; }
+  .update-effect { font-size: 16px; line-height: 1.75; }
+  .update-effect .update-extra { margin-top: 11px; font-size: 14px; }
+}
+@media (min-width: 801px) and (max-height: 680px) {
+  .update-detail { padding-block: 18px 70px; }
+  .update-stage { max-width: 130px; }
+  .update-stats { margin: 18px 0; padding-block: 13px; }
+  .update-effect { font-size: 15px; line-height: 1.7; }
 }
 @media (max-width: 800px) {
   .card-updates { width: min(650px, calc(100% - 28px)); }
@@ -139,22 +190,25 @@
     transform: translateY(-2px) rotate(45deg);
   }
   .update-row[aria-current]::after { transform: translateY(2px) rotate(225deg); border-color: currentColor; }
-  .update-detail { padding: 24px 12px 24px 0; background: none; }
-  .update-stage { align-self: start; }
-  .update-art { width: min(62%, 200px); }
+  .update-detail { padding: 24px 10px; background: none; }
+  .update-header { display: block; }
+  .update-header h3 { display: none; }
+  .update-stage { position: relative; max-width: none; }
+  .update-cover { width: min(58%, 178px); margin: auto; }
+  .update-kind { margin-top: 16px; justify-content: center; }
+  .update-pager { inset: 50% -6px auto; justify-content: space-between; transform: translateY(-50%); pointer-events: none; }
+  .update-pager > span { display: none; }
+  .update-pager button { width: 44px; height: 44px; pointer-events: auto; }
+  .update-effect { min-height: 0; }
 }
 @media (max-width: 550px) {
   .card-updates .toolbox-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; }
   .card-updates .toolbox-trigger span { position: absolute; clip-path: inset(50%); }
   .card-updates .returning-info-chevron { display: none; }
-  .update-detail { grid-template-columns: minmax(0, 1fr); padding: 26px 10px; }
-  .update-stage { margin: 0 0 24px; }
-  .update-art { width: min(63%, 196px); }
-  .update-pager { inset: 50% -6px auto; justify-content: space-between; transform: translateY(-50%); }
-  .update-pager > span { display: none; }
-  .update-pager button { width: 44px; height: 44px; }
-  .update-copy h3 { display: none; }
-  .update-kind, .update-copy dt { justify-content: center; }
-  .update-copy dl { text-align: center; }
-  .update-copy dl div + div { padding-left: 0; }
+  .update-stats { margin: 18px 0; padding: 14px 0; border-radius: 14px; }
+  .update-stats div { padding: 0; text-align: center; }
+  .update-stats dt { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
+  .update-stats svg { position: static; width: 18px; height: 18px; transform: none; }
+  .update-stats dd { font-size: 21px; }
+  .update-effect { font-size: 15px; }
 }

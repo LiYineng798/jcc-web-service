@@ -1,6 +1,7 @@
 // Run against a local Web preview with node tests/time_card_updates.browser.cjs.
 const assert = require('node:assert/strict');
 const {chromium, webkit} = require('playwright');
+const {cards} = require('../static/tools/time-card-updates/cards.json');
 const url = (process.env.TIME_CARD_PREVIEW_URL || 'http://127.0.0.1:5168') + '/tools/time-card-updates';
 
 async function check(engine) {
@@ -14,12 +15,33 @@ async function check(engine) {
     const rows = page.locator('.update-row:visible');
     const next = page.getByRole('button', {name: '下一张'});
     const previous = page.getByRole('button', {name: '上一张'});
+    const cover = page.locator('.update-cover:visible');
+    const viewer = page.getByRole('dialog');
+    async function checkFace() {
+      await viewer.waitFor();
+      const detail = page.locator('article:visible');
+      const id = await page.locator('.update-row[aria-current]').getAttribute('data-id');
+      const card = cards.find(item => item.id === id);
+      assert.deepEqual(await detail.locator('dt').allTextContents(), ['生效回合', '能量', '价值']);
+      assert.deepEqual(await detail.locator('dd').allTextContents(), [
+        card.rounds.join(' / '), String(card.tier), card.value.toLocaleString('en-US')
+      ]);
+      assert.equal(await detail.locator('h3').textContent(), card.name);
+      assert.equal(await viewer.locator('.fortune-official-title').textContent(), card.name);
+      assert.equal(await viewer.locator('img').getAttribute('src'), await cover.locator('img').getAttribute('src'));
+    }
     async function selected(row) {
       const id = await row.getAttribute('data-id');
       assert.equal(await page.locator('article:visible').getAttribute('id'), 'detail-' + id);
       assert.equal(await row.getAttribute('aria-current'), 'true');
       await page.waitForURL(location => location.searchParams.get('card') === id, {timeout: 3000});
     }
+
+    await cover.press('Enter');
+    await checkFace();
+    await page.keyboard.press('Escape');
+    await viewer.waitFor({state: 'hidden'});
+    assert.ok(await cover.evaluate(el => el === document.activeElement));
 
     await search.fill('史诗');
     assert.ok(await rows.count() > 1);
@@ -39,7 +61,19 @@ async function check(engine) {
     const start = await next.boundingBox();
     await previous.tap();
     await selected(rows.last());
-    assert.ok(Math.abs((await next.boundingBox()).y - start.y) < 2, 'mobile controls should stay under the thumb');
+    await cover.tap();
+    await checkFace();
+    const close = viewer.getByRole('button', {name: '关闭卡面'});
+    await page.setViewportSize({width: 640, height: 320});
+    assert.ok(await close.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await page.setViewportSize({width: 390, height: 844});
+    await close.tap();
+    await viewer.waitFor({state: 'hidden'});
+    await selected(rows.last());
+    await page.waitForFunction(y => {
+      const button = document.querySelector('.update-pager [data-step="1"]');
+      return Math.abs(button.getBoundingClientRect().y - y) < 2;
+    }, start.y, {timeout: 2000});
     await next.tap();
     await selected(rows.first());
     const changes = 121;
@@ -48,7 +82,7 @@ async function check(engine) {
     }, changes);
     await selected(rows.nth(changes % (await rows.count())));
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'filtered paging, keyboard and touch passed');
+    console.log(engine.name(), 'card attributes, full faces, filtered paging, keyboard and touch passed');
   } finally {
     await browser.close();
   }

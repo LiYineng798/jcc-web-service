@@ -113,8 +113,9 @@ python scripts/build_time_card_updates.py "orange_s400001-18.18.6-r3.zip" "orang
 
 交付时加 `--with-font`，从站内海报宋体提取本期卡名用字并复制 OFL 授权。仅此离线步骤需要 `fonttools[woff]`。
 新卡须包含卡册字段 `source.client_display`。页面显示游戏分类，搜索同时支持站内分类。翻页按当前搜索结果循环切换。
+详情封面由 CSS 截取卡图中央的插画，点击可查看完整卡面。导入新版卡框后，检查封面是否避开了顶部宝石和底部名称条。
 脚本只导出新增 ID，未新增时停止。检查 `static/tools/time-card-updates/` 和工具箱简介后随 Web 交付，无需上传 ZIP 到公开目录。
-将 `TIME_CARD_PREVIEW_URL` 设为本地预览站点地址后，运行 `node tests/time_card_updates.browser.cjs` 验证筛选、键盘和触屏翻页。
+将 `TIME_CARD_PREVIEW_URL` 设为本地预览站点地址后，运行 `node tests/time_card_updates.browser.cjs` 验证属性、完整卡面、筛选及键盘与触屏翻页。
 
 ## 更新
 

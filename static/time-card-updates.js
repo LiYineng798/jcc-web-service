@@ -6,6 +6,7 @@
   const empty = pane.querySelector('.update-empty');
   const groups = directory.querySelectorAll('section');
   const pager = document.querySelector('.update-pager');
+  const viewer = document.querySelector('.update-viewer');
   const cards = [...directory.querySelectorAll('.update-row')].map(row => {
     const detail = document.getElementById(row.getAttribute('aria-controls'));
     const text = [row.dataset.id, detail.dataset.category, detail.querySelector('.update-copy').textContent].join(' ').toLowerCase();
@@ -81,7 +82,33 @@
       choose(compact.matches && selected === card ? null : card);
       reveal();
     });
+    const cover = card.detail.querySelector('.update-cover');
+    const image = cover.querySelector('img');
+    function unavailable() {
+      const note = document.createElement('span');
+      note.className = 'update-cover is-unavailable';
+      note.textContent = '卡图暂不可用';
+      cover.replaceWith(note);
+    }
+    image.addEventListener('error', unavailable, {once: true});
+    if (image.complete && !image.naturalWidth) unavailable();
+    cover.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !viewer.showModal) return;
+      event.preventDefault();
+      const face = card.detail.querySelector('template').content.cloneNode(true);
+      viewer.querySelector('.update-art').replaceChildren(face);
+      viewer.setAttribute('aria-labelledby', card.detail.getAttribute('aria-labelledby'));
+      // WebKit may clamp the list's scroll position when rotating the open dialog.
+      if (compact.matches) {
+        const top = window.scrollY;
+        viewer.addEventListener('close', () => {
+          if (compact.matches) window.scrollTo(0, top);
+        }, {once: true});
+      }
+      viewer.showModal();
+    });
   }
+  viewer.addEventListener('click', () => viewer.close());
   pager.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -92,8 +119,9 @@
     reveal();
   });
   directory.addEventListener('keydown', event => {
-    if (event.isComposing || pager.contains(event.target)) return;
+    if (event.isComposing) return;
     const fromSearch = event.target === input;
+    if (!fromSearch && !event.target.matches('.update-row')) return;
     if (!(fromSearch ? ['Enter', 'ArrowDown'] : ['ArrowUp', 'ArrowDown']).includes(event.key)) return;
     const index = visible.findIndex(card => card.row === event.target);
     const next = visible[index + (event.key === 'ArrowUp' ? -1 : 1)];
