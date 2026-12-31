@@ -95,7 +95,7 @@
     cover.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !viewer.showModal) return;
       event.preventDefault();
-      const face = card.detail.querySelector('template').content.cloneNode(true);
+      const face = cover.querySelector('.fortune-card-frame').cloneNode(true);
       viewer.querySelector('.update-art').replaceChildren(face);
       viewer.setAttribute('aria-labelledby', card.detail.getAttribute('aria-labelledby'));
       // WebKit may clamp the list's scroll position when rotating the open dialog.

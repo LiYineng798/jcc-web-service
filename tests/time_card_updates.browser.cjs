@@ -27,6 +27,13 @@ async function check(engine) {
         card.rounds.join(' / '), String(card.tier), card.value.toLocaleString('en-US')
       ]);
       assert.equal(await detail.locator('h3').textContent(), card.name);
+      const frame = cover.locator('.fortune-card-frame.is-official');
+      const box = await frame.boundingBox();
+      assert.ok(box && Math.abs(box.height - box.width * 8 / 5) < 1, 'show the full 5:8 card');
+      assert.equal(await frame.locator('.fortune-official-title').innerText(), card.name);
+      assert.equal(await cover.locator('.update-inscription').innerText(), card.category);
+      assert.ok(await frame.locator('.fortune-face-copy').isHidden());
+      assert.ok(await viewer.locator('.fortune-face-copy').isVisible());
       assert.equal(await viewer.locator('.fortune-official-title').textContent(), card.name);
       assert.equal(await viewer.locator('img').getAttribute('src'), await cover.locator('img').getAttribute('src'));
     }

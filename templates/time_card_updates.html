@@ -72,18 +72,17 @@
             </a>
             <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
                      data-tier="{{ tier }}" data-category="{{ card.site_category }}"{% if not active %} hidden{% endif %}>
+              <div class="update-stage">
+                <a class="update-cover" href="{{ card.image_url }}" aria-label="放大查看{{ card.name }}完整卡面" aria-haspopup="dialog">
+                  {{ card_art(card, face=True) }}
+                  {% if tier > 1 %}{{ tier_gem(tier) }}{% endif %}
+                  <span class="update-inscription" aria-hidden="true">{{ card.category }}</span>
+                </a>
+              </div>
               <div class="update-copy">
                 <div class="update-header">
-                  <div class="update-stage">
-                    <a class="update-cover" href="{{ card.image_url }}" aria-label="查看{{ card.name }}完整卡面" aria-haspopup="dialog">
-                      <img src="{{ card.image_url }}" alt="" loading="lazy" decoding="async">
-                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 4h5v5m0-5-5 5m-2 7H4v-5m0 5 5-5"/></svg>
-                    </a>
-                  </div>
-                  <div>
-                    <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
-                    <p class="update-kind">{{ tier_gem(tier) }}{{ card.tier_name }}<span>{{ card.category }}</span></p>
-                  </div>
+                  <p class="update-kind">{{ tier_gem(tier) }}{{ card.tier_name }}<span>{{ card.category }}</span></p>
+                  <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
                 </div>
                 <dl class="update-stats">
                   {% for icon, label, value in [('time', '生效回合', card.rounds|join(' / ')), ('energy', '能量', card.tier), ('value', '价值', '{:,}'.format(card.value))] %}
@@ -98,7 +97,6 @@
                   {% if card.detail %}<p class="update-extra">{{ card.detail }}</p>{% endif %}
                 </div>
               </div>
-              <template>{{ card_art(card, face=True) }}</template>
             </article>
             {% endfor %}
           </section>
