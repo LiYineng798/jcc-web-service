@@ -3,6 +3,9 @@
 {% from "toolbox.html" import toolbox_menu %}
 {% from "theme_toggle.html" import theme_toggle %}
 {% from "orange_deck_macros.html" import card_art %}
+{% macro tier_gem(tier) -%}
+<svg class="update-gem" aria-hidden="true"><use href="#card-gem-{{ tier }}"/></svg>
+{%- endmacro %}
 <html lang="zh-CN">
 <head>
   {{ seo_head(seo) }}
@@ -24,6 +27,7 @@
 </head>
 <body class="strategy-page update-page" data-page-theme-toggle>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  {% include 'time_card_gems.html' %}
   <symbol id="update-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
   <symbol id="update-energy" viewBox="0 0 24 24"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7Z"/></symbol>
   <symbol id="update-value" viewBox="0 0 24 24">
@@ -61,7 +65,7 @@
         <div class="update-list">
           {% for tier, group in cards|groupby('tier')|reverse %}
           <section data-tier="{{ tier }}" aria-labelledby="tier-{{ tier }}">
-            <h2 id="tier-{{ tier }}">{{ group[0].tier_name }} <span>{{ group|length }}</span></h2>
+            <h2 id="tier-{{ tier }}">{{ tier_gem(tier) }}{{ group[0].tier_name }} <span>{{ group|length }}</span></h2>
             {% for card in group %}
             {% set active = card.id == selected.id %}
             <a class="update-row" id="card-{{ card.id }}" data-id="{{ card.id }}" href="{{ tool_page_url(card=card.id) }}#card-{{ card.id }}"
@@ -76,7 +80,7 @@
                 <div class="update-art" aria-hidden="true">{{ card_art(card, face=True) }}</div>
               </div>
               <div class="update-copy">
-                <p class="update-kind">{{ card.tier_name }}<span>{{ card.category }}</span></p>
+                <p class="update-kind">{{ tier_gem(tier) }}{{ card.tier_name }}<span>{{ card.category }}</span></p>
                 <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
                 <dl>
                   {% for icon, label, value in [('time', '生效回合', card.rounds|join(' / ')), ('energy', '能量', card.tier), ('value', '价值', '{:,}'.format(card.value))] %}
