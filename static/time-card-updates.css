@@ -17,7 +17,11 @@
   background: var(--surface); box-shadow: 0 1px 2px #211f1c04;
 }
 .update-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.update-list { padding: 0 6px 4px; }
+.update-list {
+  --group-height: 42px;
+  padding: 0 6px 28px; overflow: auto; overscroll-behavior: contain; scroll-padding-block: var(--group-height) 28px;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
 .update-list section + section { margin-top: 14px; }
 .update-gem { width: 24px; height: 24px; flex: none; }
 .update-list h2, .update-kind {
@@ -25,7 +29,10 @@
   color: color-mix(in srgb, var(--tier) 36%, var(--tier-ink));
 }
 [data-theme="dark"] :is(.update-list h2, .update-kind) { color: var(--tier); }
-.update-list h2 { margin: 0; padding: 9px 12px 9px 19px; gap: 9px; }
+.update-list h2 {
+  position: sticky; top: 0; z-index: 1; height: var(--group-height); background: var(--bg);
+  margin: 0; padding: 9px 12px 9px 19px; gap: 9px;
+}
 .update-list h2 span { font-size: 12px; font-weight: 450; color: var(--muted); font-variant-numeric: tabular-nums; }
 .update-list h2::after { content: ""; flex: 1; height: 1px; margin-left: 6px; background: var(--line); opacity: .65; }
 .update-row {
@@ -44,6 +51,8 @@
 .update-thumb img { display: block; width: 260%; margin: -59% 0 0 -80%; }
 .update-empty { padding: 24px; margin: auto; text-align: center; color: var(--muted); font-size: 14px; }
 
+.update-controls { display: contents; }
+.update-pane { position: relative; min-width: 0; }
 .update-detail {
   /* Anchor the face and stats independently of effect length when paging. */
   position: relative; display: grid; align-content: start; width: min(88%, 624px); margin-inline: auto;
@@ -112,7 +121,7 @@
 .update-effect .update-extra { margin-top: 13px; color: var(--muted); font-size: 15px; }
 
 .update-pager {
-  position: absolute; bottom: clamp(16px, 12dvh - 60px, 44px); left: 50%; transform: translateX(-50%);
+  position: absolute; z-index: 1; bottom: clamp(16px, 12dvh - 60px, 44px); left: 50%; transform: translateX(-50%);
   display: flex; gap: 16px; align-items: center;
   font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; word-spacing: 5px;
 }
@@ -124,7 +133,7 @@
 }
 .update-pager button:hover { color: var(--accent-strong); border-color: var(--accent); }
 .update-pager button:active { background: var(--accent-soft); }
-.update-viewer button svg, .update-pager svg {
+.update-viewer button svg, .update-controls svg, .update-dismiss svg {
   width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
 }
 
@@ -132,7 +141,7 @@
   padding: 0; border: none; background: none; overflow: visible; cursor: zoom-out;
   width: min(240px, 72vw, 55dvh); color: white; text-align: center;
 }
-.update-page:has(.update-viewer[open]) { overflow: hidden; }
+.update-page:has(dialog[open]) { overflow: hidden; }
 .update-viewer::backdrop { background: #171512d9; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .update-viewer .fortune-card-frame { filter: drop-shadow(0 12px 20px #0005); }
 .update-viewer button {
@@ -152,18 +161,40 @@
   .update-viewer[open] .update-art { animation: present-card .23s ease-out; }
   @keyframes present-card { from { opacity: .3; transform: translateY(5px); } }
 }
-@media (min-width: 801px) {
-  .update-book.is-split { display: grid; grid-template-columns: clamp(258px, 27%, 308px) minmax(0, 1fr); }
-  .is-split .update-directory {
-    --group-height: 42px;
-    border-right: 1px solid var(--line);
-  }
-  .is-split .update-list h2 { position: sticky; top: 0; z-index: 1; height: var(--group-height); background: var(--bg); }
-  .is-split .update-list {
-    --fade: 28px;
-    height: clamp(416px, 100dvh - 211px, 680px); overflow: auto; padding-bottom: var(--fade);
-    scrollbar-width: thin; scrollbar-color: var(--line) transparent; scroll-padding-block: var(--group-height) var(--fade);
-    mask-image: linear-gradient(black calc(100% - var(--fade)), transparent);
+.update-picker {
+  position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; border: none;
+  width: min(348px, 89vw); height: 100dvh; max-height: none; color: var(--text);
+  background: var(--bg); border-radius: 0 18px 18px 0; box-shadow: 12px 0 48px #1e130b1a;
+}
+.update-picker::backdrop { background: #15120f59; backdrop-filter: blur(4px); }
+.update-picker .update-directory {
+  display: flex; flex-direction: column; height: 100%;
+  padding: max(16px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.update-picker .update-search { margin: 0 50px 12px 6px; }
+.update-picker .update-search input { font-size: 16px; height: 44px; }
+.update-picker .update-list { --group-height: 38px; padding-bottom: 16px; }
+.update-picker .update-list h2 { padding: 7px 12px 7px 17px; }
+.update-picker .update-list section + section { margin-top: 8px; }
+.update-picker .update-row { padding-block: 7px; }
+.update-picker .update-thumb { width: 34px; }
+.update-dismiss, .update-filter {
+  display: flex; align-items: center; justify-content: center; gap: 7px; height: 44px;
+  color: var(--text); background: none; border-radius: 24px; border: none;
+}
+.update-dismiss { position: absolute; z-index: 1; top: max(16px, env(safe-area-inset-top)); right: 10px; width: 44px; }
+.update-filter { font-size: 14px; padding-inline: 15px; background: var(--surface); border: 1px solid var(--line); }
+.update-filter.is-filtered, .update-filter:active, .update-dismiss:hover { background: var(--accent-soft); color: var(--accent-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .update-picker[open] { animation: open-picker .2s ease-out; }
+  @keyframes open-picker { from { transform: translateX(-100%); } }
+}
+@media (min-width: 801px) and (min-height: 561px), (min-width: 961px) {
+  .update-book { display: grid; grid-template-columns: clamp(258px, 27%, 308px) minmax(0, 1fr); }
+  .update-directory { border-right: 1px solid var(--line); }
+  .update-list {
+    height: clamp(416px, 100dvh - 211px, 680px);
+    mask-image: linear-gradient(black calc(100% - 28px), transparent);
   }
   .update-pane { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
@@ -183,36 +214,49 @@
   .update-detail { padding-bottom: 70px; }
   .update-effect { margin-top: 18px; font-size: 15px; line-height: 1.7; }
 }
-@media (max-width: 800px) {
+@media (max-width: 800px), (max-width: 960px) and (max-height: 560px) {
   .card-updates { width: min(650px, calc(100% - 28px)); }
-  .card-updates .update-heading { gap: 10px; padding-block: 18px; }
+  .card-updates .update-heading { gap: 10px; padding-block: 12px 9px; }
   .update-title { display: grid; grid-template-columns: auto auto; gap: 3px 4px; font-size: 11px; }
   .update-title h1 { grid-column: 1 / -1; font-size: 19px; }
   .update-title time { border: 0; margin: 0; padding: 0; }
   .update-title span::before { margin-right: 4px; }
-  .update-directory { padding: 4px 0 8px; }
-  .update-search { margin: 2px 8px 6px; }
-  .update-search input { font-size: 16px; }
-  .update-row::after {
-    content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
-    transform: translateY(-2px) rotate(45deg);
+  .update-book { display: flex; flex-direction: column-reverse; }
+  .update-controls {
+    position: sticky; top: 0; z-index: 2; background: var(--bg);
+    display: flex; align-items: center; justify-content: space-between; padding: 5px 2px;
   }
-  .update-row[aria-current]::after { transform: translateY(2px) rotate(225deg); border-color: currentColor; }
-  .update-detail { display: block; width: 100%; padding: 20px 10px 26px; }
-  .update-header h3 { display: none; }
-  .update-stage { position: relative; }
-  .update-cover { width: clamp(128px, 20dvh, 164px); margin: auto; }
-  .update-kind { margin-top: 16px; justify-content: center; }
+  .update-pager { position: static; transform: none; gap: 6px; }
+  .update-pager button { width: 44px; height: 44px; background: transparent; border: none; box-shadow: none; }
+  .update-pager button:is(:hover, :active) { background: var(--accent-soft); }
+  .update-pager button svg { width: 20px; height: 20px; }
+  .update-detail {
+    width: 100%; padding: 30px 6px 0; column-gap: 7%;
+    grid-template-columns: clamp(126px, 26svh, 178px) minmax(0, 1fr);
+  }
+  .update-stats { margin-top: 20px; }
   .update-stats div:is(:first-child, :last-child) { justify-self: center; }
-  .update-pager { inset: 50% -6px auto; justify-content: space-between; transform: translateY(-50%); pointer-events: none; }
-  .update-pager > span { display: none; }
-  .update-pager button { width: 44px; height: 44px; pointer-events: auto; }
+  .update-effect { margin-top: 24px; }
 }
 @media (max-width: 550px) {
   .card-updates .toolbox-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; }
   .card-updates .toolbox-trigger span { position: absolute; clip-path: inset(50%); }
   .card-updates .returning-info-chevron { display: none; }
+}
+@media (max-width: 474px), (max-width: 550px) and (min-height: 561px) {
+  .update-detail { display: flex; flex-direction: column; align-items: center; padding-top: clamp(12px, 3.5svh - 7px, 24px); }
+  .update-header { order: -1; align-self: center; display: flex; flex-direction: column-reverse; margin-bottom: 14px; }
+  .update-header h3 { margin: 0 0 5px; text-align: center; font-size: clamp(26px, 7.5vw, 32px); }
+  .update-kind { justify-content: center; font-size: 13px; }
+  .update-kind .update-gem { width: 20px; height: 20px; }
+  .update-cover { width: clamp(128px, min(19svh, 51vw), 176px); }
+  .update-stats { width: 100%; margin-top: 23px; }
   .update-stats dt { font-size: 12px; }
-  .update-stats dd { font-size: 21px; }
-  .update-effect { font-size: 15px; }
+  .update-stats dd { font-size: 22px; }
+  .update-effect { width: 100%; margin-top: 22px; font-size: 15px; }
+}
+@media (min-width: 475px) and (max-width: 960px) and (max-height: 560px) {
+  .card-updates .update-heading { padding-block: 6px 0; }
+  .update-detail { padding-top: 6px; grid-template-columns: clamp(122px, 35svh, 164px) minmax(0, 1fr); }
+  .update-effect { margin-top: 16px; }
 }

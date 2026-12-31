@@ -9,8 +9,8 @@
 <html lang="zh-CN">
 <head>
   {{ seo_head(seo) }}
-  <link rel="preload" href="{{ static_v('tools/time-card-updates/card-names.woff2') }}" as="font" type="font/woff2" media="(min-width: 801px)" crossorigin>
-  <style media="(min-width: 801px)">
+  <link rel="preload" href="{{ static_v('tools/time-card-updates/card-names.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <style>
     @font-face {
       font-family: "JCC Card Names";
       src: url("{{ static_v('tools/time-card-updates/card-names.woff2') }}") format("woff2");
@@ -41,15 +41,6 @@
     <div class="nav-actions">{{ toolbox_menu(False) }}{{ theme_toggle('nav-icon-button') }}</div>
   </header>
   <main>
-    <nav class="update-pager" aria-label="切换时间卡片" hidden>
-      <button type="button" aria-label="上一张" data-step="-1">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
-      </button>
-      <span><b></b> / <span class="update-total"></span></span>
-      <button type="button" aria-label="下一张" data-step="1">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
-      </button>
-    </nav>
     <div class="update-book">
       <div class="update-directory">
         <label class="update-search" hidden>
@@ -64,50 +55,72 @@
             <h2 id="tier-{{ tier }}">{{ tier_gem(tier) }}{{ group[0].tier_name }} <span>{{ group|length }}</span></h2>
             {% for card in group %}
             {% set active = card.id == selected.id %}
-            <a class="update-row" id="card-{{ card.id }}" data-id="{{ card.id }}" href="{{ tool_page_url(card=card.id) }}#card-{{ card.id }}"
+            <a class="update-row" id="card-{{ card.id }}" data-id="{{ card.id }}" href="{{ tool_page_url(card=card.id) }}"
                aria-controls="detail-{{ card.id }}"{% if active %} aria-current="true"{% endif %}>
               <span class="update-thumb" aria-hidden="true"><img src="{{ card.image_url }}" alt="" loading="lazy" decoding="async"></span>
               {{ card.name }}
               <span class="update-round" aria-label="生效回合 {{ card.rounds|join('、') }}">{{ card.rounds[0] }}</span>
             </a>
-            <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
-                     data-tier="{{ tier }}" data-category="{{ card.site_category }}"{% if not active %} hidden{% endif %}>
-              <div class="update-stage">
-                <a class="update-cover" href="{{ card.image_url }}" aria-label="放大查看{{ card.name }}完整卡面" aria-haspopup="dialog">
-                  {{ card_art(card, face=True) }}
-                  {% if tier > 1 %}{{ tier_gem(tier) }}{% endif %}
-                  <span class="update-inscription" aria-hidden="true">{{ card.category }}</span>
-                </a>
-              </div>
-              <div class="update-copy">
-                <div class="update-header">
-                  <p class="update-kind">{{ tier_gem(tier) }}{{ card.tier_name }}<span>{{ card.category }}</span></p>
-                  <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
-                </div>
-                <dl class="update-stats">
-                  {% for icon, label, value in [('time', '生效回合', card.rounds|join(' / ')), ('energy', '能量', card.tier), ('value', '价值', '{:,}'.format(card.value))] %}
-                  <div>
-                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#update-{{ icon }}"/></svg>{{ label }}</dt>
-                    <dd>{{ value }}</dd>
-                  </div>
-                  {% endfor %}
-                </dl>
-                <div class="update-effect">
-                  <p>{{ card.description }}</p>
-                  {% if card.detail %}<p class="update-extra">{{ card.detail }}</p>{% endif %}
-                </div>
-              </div>
-            </article>
             {% endfor %}
           </section>
           {% endfor %}
         </div>
       </div>
       <div class="update-pane" aria-live="polite">
+        <div class="update-controls">
+          <button type="button" class="update-filter" aria-haspopup="dialog" aria-controls="card-picker" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>
+            筛选
+          </button>
+          <nav class="update-pager" aria-label="切换时间卡片" hidden>
+            <button type="button" aria-label="上一张" data-step="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+            </button>
+            <span><b></b> / <span class="update-total"></span></span>
+            <button type="button" aria-label="下一张" data-step="1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+            </button>
+          </nav>
+        </div>
         <p class="update-empty" role="status" hidden>没有匹配的卡片</p>
+        {% for card in cards %}
+        <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
+                 data-tier="{{ card.tier }}" data-category="{{ card.site_category }}"{% if card.id != selected.id %} hidden{% endif %}>
+          <div class="update-stage">
+            <a class="update-cover" href="{{ card.image_url }}" aria-label="放大查看{{ card.name }}完整卡面" aria-haspopup="dialog">
+              {{ card_art(card, face=True) }}
+              {% if card.tier > 1 %}{{ tier_gem(card.tier) }}{% endif %}
+              <span class="update-inscription" aria-hidden="true">{{ card.category }}</span>
+            </a>
+          </div>
+          <div class="update-copy">
+            <div class="update-header">
+              <p class="update-kind">{{ tier_gem(card.tier) }}{{ card.tier_name }}<span>{{ card.category }}</span></p>
+              <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
+            </div>
+            <dl class="update-stats">
+              {% for icon, label, value in [('time', '生效回合', card.rounds|join(' / ')), ('energy', '能量', card.tier), ('value', '价值', '{:,}'.format(card.value))] %}
+              <div>
+                <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#update-{{ icon }}"/></svg>{{ label }}</dt>
+                <dd>{{ value }}</dd>
+              </div>
+              {% endfor %}
+            </dl>
+            <div class="update-effect">
+              <p>{{ card.description }}</p>
+              {% if card.detail %}<p class="update-extra">{{ card.detail }}</p>{% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
       </div>
     </div>
   </main>
+  <dialog class="update-picker" id="card-picker" aria-label="筛选时间卡片">
+    <button type="button" class="update-dismiss" aria-label="关闭筛选">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+    </button>
+  </dialog>
   <dialog class="update-viewer">
     <div class="update-art"></div>
     <button type="button" aria-label="关闭卡面">

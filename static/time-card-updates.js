@@ -1,9 +1,13 @@
 (() => {
   const directory = document.querySelector('.update-directory');
+  const book = directory.parentElement;
+  const list = directory.querySelector('.update-list');
+  const compact = matchMedia('(max-width: 800px), (max-width: 960px) and (max-height: 560px)');
+  const picker = document.querySelector('.update-picker');
+  const trigger = document.querySelector('.update-filter');
   const pane = document.querySelector('.update-pane');
-  const compact = matchMedia('(max-width: 800px)');
   const input = directory.querySelector('input');
-  const empty = pane.querySelector('.update-empty');
+  const empty = document.querySelector('.update-empty');
   const groups = directory.querySelectorAll('section');
   const pager = document.querySelector('.update-pager');
   const viewer = document.querySelector('.update-viewer');
@@ -13,11 +17,16 @@
     return {row, detail, text};
   });
   let visible = cards;
+  let matches = cards;
+  let appliedQuery = '';
   let selected = cards.find(card => !card.detail.hidden);
-  if (compact.matches && !new URLSearchParams(location.search).has('card')) selected = null;
 
   function reveal() {
-    selected?.row.scrollIntoView({block: compact.matches ? 'start' : 'nearest'});
+    if (!compact.matches || picker.open) {
+      selected?.row.scrollIntoView({block: 'nearest'});
+    } else if (pane.getBoundingClientRect().top < 0) {
+      pane.scrollIntoView({block: 'start'});
+    }
   }
 
   // Keep ordinary clicks synchronous. WebKit caps history changes at 100 per 10 s.
@@ -50,37 +59,30 @@
       detail.hidden = !active;
       if (active) row.setAttribute('aria-current', 'true');
       else row.removeAttribute('aria-current');
-      if (compact.matches) row.setAttribute('aria-expanded', String(active));
-      else row.removeAttribute('aria-expanded');
     }
     pager.hidden = !card || visible.length < 2;
     if (!pager.hidden) {
-      card.detail.querySelector('.update-stage').append(pager);
       pager.querySelector('b').textContent = String(visible.indexOf(card) + 1).padStart(2, '0');
       pager.querySelector('.update-total').textContent = String(visible.length).padStart(2, '0');
     }
-    // Let even the last inline card scroll to the same position under the user's thumb.
-    document.body.style.minHeight = compact.matches && card ? `calc(100dvh + ${card.row.offsetTop}px)` : '';
     if (updateURL) syncLink();
   }
 
-  function layout() {
-    // Keep a single, server-rendered copy of each card on both layouts.
-    pane.parentElement.classList.toggle('is-split', !compact.matches);
-    for (const {row, detail} of cards) {
-      if (compact.matches) row.after(detail);
-      else pane.append(detail);
-    }
-    if (!compact.matches && !selected) selected = visible[0];
-    choose(selected, false);
+  // Browsing the drawer is provisional. Only selecting a result changes the pager.
+  function apply(card) {
+    appliedQuery = input.value;
+    visible = matches;
+    trigger.classList.toggle('is-filtered', Boolean(appliedQuery.trim()));
+    choose(card);
+    if (picker.open) picker.close();
+    reveal();
   }
 
   for (const card of cards) {
     card.row.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      choose(compact.matches && selected === card ? null : card);
-      reveal();
+      apply(card);
     });
     const cover = card.detail.querySelector('.update-cover');
     const image = cover.querySelector('img');
@@ -98,13 +100,6 @@
       const face = cover.querySelector('.fortune-card-frame').cloneNode(true);
       viewer.querySelector('.update-art').replaceChildren(face);
       viewer.setAttribute('aria-labelledby', card.detail.getAttribute('aria-labelledby'));
-      // WebKit may clamp the list's scroll position when rotating the open dialog.
-      if (compact.matches) {
-        const top = window.scrollY;
-        viewer.addEventListener('close', () => {
-          if (compact.matches) window.scrollTo(0, top);
-        }, {once: true});
-      }
       viewer.showModal();
     });
   }
@@ -113,9 +108,7 @@
     const button = event.target.closest('button');
     if (!button) return;
     const index = visible.indexOf(selected) + Number(button.dataset.step);
-    const focused = document.activeElement === button;
     choose(visible[(index + visible.length) % visible.length]);
-    if (focused) button.focus({preventScroll: true});
     reveal();
   });
   directory.addEventListener('keydown', event => {
@@ -123,13 +116,13 @@
     const fromSearch = event.target === input;
     if (!fromSearch && !event.target.matches('.update-row')) return;
     if (!(fromSearch ? ['Enter', 'ArrowDown'] : ['ArrowUp', 'ArrowDown']).includes(event.key)) return;
-    const index = visible.findIndex(card => card.row === event.target);
-    const next = visible[index + (event.key === 'ArrowUp' ? -1 : 1)];
+    const index = matches.findIndex(card => card.row === event.target);
+    const next = matches[index + (event.key === 'ArrowUp' ? -1 : 1)];
     if (!next) return;
     event.preventDefault();
-    choose(next);
-    next.row.focus({preventScroll: true});
-    reveal();
+    if (picker.open && event.key === 'Enter') return apply(next);
+    if (!picker.open) choose(next);
+    next.row.focus();
   });
 
   function filter() {
@@ -140,19 +133,50 @@
       group.hidden = !count;
       group.querySelector('h2 span').textContent = count;
     }
-    visible = cards.filter(card => !card.row.hidden);
-    const first = visible[0];
-    empty.hidden = Boolean(first);
-    if (compact.matches) choose(visible.length === 1 ? first : null);
-    else choose(selected && !selected.row.hidden ? selected : first);
-    directory.querySelector('.update-list').scrollTop = 0;
-    if (!compact.matches) reveal();
+    matches = cards.filter(card => !card.row.hidden);
+    empty.hidden = matches.length > 0;
+    list.scrollTop = 0;
+    if (!picker.open && input.value !== appliedQuery) apply(matches.includes(selected) ? selected : matches[0]);
   }
+
+  function restoreFilter() {
+    if (picker.open || input.value === appliedQuery) return;
+    input.value = appliedQuery;
+    filter();
+  }
+
+  function layout() {
+    trigger.hidden = !compact.matches;
+    if (compact.matches) {
+      if (!selected) {
+        input.value = '';
+        filter();
+      }
+      picker.append(directory);
+      list.before(empty);
+    } else {
+      if (picker.open) picker.close();
+      restoreFilter();
+      book.prepend(directory);
+      pane.append(empty);
+      reveal();
+    }
+  }
+  trigger.addEventListener('click', event => {
+    picker.showModal();
+    if (event.detail === 0) input.focus();
+    reveal();
+  });
+  picker.addEventListener('click', event => {
+    if (event.target === picker || event.target.closest('.update-dismiss')) picker.close();
+  });
+  picker.addEventListener('close', restoreFilter);
   input.addEventListener('input', event => { if (!event.isComposing) filter(); });
   input.addEventListener('compositionend', filter);
   input.parentElement.hidden = false;
-  compact.addEventListener('change', () => { layout(); reveal(); });
+  compact.addEventListener('change', layout);
   // WebKit restores scroll after pageshow. Position the selected row on the next frame.
   window.addEventListener('pageshow', () => requestAnimationFrame(reveal), {once: true});
+  choose(selected, false);
   layout();
 })();

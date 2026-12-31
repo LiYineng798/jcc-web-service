@@ -12,11 +12,13 @@ async function check(engine) {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(url);
     const search = page.getByRole('searchbox');
-    const rows = page.locator('.update-row:visible');
+    const rows = page.locator('.update-row:not([hidden])');
     const next = page.getByRole('button', {name: '下一张'});
     const previous = page.getByRole('button', {name: '上一张'});
     const cover = page.locator('.update-cover:visible');
-    const viewer = page.getByRole('dialog');
+    const viewer = page.locator('.update-viewer');
+    const trigger = page.getByRole('button', {name: '筛选', exact: true});
+    const picker = page.getByRole('dialog', {name: '筛选时间卡片'});
     async function checkFace() {
       await viewer.waitFor();
       const detail = page.locator('article:visible');
@@ -62,10 +64,34 @@ async function check(engine) {
     assert.ok(await next.isHidden());
 
     await page.setViewportSize({width: 390, height: 844});
-    await page.locator('.update-row[aria-expanded="true"]').waitFor();
+    await trigger.waitFor();
+    assert.ok(await search.isHidden());
+    await trigger.tap();
+    await picker.waitFor();
     await search.fill('');
     await rows.first().tap();
+    await picker.waitFor({state: 'hidden'});
+    await selected(rows.first());
     const start = await next.boundingBox();
+    const top = (await cover.boundingBox()).y;
+    await trigger.tap();
+    await rows.last().tap();
+    await picker.waitFor({state: 'hidden'});
+    await selected(rows.last());
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.ok(Math.abs((await cover.boundingBox()).y - top) < 1);
+    await trigger.tap();
+    await search.fill('没有这个卡名');
+    await picker.getByText('没有匹配的卡片').waitFor();
+    await picker.getByRole('button', {name: '关闭筛选'}).tap();
+    await selected(rows.last());
+    await trigger.tap();
+    assert.equal(await search.inputValue(), '');
+    await search.fill('史诗');
+    assert.ok(await rows.count() > 1);
+    await rows.first().tap();
+    await selected(rows.first());
+    assert.ok(await picker.isHidden());
     await previous.tap();
     await selected(rows.last());
     await cover.tap();
@@ -83,13 +109,18 @@ async function check(engine) {
     }, start.y, {timeout: 2000});
     await next.tap();
     await selected(rows.first());
+    await trigger.press('Enter');
+    await search.fill('');
+    await search.press('Enter');
+    await picker.waitFor({state: 'hidden'});
+    await selected(rows.first());
     const changes = 121;
     await next.evaluate((button, count) => {
       for (let i = 0; i < count; i++) button.click();
     }, changes);
     await selected(rows.nth(changes % (await rows.count())));
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'card attributes, full faces, filtered paging, keyboard and touch passed');
+    console.log(engine.name(), 'card faces, mobile drawer, filtered paging, keyboard and touch passed');
   } finally {
     await browser.close();
   }
