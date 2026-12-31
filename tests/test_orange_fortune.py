@@ -1,11 +1,45 @@
 import json
+import re
 from collections import Counter
 
 import pytest
 
-from orange_fortune_service import CATALOG, card_guide, catalog, parse_arguments, parse_catalog
+from orange_fortune_service import CATALOG, card_guide, card_updates, catalog, parse_arguments, parse_catalog
 
 PAGE = '/tools/orange-fortune'
+UPDATES_PAGE = '/tools/time-card-updates'
+
+
+def test_card_updates_use_the_dated_additions_and_complete_faces(client, app):
+    with app.test_request_context(UPDATES_PAGE):
+        updates = card_updates()
+    assert updates['date'] == '2026-12-31'
+    cards = {card['id']: card for card in updates['cards']}
+    assert len(cards) == len(updates['cards']) == 20
+    assert Counter(card['tier'] for card in cards.values()) == {5: 5, 4: 7, 3: 6, 2: 1, 1: 1}
+    assert sum(bool(card['detail']) for card in cards.values()) == 13
+    assert cards['7240101']['name'] == '经纪人' and cards['7240101']['rounds'] == ['2-5']
+    assert cards['7220059']['tier_name'] == '勇士' and cards['7220059']['rounds'] == ['1-2']
+    assert cards['7250073']['value'] == 4000 and '每回合因此至多获得2次刷新' in cards['7250073']['detail']
+    for card in cards.values():
+        assert card['framed'] and card['art_style']
+        assert client.get(card['image_url']).mimetype == 'image/png'
+
+
+def test_card_updates_navigation_and_server_rendered_selection(client):
+    assert client.get('/').get_data(as_text=True).count(f'href="{UPDATES_PAGE}"') == 2
+    assert UPDATES_PAGE in client.get('/sitemap.xml').get_data(as_text=True)
+    page = client.get(UPDATES_PAGE + '?card=7240101')
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert '新增 20 张' in html and '黑玫瑰夜市' not in html
+    assert html.count('class="update-row"') == html.count('class="update-detail"') == 20
+    assert html.count('class="update-extra"') == 13
+    assert '黑市】不属于商店' in html and 'client_equivalents' not in html
+    visible, = (tag for tag in re.findall(r'<article [^>]+>', html) if ' hidden' not in tag)
+    assert 'id="detail-7240101"' in visible
+    invalid = client.get(UPDATES_PAGE, query_string={'card': '<script>bad</script>'}).get_data(as_text=True)
+    assert '<script>bad</script>' not in invalid and invalid.count('aria-current="true"') == 1
 
 
 def test_catalog_preserves_official_text_and_matches_local_art():

@@ -21,6 +21,7 @@ PORTALS = (
     {'id': 'unknown', 'name': '未知传送门', 'energy_limit': 15, 'entry_fee': 2000, 'loss_cards': 3, 'loss': '随机损失三张卡片'},
 )
 CATALOG = Path(__file__).resolve().parent / 'static/tools/orange-fortune/cards.json'
+UPDATES = CATALOG.parent.parent / 'time-card-updates'
 ROUND = re.compile(r'\d+-\d+')
 
 
@@ -121,6 +122,24 @@ def _read_time_cards(path, stamp, size):
         revision = json.loads(manifest.read_text(encoding='utf-8'))['data_revision']
         result['version'] = f"{payload['version']} · r{revision}"
     return result
+
+
+@lru_cache(maxsize=1)
+def _read_updates():
+    # The dated changelog stays fixed even if the live season is rolled back.
+    data = json.loads((UPDATES / 'cards.json').read_text(encoding='utf-8'))
+    for card in data['cards']:
+        card.update(presentation(UPDATES / f"{card['id']}.png"))
+        card.update(tier_name=TIERS[card['tier']], site_category=CATEGORIES[card['category_id']])
+    return data
+
+
+def card_updates(card_id=''):
+    data = _read_updates()
+    cards = [{**card, 'image_url': static_v(f"tools/time-card-updates/{card['id']}.png")}
+             for card in data['cards']]
+    selected = next((card for card in cards if card['id'] == card_id), cards[0])
+    return {'date': data['date'], 'cards': cards, 'selected': selected}
 
 
 def card_guide(query='', tier='', category='', round_value=''):

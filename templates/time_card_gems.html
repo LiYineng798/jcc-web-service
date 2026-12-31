@@ -1,0 +1,73 @@
+{# Match the five card crests. Inline the gradients so WebKit can resolve them inside <use>. #}
+<defs>
+  <linearGradient id="card-gem-rim" x1=".15" y1="0" x2=".8" y2="1">
+    <stop stop-color="#fff2c6"/>
+    <stop offset=".33" stop-color="#bd8948"/>
+    <stop offset=".6" stop-color="#ffe7ad"/>
+    <stop offset="1" stop-color="#906335"/>
+  </linearGradient>
+  <linearGradient id="card-gem-sun" x2=".22" y2="1">
+    <stop stop-color="#ffeb99"/>
+    <stop offset=".5" stop-color="#ff9542"/>
+    <stop offset="1" stop-color="#ec5716"/>
+  </linearGradient>
+  <linearGradient id="card-gem-violet" x2=".24" y2="1">
+    <stop stop-color="#fbdcff"/>
+    <stop offset=".5" stop-color="#d274ff"/>
+    <stop offset="1" stop-color="#9628cf"/>
+  </linearGradient>
+  <linearGradient id="card-gem-sky" x2=".2" y2="1">
+    <stop stop-color="#365cc5"/>
+    <stop offset=".65" stop-color="#33c1ff"/>
+    <stop offset="1" stop-color="#c9f9ff"/>
+  </linearGradient>
+  <radialGradient id="card-gem-jade" cx=".35" cy=".24" r=".83">
+    <stop stop-color="#b8ffe1"/>
+    <stop offset=".5" stop-color="#43d5a4"/>
+    <stop offset=".84" stop-color="#159376"/>
+    <stop offset="1" stop-color="#63d8a9"/>
+  </radialGradient>
+  <linearGradient id="card-gem-silver" x2=".22" y2="1">
+    <stop stop-color="#f7fcff"/>
+    <stop offset=".6" stop-color="#b8c7d9"/>
+    <stop offset="1" stop-color="#8395a7"/>
+  </linearGradient>
+</defs>
+<symbol id="card-gem-5" viewBox="0 0 24 24">
+  <path fill="#9c451b" stroke="url(#card-gem-rim)" stroke-width="1.25" stroke-linejoin="round" d="M12 1.5 22.7 9l-4.1 12.6H5.4L1.3 9Z"/>
+  <path fill="url(#card-gem-sun)" d="M12 3 21.2 9.5 17.7 20.2H6.3L2.8 9.5Z"/>
+  <path fill="#fff7c4" opacity=".7" d="M2.8 9.5 12 3v4l-5.4 4Z"/>
+  <path fill="#c03d18" opacity=".6" d="M12 3 21.2 9.5l-3.8 1.5L12 7ZM6.3 20.2l2.4-3.4h6.6l2.4 3.4Z"/>
+  <path fill="#ffcf62" d="M21.2 9.5 17.7 20.2l-2.4-3.4 2.1-5.8Z"/>
+  <path fill="#fff7d1" opacity=".38" d="M6.6 11 12 7l4 3-8 4Z"/>
+  <path stroke="#fffdd2" stroke-linecap="round" d="m7 9 4-3"/>
+</symbol>
+<symbol id="card-gem-4" viewBox="0 0 24 24">
+  <path fill="#61228c" stroke="url(#card-gem-rim)" stroke-width="1.25" stroke-linejoin="round" d="M10.5 1.6h3l8.9 8.9v3l-8.9 8.9h-3l-8.9-8.9v-3Z"/>
+  <path fill="url(#card-gem-violet)" d="M12 2.6 21.4 12 12 21.4 2.6 12Z"/>
+  <path fill="#ffe4ff" opacity=".74" d="M2.6 12 12 2.6V6L6 12Z"/>
+  <path fill="#6928b3" opacity=".7" d="M12 2.6 21.4 12H18l-6-6ZM2.6 12H6l6 6v3.4Z"/>
+  <path fill="#edadff" d="M21.4 12 12 21.4V18l6-6Z"/>
+  <path fill="#fff" opacity=".42" d="M6 12 12 6l4 4-9 3Z"/>
+  <path stroke="#fff" stroke-linecap="round" d="m7 10 3-3"/>
+</symbol>
+<symbol id="card-gem-3" viewBox="0 0 24 24">
+  <path fill="#24527d" stroke="url(#card-gem-rim)" stroke-width="1.25" stroke-linejoin="round" d="M10 2.7h4l8.2 14.5-2 3.8H3.8l-2-3.8Z"/>
+  <path fill="url(#card-gem-sky)" d="M10.8 4H13l7.8 13.1-1.5 2.5H4.7l-1.5-2.5Z"/>
+  <path fill="#d2f8ff" d="M3.2 17.1 10.8 4H13L7 16.5Z"/>
+  <path fill="#2478d8" d="m13 4 7.8 13.1-3.8-.6-5-9Z"/>
+  <path fill="#175ca0" opacity=".7" d="m3.2 17.1 3.8-.6h10l3.8.6-1.5 2.5H4.7Z"/>
+  <path fill="#fff" opacity=".9" d="m6.8 16.7 10.2-.2 2 .8-9 .6Z"/>
+</symbol>
+<symbol id="card-gem-2" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="9.8" stroke="url(#card-gem-rim)" stroke-width="1.25" fill="#176551"/>
+  <circle cx="12" cy="12" r="8.5" fill="url(#card-gem-jade)"/>
+  <path fill="#fff" opacity=".85" d="M5.5 10.2a6.5 6.5 0 0 1 8.9-4.4c-3.7.6-4.8 3.3-8.9 4.4Z"/>
+  <path fill="#ccffcf" d="M10 18.3a7 7 0 0 0 8.6-6.2Q16 17 10 18.3Z"/>
+</symbol>
+<symbol id="card-gem-1" viewBox="0 0 24 24">
+  <path fill="url(#card-gem-silver)" stroke="#78899a" stroke-linejoin="round" d="m12 4 11 7-4 5-2-1-5 4-5-4-2 1-4-5Z"/>
+  <path fill="#6c7e92" d="m12 4 11 7-4 5-2-1-5 4Z"/>
+  <path fill="#eff7ff" d="m4 12 8-5 8 5-8-2Z"/>
+  <path fill="#b8c7d9" d="m12 7 8 5-8-2Z"/>
+</symbol>

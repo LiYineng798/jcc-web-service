@@ -15,7 +15,7 @@ from s11_artifacts_service import artifact_guide
 from witch_rewards_service import reward_tiers, select_reward_tier
 from s19_odds_service import odds_catalog
 from golden_egg_service import golden_egg_rewards
-from orange_fortune_service import PORTALS, card_guide
+from orange_fortune_service import PORTALS, card_guide, card_updates
 from orange_creator_service import creator_config
 from trait_ladder_service import calculator_data, reward_tiers as ladder_reward_tiers
 from seo import (
@@ -270,6 +270,17 @@ def register_page_routes(app):
                          description='英雄联盟传奇大橘大利时间卡片图鉴，按品阶、能量、类型和生效回合查找卡片，查看完整效果与三座传送门的准入规则。',
                          path='/tools/orange-fortune',
                          noindex=tool_noindex or bool(guide['query'] or guide['tier'] or guide['category'] or guide['round_value'])),
+        ), is_preview)
+
+    @app.get('/tools/time-card-updates')
+    def time_card_updates_page():
+        is_preview, noindex = _guard_tool('time-card-updates')
+        updates = card_updates(request.args.get('card', ''))
+        return _apply_preview_headers(tracked_template_response(
+            'time_card_updates.html', 'time_card_updates', **updates,
+            seo=make_seo(title='时间卡片更新 · 大橘大利 - 金铲铲阵容库',
+                         description='查看大橘大利新增时间卡片的卡面、品阶、生效回合、能量、价值与完整效果。',
+                         path=request.path, noindex=noindex),
         ), is_preview)
 
     @app.get('/tools/golden-egg')
