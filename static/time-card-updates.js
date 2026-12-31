@@ -5,16 +5,41 @@
   const input = directory.querySelector('input');
   const empty = pane.querySelector('.update-empty');
   const groups = directory.querySelectorAll('section');
+  const pager = document.querySelector('.update-pager');
   const cards = [...directory.querySelectorAll('.update-row')].map(row => {
     const detail = document.getElementById(row.getAttribute('aria-controls'));
     const text = [row.dataset.id, detail.dataset.category, detail.querySelector('.update-copy').textContent].join(' ').toLowerCase();
     return {row, detail, text};
   });
+  let visible = cards;
   let selected = cards.find(card => !card.detail.hidden);
   if (compact.matches && !new URLSearchParams(location.search).has('card')) selected = null;
 
   function reveal() {
     selected?.row.scrollIntoView({block: compact.matches ? 'start' : 'nearest'});
+  }
+
+  // Keep ordinary clicks synchronous. WebKit caps history changes at 100 per 10 s.
+  // Allow a burst of 20, then one write every 150 ms while a key is held.
+  let writes = 20;
+  let lastCheck = performance.now();
+  let pendingWrite;
+  function syncLink() {
+    clearTimeout(pendingWrite);
+    const url = new URL(location.href);
+    url.hash = '';
+    if (selected) url.searchParams.set('card', selected.row.dataset.id);
+    else url.searchParams.delete('card');
+    if (url.href === location.href) return;
+    const now = performance.now();
+    writes = Math.min(20, writes + (now - lastCheck) / 150);
+    lastCheck = now;
+    if (writes < 1) {
+      pendingWrite = setTimeout(syncLink, Math.ceil((1 - writes) * 150));
+      return;
+    }
+    history.replaceState(null, '', url);
+    writes--;
   }
 
   function choose(card, updateURL = true) {
@@ -27,13 +52,15 @@
       if (compact.matches) row.setAttribute('aria-expanded', String(active));
       else row.removeAttribute('aria-expanded');
     }
-    if (updateURL) {
-      const url = new URL(location.href);
-      url.hash = '';
-      if (card) url.searchParams.set('card', card.row.dataset.id);
-      else url.searchParams.delete('card');
-      history.replaceState(null, '', url);
+    pager.hidden = !card || visible.length < 2;
+    if (!pager.hidden) {
+      card.detail.querySelector('.update-stage').append(pager);
+      pager.querySelector('b').textContent = String(visible.indexOf(card) + 1).padStart(2, '0');
+      pager.querySelector('.update-total').textContent = String(visible.length).padStart(2, '0');
     }
+    // Let even the last inline card scroll to the same position under the user's thumb.
+    document.body.style.minHeight = compact.matches && card ? `calc(100dvh + ${card.row.offsetTop}px)` : '';
+    if (updateURL) syncLink();
   }
 
   function layout() {
@@ -43,7 +70,7 @@
       if (compact.matches) row.after(detail);
       else pane.append(detail);
     }
-    if (!compact.matches && !selected) selected = cards.find(card => !card.row.hidden);
+    if (!compact.matches && !selected) selected = visible[0];
     choose(selected, false);
   }
 
@@ -52,14 +79,22 @@
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       choose(compact.matches && selected === card ? null : card);
-      if (compact.matches) reveal();
+      reveal();
     });
   }
+  pager.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const index = visible.indexOf(selected) + Number(button.dataset.step);
+    const focused = document.activeElement === button;
+    choose(visible[(index + visible.length) % visible.length]);
+    if (focused) button.focus({preventScroll: true});
+    reveal();
+  });
   directory.addEventListener('keydown', event => {
-    if (event.isComposing) return;
+    if (event.isComposing || pager.contains(event.target)) return;
     const fromSearch = event.target === input;
     if (!(fromSearch ? ['Enter', 'ArrowDown'] : ['ArrowUp', 'ArrowDown']).includes(event.key)) return;
-    const visible = cards.filter(card => !card.row.hidden);
     const index = visible.findIndex(card => card.row === event.target);
     const next = visible[index + (event.key === 'ArrowUp' ? -1 : 1)];
     if (!next) return;
@@ -77,11 +112,11 @@
       group.hidden = !count;
       group.querySelector('h2 span').textContent = count;
     }
-    const visible = cards.filter(card => !card.row.hidden);
+    visible = cards.filter(card => !card.row.hidden);
     const first = visible[0];
     empty.hidden = Boolean(first);
     if (compact.matches) choose(visible.length === 1 ? first : null);
-    else if (!selected || selected.row.hidden) choose(first);
+    else choose(selected && !selected.row.hidden ? selected : first);
     directory.querySelector('.update-list').scrollTop = 0;
     if (!compact.matches) reveal();
   }

@@ -1,10 +1,20 @@
 <!doctype html>
 {% from "seo_head.html" import seo_head %}
-{% from "strategy_nav.html" import strategy_nav %}
+{% from "toolbox.html" import toolbox_menu %}
+{% from "theme_toggle.html" import theme_toggle %}
 {% from "orange_deck_macros.html" import card_art %}
 <html lang="zh-CN">
 <head>
   {{ seo_head(seo) }}
+  <link rel="preload" href="{{ static_v('tools/time-card-updates/card-names.woff2') }}" as="font" type="font/woff2" media="(min-width: 551px)" crossorigin>
+  <style media="(min-width: 551px)">
+    @font-face {
+      font-family: "JCC Card Names";
+      src: url("{{ static_v('tools/time-card-updates/card-names.woff2') }}") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+  </style>
   {% for sheet in ['toolbox.css', 'strategy-page.css', 'fortune-card-frame.css', 'time-card-updates.css'] %}
   <link rel="stylesheet" href="{{ static_v(sheet) }}">
   {% endfor %}
@@ -12,15 +22,42 @@
   <script defer src="{{ static_v(script) }}"></script>
   {% endfor %}
 </head>
-<body class="strategy-page" data-page-theme-toggle>
+<body class="strategy-page update-page" data-page-theme-toggle>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="update-dial" viewBox="-240 -240 480 480" stroke="currentColor" fill="none">
+    <circle r="224" opacity=".45"/>
+    <circle r="205" opacity=".6"/>
+    <circle r="214" pathLength="120" stroke-width="5" stroke-dasharray=".08 .92" opacity=".8"/>
+    <circle r="214" pathLength="24" stroke-width="13" stroke-dasharray=".026 .974"/>
+    <path d="M-234 0h36M198 0h36M0-234v36M0 198v36"/>
+    <path fill="currentColor" d="M-224-5l5 5-5 5-5-5ZM224-5l5 5-5 5-5-5Z"/>
+  </symbol>
+  <symbol id="update-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="update-energy" viewBox="0 0 24 24"><path d="M13.5 2 4 13h7l-.5 9L20 10h-7Z"/></symbol>
+  <symbol id="update-value" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="6" rx="8" ry="3.5"/><path d="M4 6v11.5a8 3.5 0 0 0 16 0V6M4 12a8 3.5 0 0 0 16 0"/>
+  </symbol>
+</svg>
 <div class="strategy-shell card-updates">
-  {{ strategy_nav() }}
-  <main>
-    <header class="update-heading">
+  <header class="nav-bar strategy-nav update-heading">
+    <a class="brand-mark brand-link" href="/" aria-label="返回首页">阵</a>
+    <div class="update-title">
       <h1>时间卡片更新</h1>
-      <span>新增 {{ cards|length }} 张</span>
       <time datetime="{{ date }}">{{ date|replace('-', '.') }}</time>
-    </header>
+      <span>新增 {{ cards|length }} 张</span>
+    </div>
+    <div class="nav-actions">{{ toolbox_menu(False) }}{{ theme_toggle('nav-icon-button') }}</div>
+  </header>
+  <main>
+    <nav class="update-pager" aria-label="切换时间卡片" hidden>
+      <button type="button" aria-label="上一张" data-step="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+      </button>
+      <span><b></b> / <span class="update-total"></span></span>
+      <button type="button" aria-label="下一张" data-step="1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+      </button>
+    </nav>
     <div class="update-book">
       <div class="update-directory">
         <label class="update-search" hidden>
@@ -43,14 +80,22 @@
             </a>
             <article class="update-detail" id="detail-{{ card.id }}" aria-labelledby="name-{{ card.id }}"
                      data-tier="{{ tier }}" data-category="{{ card.site_category }}"{% if not active %} hidden{% endif %}>
-              <div class="update-art" aria-hidden="true">{{ card_art(card, face=True) }}</div>
+              <div class="update-stage">
+                <div class="update-art" aria-hidden="true">
+                  <svg class="update-dial" viewBox="0 0 480 480"><use href="#update-dial"/></svg>
+                  {{ card_art(card, face=True) }}
+                </div>
+              </div>
               <div class="update-copy">
-                <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
                 <p class="update-kind">{{ card.tier_name }}<span>{{ card.category }}</span></p>
+                <h3 id="name-{{ card.id }}">{{ card.name }}</h3>
                 <dl>
-                  <div><dt>生效回合</dt><dd>{{ card.rounds|join(' / ') }}</dd></div>
-                  <div><dt>能量</dt><dd>{{ card.tier }}</dd></div>
-                  <div><dt>价值</dt><dd>{{ '{:,}'.format(card.value) }}</dd></div>
+                  {% for icon, label, value in [('time', '生效回合', card.rounds|join(' / ')), ('energy', '能量', card.tier), ('value', '价值', '{:,}'.format(card.value))] %}
+                  <div>
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#update-{{ icon }}"/></svg>{{ label }}</dt>
+                    <dd>{{ value }}</dd>
+                  </div>
+                  {% endfor %}
                 </dl>
                 <p>{{ card.description }}</p>
                 {% if card.detail %}<p class="update-extra">{{ card.detail }}</p>{% endif %}
